@@ -1,0 +1,134 @@
+"""JobPilot Desktop. Only listen on the loopback interface."""
+
+import json
+import mimetypes
+import os
+import secrets
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import unquote, urlsplit
+
+from jobpilot.documents import MAX_FILE, export_pdf, extract
+from jobpilot.service import Service, encode
+
+PUBLIC = Path(__file__).resolve().parent / "public"
+TOKEN = secrets.token_urlsafe(32)
+
+
+class Page(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def respond(self, data, mime="application/json", code=200):
+        if not isinstance(data, bytes):
+            data = encode(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header(
+            "Cache-Control",
+            "no-store"
+            if mime in ("application/json", "application/pdf", "text/html")
+            else "private, max-age=3600",
+        )
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
+        )
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        target = (PUBLIC / (path.strip("/") or "index.html")).resolve()
+        if not target.is_relative_to(PUBLIC) or not target.is_file():
+            return self.respond({}, code=404)
+        self.respond(
+            target.read_bytes(),
+            mimetypes.guess_type(target.name)[0] or "application/octet-stream",
+        )
+
+    def do_POST(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        if (
+            self.headers.get("Host") != host
+            or self.headers.get("Origin", "http://" + host) != "http://" + host
+            or not secrets.compare_digest(self.headers.get("X-JobPilot", ""), TOKEN)
+        ):
+            return self.respond(
+                {"error": "Sessão encerrada. Reabra o aplicativo."}, code=403
+            )
+        self.server.last = time.monotonic()
+        cmd = self.path.removeprefix("/api/")
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 <= length <= MAX_FILE:
+                raise ValueError("Use um arquivo de até 6 MB.")
+            body = self.rfile.read(length)
+            if cmd == "ping":
+                return self.respond({})
+            if cmd == "exit":
+                Thread(target=self.server.shutdown, daemon=True).start()
+                return self.respond({})
+            if cmd == "upload":
+                try:
+                    text = extract(unquote(self.headers.get("X-Name", "")), body)
+                except Exception:
+                    raise ValueError(
+                        "Não foi possível extrair o texto. Confira se o arquivo tem texto selecionável, até 20 páginas e está sem senha. Você também pode colar o conteúdo."
+                    ) from None
+                return self.respond({"text": text})
+            payload = json.loads(body)
+            if cmd == "pdf":
+                if not 0 < len(payload["text"].strip()) <= 65000:
+                    raise ValueError("Confira o tamanho do currículo.")
+                return self.respond(export_pdf(payload["text"]), "application/pdf")
+            self.respond(self.server.service.action(cmd, payload))
+        except ValueError as err:
+            self.respond({"error": str(err)}, code=400)
+        except Exception:
+            self.respond(
+                {
+                    "error": "Operação interrompida. Confira os dados e o relatório antes de tentar novamente."
+                },
+                code=500,
+            )
+
+
+def main():
+    folder = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JobPilotLocal"
+    if "--test" in sys.argv and not getattr(sys, "frozen", False):
+        folder = Path(sys.argv[sys.argv.index("--test") + 1])
+    mimetypes.add_type("text/javascript", ".js")
+    mimetypes.add_type("image/svg+xml", ".svg")
+    mimetypes.add_type("font/woff2", ".woff2")
+    service = Service(folder)
+    if "--cycle" in sys.argv:
+        service.cycle("scheduled")
+        return
+    with ThreadingHTTPServer(("127.0.0.1", 0), Page) as server:
+        server.service = service
+        server.last = time.monotonic()
+        server.timeout = 5
+        url = f"http://127.0.0.1:{server.server_port}/#{TOKEN}"
+        if "--test" in sys.argv and not getattr(sys, "frozen", False):
+            print(url, flush=True)
+        else:
+            os.startfile(url)
+
+        def expire():
+            while time.monotonic() - server.last < 900:
+                time.sleep(30)
+            server.shutdown()
+
+        Thread(target=expire, daemon=True).start()
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

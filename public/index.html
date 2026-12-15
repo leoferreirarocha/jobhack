@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>JobPilot • Vagas</title>
+    <link rel="icon" href="/icons/send.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand"><i class="plane"></i>JobPilot</div>
+      <nav id="nav"></nav>
+      <footer>
+        <div class="local">
+          <i data-icon="shield-check"></i
+          ><span>Dados locais<small>Neste computador</small></span>
+        </div>
+        <button data-action="exit"><i data-icon="log-out"></i>Encerrar</button>
+      </footer>
+    </aside>
+    <main>
+      <header>
+        <button class="mobile icon" data-action="menu" aria-label="Menu">
+          <i data-icon="menu"></i>
+        </button>
+        <h1 id="title">Explorar vagas</h1>
+        <span id="timestamp"></span
+        ><button data-action="sync" id="sync">
+          <i data-icon="refresh-cw"></i>Atualizar vagas
+        </button>
+      </header>
+      <div id="content">
+        <div class="empty">Abrindo a sua área de trabalho…</div>
+      </div>
+    </main>
+    <dialog id="dialog"></dialog>
+    <div role="status" id="toast"></div>
+  </body>
+</html>

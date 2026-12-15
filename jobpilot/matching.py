@@ -1,0 +1,314 @@
+"""Transparent term matching. No learned ranking, personal attributes or external services."""
+
+import re
+from collections import Counter
+from datetime import date
+from functools import lru_cache
+from hashlib import sha256
+from unicodedata import normalize
+
+
+def fold(value):
+    return " ".join(
+        normalize("NFKD", value).encode("ascii", "ignore").decode().lower().split()
+    )
+
+
+def terms(value):
+    return list(
+        dict.fromkeys(t.strip() for t in re.split(r"[,;\n]", value) if t.strip())
+    )
+
+
+@lru_cache(maxsize=2048)
+def pattern(term):
+    return re.compile(r"(?<!\w)" + re.escape(fold(term)) + r"(?!\w)")
+
+
+def has(text, term):
+    return bool(fold(term) and pattern(term).search(text))
+
+
+# Aliases describe mentions, not qualifications. Users can extend the vocabulary.
+VOCAB = """Python|Java|JavaScript,JS|TypeScript|C#|C++|.NET|PHP|Ruby|Golang|Rust|Swift|Kotlin|SQL|SQL Server|PostgreSQL|MySQL|SQLite|MongoDB|Redis|React,React.js,ReactJS|Node.js,NodeJS|Angular|Vue,Vue.js|Next.js|Django|Spring Boot|FastAPI|REST,RESTful|API,APIs|GraphQL|Git|GitHub|CI/CD|Docker|Kubernetes,K8s|Terraform|Linux|AWS|Azure|GCP,Google Cloud|DevOps|Unity|Godot|Unreal Engine|GDScript|Flutter|HTML,HTML5|CSS|Playwright|Selenium|Cypress|Postman|Appium|TDD|BDD|Testes manuais,manual testing|Automação de testes,test automation,automated tests|Jira|Scrum|Kanban|Excel|Power BI|Tableau|PowerPoint|Google Sheets|Looker|ETL|Spark|Machine Learning|IA generativa,generative AI|IA,AI|Figma|UX|UI|Photoshop|Illustrator|Inglês,English|Francês,French|Espanhol,Spanish|Alemão,German|Atendimento ao cliente,customer service,customer support|Suporte técnico,technical support|ServiceNow|Zendesk|Windows|Active Directory|ITIL|CRM|Salesforce|SAP|ERP|Marketing|SEO|Google Ads|Vendas,sales|Negociação,negotiation|Prospecção,prospecting|Gestão de projetos,project management|Gestão de pessoas,people management|Liderança,leadership|Comunicação,communication|Trabalho em equipe,teamwork|Logística,logistics|Estoque,inventory|Compras,procurement|Contabilidade,accounting|Faturamento,billing|Cobrança,collections|Fluxo de caixa|Folha de pagamento|Recrutamento,recruitment|Recepção,reception|Hotelaria,hospitality|Enfermagem|AutoCAD|SolidWorks|Manutenção|Pacote Office,Microsoft Office|Redação,copywriting|Atendimento telefônico|Organização|Planejamento|Auditoria|Segurança da informação,information security"""
+ALIASES = [row.split(",") for row in VOCAB.split("|")]
+LOOKUP = {fold(word): group[0] for group in ALIASES for word in group}
+FINDER = re.compile(
+    r"(?<!\w)(?:"
+    + "|".join(re.escape(w) for w in sorted(LOOKUP, key=len, reverse=True))
+    + r")(?!\w)"
+)
+
+
+def skills(text, extra=()):
+    found = {LOOKUP[m[0]] for m in FINDER.finditer(text)}
+    for t in extra:
+        if has(text, t):
+            found.add(LOOKUP.get(fold(t), t))
+    return found
+
+
+def salary(text):
+    """Read only explicitly denominated fixed BRL values and keep other bases for review."""
+    amounts = []
+    review = False
+    for line in text.splitlines():
+        line = fold(line)
+        if not re.search(
+            r"\b(salario|salario.base|remuneracao|salario fixo|faixa salarial|salary|base pay|vencimento|salarios)\b",
+            line,
+        ):
+            if re.search(r"r\$|\b(?:brl|usd|eur)\b", line) and not re.search(
+                r"beneficio|refeicao|alimentacao|auxilio|vale|bonus|comissao|reembolso|ajuda de custo",
+                line,
+            ):
+                review = True
+            continue
+        base = re.split(r"\+|beneficios|bonus|comissao|vale.alimentacao", line)[0]
+        if re.search(r"r\$|\bbrl\b", line) and not re.search(r"r\$|\bbrl\b", base):
+            review = True
+        if not re.search(r"\d{3}|\d[.,]\d|r\$|brl|usd|eur|\d\s*k\b", base):
+            continue
+        if re.search(
+            r"\b(ate|up to|variavel|anual|ano|annual|year|hour|hourly|hora|dia|daily|semana|usd|eur|por projeto|comissionado)\b|/\s*(h|hr|yr)\b",
+            base,
+        ):
+            review = True
+            continue
+        values = re.findall(r"(?:r\$|\bbrl)\s*(\d[\d.,]*)\s*(mil|k\b)?", base)
+        if not values:
+            review = True
+        for number, factor in values:
+            number = number.rstrip(".,")
+            if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", number):
+                number = re.sub(r"[,.]", "", number)
+            elif "," in number:
+                number = number.replace(".", "").replace(",", ".")
+            try:
+                value = float(number) * (1000 if factor else 1)
+            except ValueError:
+                review = True
+                continue
+            if 100 <= value <= 150000:
+                amounts.append(value)
+            else:
+                review = True
+    return (min(amounts) if amounts else None), review
+
+
+def analyze(job):
+    headline = fold(job["location"] + " " + job["title"])
+    title = fold(job["title"])
+    body = fold(job["text"])
+    mode = job["mode"]
+    for text in (headline, body):
+        if mode:
+            break
+        if re.search(r"\b(hibrid[oa]|hybrid)\b", text):
+            mode = "Híbrido"
+        elif re.search(r"\b(presencial|on.site|onsite)\b", text):
+            mode = "Presencial"
+        elif re.search(r"\b(remot[oea]|home office|work from home)\b", text):
+            mode = "Remoto"
+    kinds = set(re.findall(r"\b(clt|pj)\b", title + " " + body))
+    pay, review = salary(job["title"] + "\n" + job["text"])
+    level = "Não informado"
+    for name, expression in [
+        ("Estágio", r"estagio|estagiari[oa]|intern|internship|aprendiz"),
+        ("Sênior+", r"senior|sr|staff|lead|principal|especialista|diretor|gerente|iii"),
+        ("Pleno", r"pleno|pl|mid.level|middle|mid|ii"),
+        ("Júnior", r"junior|jr|entry.level|trainee|i"),
+    ]:
+        if re.search(r"\b(?:" + expression + r")\b", title):
+            level = name
+            break
+    return job | dict(
+        mode=mode or "A confirmar",
+        level=level,
+        pay=pay,
+        review=review,
+        kind=next(iter(kinds)).upper() if len(kinds) == 1 else "A confirmar",
+        tags=sorted(skills(title + " " + body)),
+        location=job["location"] or "A confirmar",
+    )
+
+
+def channels(job):
+    result = []
+    for line in job["text"].splitlines():
+        if not re.search(
+            r"recrut|recruit|talent acquisition|(?:envie|enviar|encaminhe|mande).*(?:curr[ií]culo|cv)|send.*resume|hiring manager|candidaturas? (para|por)|career[s]?@|vagas@|jobs@|rh@",
+            line,
+            re.IGNORECASE,
+        ):
+            continue
+        if re.search(
+            r"privacy|privacidade|dpo@|accommodation|fraud|denunc|golpe|do not|não (?:envie|mande)|lgpd|acessibilidade",
+            line,
+            re.IGNORECASE,
+        ):
+            continue
+        for address in re.findall(
+            r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}|https://(?:[\w-]+\.)?linkedin\.com/in/[\w%-]+/?",
+            line,
+        ):
+            if address not in result:
+                result.append(address)
+    return result[:3]
+
+
+def matches_place(job, places, local_only):
+    if not places:
+        return True
+    loc = fold(job["location"])
+    for place in places:
+        if fold(place) in {"brasil", "brazil"}:
+            if job["source"].startswith("community:") and re.search(
+                r"/(?:ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)\b",
+                loc,
+            ):
+                return True
+            if re.search(
+                r"\b(brasil|brazil|br|sao paulo|rio de janeiro|curitiba|porto alegre|belo horizonte|florianopolis|recife|brasilia|salvador|fortaleza|campinas|sao jose dos campos)\b",
+                loc,
+            ):
+                return True
+        elif has(loc, place):
+            return True
+    return (
+        not local_only
+        and job["mode"] == "Remoto"
+        and bool(re.search(r"\b(brasil|brazil|br)\b", loc))
+    )
+
+
+FAMILIES = {
+    "Desenvolvimento": (
+        "developer",
+        "desenvolvedor",
+        "desenvolvedora",
+        "software engineer",
+    ),
+    "Qualidade de software": (
+        "qa",
+        "tester",
+        "sdet",
+        "analista de testes",
+        "quality assurance",
+    ),
+    "Dados": (
+        "data analyst",
+        "analista de dados",
+        "data engineer",
+        "engenheiro de dados",
+    ),
+    "Suporte": ("suporte", "support", "help desk"),
+    "Atendimento": (
+        "atendimento",
+        "recepcionista",
+        "customer service",
+        "customer success",
+    ),
+    "Vendas": ("comercial", "sales", "vendas"),
+    "Finanças": ("financeiro", "finance", "cobrança", "crédito"),
+    "Design": ("designer", "design", "ux"),
+    "Gestão de produto": ("product manager", "gerente de produto", "product owner"),
+    "Marketing": ("marketing", "social media", "seo"),
+    "Operações": ("operations", "operações", "logística"),
+}
+
+
+def suggestions(result):
+    families = Counter()
+    for item in result:
+        if len(item["common"]) < 2:
+            continue
+        title = fold(item["title"])
+        for name, labels in FAMILIES.items():
+            if any(has(title, t) for t in labels):
+                families[name] += 1
+    return [
+        dict(name=name, count=count, roles=", ".join(FAMILIES[name]))
+        for name, count in families.most_common(4)
+    ]
+
+
+def find(jobs, profile, resume):
+    roles, omit, places, extra = [
+        terms(profile.get(k, "")) for k in ("roles", "omit", "place", "extra")
+    ]
+    mine = skills(fold(resume), extra)
+    result = []
+    frequency = Counter()
+    seen = set()
+    limits = {k: float(profile.get(k) or 0) for k in ("CLT", "PJ")}
+    for job in jobs:
+        title = fold(job["title"])
+        if roles and not any(has(title, role) for role in roles):
+            continue
+        if any(has(title, t) for t in omit):
+            continue
+        if not matches_place(job, places, profile.get("strict", False)):
+            continue
+        if any(
+            profile.get(field) and job[key] not in profile[field]
+            for field, key in [
+                ("levels", "level"),
+                ("modes", "mode"),
+                ("kinds", "kind"),
+            ]
+        ):
+            continue
+        floor = limits.get(job["kind"], max(limits.values()))
+        if job["pay"] is not None and floor > job["pay"]:
+            continue
+        if job["review"] and (floor or profile.get("paid")):
+            continue
+        if job["pay"] is None and profile.get("paid"):
+            continue
+        required = terms(profile.get("required", ""))
+        if required and not all(
+            has(fold(job["text"] + " " + job["title"]), t) for t in required
+        ):
+            continue
+        key = job["url"] or job["id"]
+        if (
+            job["source"].startswith("community:")
+            and not job.get("status")
+            and not job.get("delivery")
+        ):
+            key = sha256(
+                fold(job["title"] + " " + job["text"].rsplit("\n", 1)[0]).encode()
+            ).hexdigest()
+        if key in seen:
+            continue
+        seen.add(key)
+        info = {k: v for k, v in job.items() if k != "text"}
+        mentioned = set(job["tags"])
+        if extra:
+            mentioned.update(skills(fold(job["text"] + " " + title), extra))
+        frequency.update(mentioned)
+        common = sorted(mentioned & mine)
+        info.update(
+            common=common,
+            gaps=sorted(mentioned - mine),
+            score=round(100 * len(common) / len(mentioned))
+            if mentioned and resume.strip()
+            else None,
+        )
+        result.append(info)
+
+    def relevance(item):
+        # Smooth tiny samples so a single incidental match cannot dominate the list.
+        coverage = len(item["common"]) / (len(item["common"]) + len(item["gaps"]) + 4)
+        return (coverage, item["date"], item["pay"] or 0)
+
+    result.sort(key=relevance, reverse=True)
+    market = sorted(frequency.items(), key=lambda p: (-p[1], p[0]))
+    return dict(
+        items=result,
+        market=market,
+        mine=sorted(mine),
+        today=str(date.today()),
+        suggestions=suggestions(result) if mine and not roles else [],
+    )
