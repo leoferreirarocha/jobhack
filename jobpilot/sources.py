@@ -85,7 +85,7 @@ def listing(source, company, title, location, text, url="", mode="", date="", ke
 
 def fetch(url):
     req = Request(
-        url, headers={"User-Agent": "JobPilotDesktop/1.0", "Accept": "application/json"}
+        url, headers={"User-Agent": "JobPilotDesktop/1.1", "Accept": "application/json"}
     )
     with urlopen(req, timeout=18) as response:
         raw = response.read(20_000_001)
@@ -182,7 +182,63 @@ def community(slug, name):
         )
 
 
-ADAPTERS = {"community": community, "lever": lever, "greenhouse": greenhouse}
+def ashby(slug, name):
+    items = fetch(f"https://api.ashbyhq.com/posting-api/job-board/{slug}")["jobs"]
+    for item in items:
+        if item.get("isListed") is False or not valid_link(item.get("jobUrl") or ""):
+            continue
+        where = [item.get("location")] + [
+            v.get("location") for v in (item.get("secondaryLocations") or [])
+        ]
+        mode = {"remote": "Remoto", "hybrid": "Híbrido", "onsite": "Presencial"}.get(
+            (item.get("workplaceType") or "").lower(),
+            "Remoto" if item.get("isRemote") else "",
+        )
+        yield listing(
+            "ashby:" + slug,
+            name,
+            item["title"],
+            " / ".join(dict.fromkeys(filter(None, where))),
+            item.get("descriptionPlain") or clean(item.get("descriptionHtml")),
+            item["jobUrl"],
+            mode,
+            item.get("publishedAt"),
+            item.get("id"),
+        )
+
+
+def workable(slug, name):
+    items = fetch(f"https://www.workable.com/api/accounts/{slug}?details=true")["jobs"]
+    for item in items:
+        url = item.get("url") or item.get("shortlink") or ""
+        if not valid_link(url):
+            continue
+        loc = ", ".join(
+            filter(None, [item.get("city"), item.get("state"), item.get("country")])
+        )
+        text = "\n".join(
+            clean(item.get(k)) for k in ("description", "requirements", "benefits")
+        )
+        yield listing(
+            "workable:" + slug,
+            name,
+            item["title"],
+            loc,
+            text,
+            url,
+            "Remoto" if item.get("telecommuting") else "",
+            item.get("published_on"),
+            item.get("shortcode"),
+        )
+
+
+ADAPTERS = {
+    "workable": workable,
+    "ashby": ashby,
+    "community": community,
+    "lever": lever,
+    "greenhouse": greenhouse,
+}
 
 
 def read_board(source, name):

@@ -90,6 +90,8 @@ def schedule(plan):
 
 
 def recipient(job):
+    if "@" not in job["text"]:
+        return ""
     matches = set()
     for line in job["text"].splitlines():
         normalized = fold(line)
@@ -148,7 +150,13 @@ def fingerprint(job):
     ).hexdigest()
 
 
-def message_for(job, name):
+def message_for(job, name, lang="en"):
+    if lang != "pt":
+        return (
+            f"Hello,\n\nI am applying for the {job['title']} position at {job['company']}. "
+            "I have attached my resume and would welcome a chance to discuss the role."
+            f"\n\nBest regards,\n{name}"
+        )
     return (
         f"Olá, equipe de recrutamento!\n\nTenho interesse na vaga de {job['title']}. "
         "Encaminho meu currículo em anexo e fico à disposição para conversar sobre a oportunidade."
@@ -160,11 +168,21 @@ def deliver(job, plan, secret, pdf, reserve):
     message = EmailMessage()
     message["From"] = plan["sender"]
     message["To"] = recipient(job)
-    message["Subject"] = f"Candidatura • {job['title']} • {plan['name']}"
-    message.set_content(message_for(job, plan["name"]))
-    message.add_attachment(
-        pdf, maintype="application", subtype="pdf", filename="Curriculo.pdf"
+    lang = plan.get("language", "pt")
+    message["Subject"] = (
+        f"{'Candidatura' if lang == 'pt' else 'Application'} • {job['title']} • {plan['name']}"
     )
+    message.set_content(message_for(job, plan["name"], lang))
+    message.add_attachment(
+        pdf,
+        maintype="application",
+        subtype="pdf",
+        filename="Curriculo.pdf" if lang == "pt" else "Resume.pdf",
+    )
+    transmit(message, plan, secret, reserve)
+
+
+def transmit(message, plan, secret, reserve):
     with smtplib.SMTP_SSL(
         plan["host"], 465, timeout=20, context=ssl.create_default_context()
     ) as smtp:

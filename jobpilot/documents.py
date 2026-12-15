@@ -9,6 +9,7 @@ from defusedxml.ElementTree import fromstring
 from pypdf import PdfReader
 
 from .matching import fold, skills
+from .onepage import export_pdf as export_pdf
 
 MAX_FILE = 6 * 1024 * 1024
 MAX_TEXT = 60000
@@ -101,93 +102,3 @@ def draft(resume, target, keywords, *, reorder_only=False):
         )
         if x
     )
-
-
-def export_pdf(text):
-    import os
-    from xml.sax.saxutils import escape
-
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
-
-    fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
-    normal, bold = "Helvetica", "Helvetica-Bold"
-    if (fonts / "arial.ttf").exists() and (fonts / "arialbd.ttf").exists():
-        normal, bold = "ArialLocal", "ArialLocalBold"
-        if normal not in pdfmetrics.getRegisteredFontNames():
-            pdfmetrics.registerFont(TTFont(normal, str(fonts / "arial.ttf")))
-            pdfmetrics.registerFont(TTFont(bold, str(fonts / "arialbd.ttf")))
-    output = BytesIO()
-    pdf = SimpleDocTemplate(
-        output,
-        pagesize=A4,
-        leftMargin=45,
-        rightMargin=45,
-        topMargin=42,
-        bottomMargin=42,
-        title="Currículo",
-        author="",
-    )
-    title = ParagraphStyle(
-        "Name",
-        fontName=bold,
-        fontSize=19,
-        leading=23,
-        textColor="#123f3b",
-        spaceAfter=6,
-    )
-    heading = ParagraphStyle(
-        "Section",
-        fontName=bold,
-        fontSize=11,
-        leading=15,
-        spaceBefore=6,
-        spaceAfter=4,
-        textColor="#09695b",
-        keepWithNext=True,
-    )
-    body = ParagraphStyle(
-        "Body",
-        fontName=normal,
-        fontSize=10.5,
-        leading=14,
-        spaceAfter=2,
-        textColor="#162e34",
-    )
-    sections = {
-        "objetivo profissional",
-        "destaques do curriculo",
-        "formacao",
-        "formacao academica",
-        "experiencia",
-        "experiencias profissionais",
-        "experiencia profissional",
-        "resumo",
-        "resumo profissional",
-        "habilidades",
-        "idiomas",
-        "competencias",
-        "projetos",
-        "certificacoes",
-        "education",
-        "professional experience",
-        "skills",
-        "languages",
-    }
-    flow = []
-    for line in text.strip().splitlines():
-        line = line.strip()
-        if not line:
-            flow.append(Spacer(1, 5))
-            continue
-        style = (
-            heading
-            if fold(line).rstrip(":") in sections or (line.isupper() and len(line) < 45)
-            else body
-        )
-        flow.append(Paragraph(escape(line), style if flow else title))
-    pdf.build(flow)
-    return output.getvalue()

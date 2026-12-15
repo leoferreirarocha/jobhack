@@ -10,7 +10,9 @@ from pathlib import Path
 from threading import Lock
 from urllib.error import HTTPError
 
-from . import delivery
+from . import delivery, outreach
+from .onepage import tailor, TOO_LONG, MISSING
+from .catalog import CATALOG, STARTER
 from .documents import MAX_TEXT, draft, export_pdf
 from .matching import analyze, channels, find, terms
 from .sources import DEFAULT_BOARDS, listing, read_board
@@ -19,7 +21,7 @@ DEFAULT_FILTERS = dict(
     roles="",
     required="",
     omit="",
-    place="Brasil",
+    place="Brazil",
     extra="",
     CLT="",
     PJ="",
@@ -42,6 +44,8 @@ DEFAULT_PLAN = dict(
     name="",
     send=False,
     reorder=False,
+    tailored=False,
+    language="en",
 )
 TRACK = ["Salva", "Candidatura", "Entrevista", "Proposta", "Encerrada", "Oculta"]
 LOCK = Lock()
@@ -67,12 +71,13 @@ class Service:
             CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,source TEXT,body TEXT, active INTEGER);
             CREATE TABLE IF NOT EXISTS track(id TEXT PRIMARY KEY, status TEXT, note TEXT, follow TEXT);
             CREATE TABLE IF NOT EXISTS sent(id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE, at TEXT, status TEXT);
+            CREATE TABLE IF NOT EXISTS introductions(address TEXT PRIMARY KEY, at TEXT, company TEXT, title TEXT, status TEXT);
             CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, at TEXT, data TEXT);
             """)
             if not self.get(db, "ready"):
                 db.executemany(
                     "INSERT OR IGNORE INTO boards(id,name) VALUES(?,?)",
-                    DEFAULT_BOARDS.items(),
+                    (DEFAULT_BOARDS | STARTER).items(),
                 )
                 self.put(db, "ready", True)
 
@@ -89,6 +94,18 @@ class Service:
     def put(self, db, key, value):
         db.execute("INSERT OR REPLACE INTO kv VALUES(?,?)", (key, encode(value)))
 
+    def attachment(self, resume, job, plan):
+        if plan.get("tailored"):
+            return tailor(
+                resume,
+                job["title"],
+                [(k, 1) for k in job["common"]],
+                plan.get("language", "en"),
+            )["text"]
+        if plan.get("reorder"):
+            return draft(resume, job["title"], job["common"], reorder_only=True)
+        return resume
+
     def state(self):
         with self.connection() as db:
             boards = [
@@ -103,6 +120,14 @@ class Service:
             ]
             return dict(
                 profile=self.get(db, "profile", DEFAULT_FILTERS),
+                language=self.get(db, "language", "en"),
+                catalog=DEFAULT_BOARDS | CATALOG,
+                introductions=[
+                    dict(r)
+                    for r in db.execute(
+                        "SELECT * FROM introductions ORDER BY at DESC LIMIT 100"
+                    )
+                ],
                 resume=self.get(db, "resume", ""),
                 plan=self.get(db, "plan", DEFAULT_PLAN),
                 hasSecret=bool(self.get(db, "secret")),
@@ -157,9 +182,19 @@ class Service:
     def action(self, cmd, data):
         if cmd == "state":
             return self.state()
+        if cmd == "language":
+            with self.connection() as db:
+                self.put(db, "language", "pt" if data.get("lang") == "pt" else "en")
+            return {}
+        if cmd == "contacts":
+            with self.connection() as db:
+                return {"items": outreach.discover(self, db)}
+        if cmd == "introduce":
+            with self.exclusive():
+                return outreach.send(self, data, now())
         if cmd in ("sync", "simulate", "run"):
             return self.cycle(cmd)
-        if cmd in ("plan", "board", "remove", "reset", "resume"):
+        if cmd in ("plan", "catalog", "board", "remove", "reset", "resume"):
             with self.exclusive():
                 return self.change(cmd, data)
         with self.connection() as db:
@@ -177,20 +212,27 @@ class Service:
                 plan = self.get(db, "plan", DEFAULT_PLAN)
                 extra = self.get(db, "subscription", {}).get("extra", "")
                 match = find([job], {"extra": extra}, resume)["items"][0]
-                if plan.get("reorder"):
-                    resume = draft(
-                        resume, job["title"], match["common"], reorder_only=True
-                    )
                 return {
-                    "text": resume,
-                    "message": delivery.message_for(job, plan["name"]),
+                    "text": self.attachment(resume, job | match, plan),
+                    "message": delivery.message_for(
+                        job, plan["name"], plan.get("language", "pt")
+                    ),
                 }
             elif cmd == "draft":
-                return {
-                    "text": draft(
-                        self.get(db, "resume", ""), data["target"], data["terms"][:25]
-                    )
-                }
+                resume = self.get(db, "resume", "")
+                profile = self.get(db, "profile", DEFAULT_FILTERS)
+                if data.get("id"):
+                    job = self.job(db, data["id"])
+                    result = find([job], {"extra": profile.get("extra", "")}, resume)
+                    target = job["title"]
+                else:
+                    target = profile["roles"]
+                    result = self.search(db, profile)
+                if not result["items"]:
+                    raise ValueError("No matching jobs. Adjust your filters.")
+                return tailor(
+                    resume, target, result["market"], self.get(db, "language", "en")
+                ) | {"sample": len(result["items"])}
             elif cmd == "track":
                 self.job(db, data["id"])
                 if data["status"] in TRACK:
@@ -261,17 +303,37 @@ class Service:
                 plan = self.get(db, "plan", DEFAULT_PLAN.copy())
                 plan["send"] = False
                 self.put(db, "plan", plan)
+            if cmd in {"catalog", "board"}:
+                current_plan = self.get(db, "plan", DEFAULT_PLAN.copy())
+                if current_plan["send"]:
+                    current_plan["send"] = False
+                    self.put(db, "plan", current_plan)
+            if cmd == "catalog":
+                available = DEFAULT_BOARDS | CATALOG
+                keys = set(data["ids"])
+                if not keys or not keys <= available.keys():
+                    raise ValueError("Choose sources from the catalog.")
+                current = {r[0] for r in db.execute("SELECT id FROM boards")}
+                if len(current | keys) > 150:
+                    raise ValueError("Maximum 150 connected sources.")
+                db.executemany(
+                    "INSERT OR IGNORE INTO boards(id,name) VALUES(?,?)",
+                    [(k, available[k]) for k in keys],
+                )
             if cmd == "board":
                 slug = data["slug"].strip()
                 provider = data["provider"]
-                if provider not in ("lever", "greenhouse") or not re.fullmatch(
-                    r"[\w-]{1,70}", slug, re.ASCII
-                ):
+                if provider not in (
+                    "lever",
+                    "greenhouse",
+                    "ashby",
+                    "workable",
+                ) or not re.fullmatch(r"[\w-]{1,70}", slug, re.ASCII):
                     raise ValueError(
                         "Use apenas o identificador da empresa, sem a URL."
                     )
-                if db.execute("SELECT count(*) FROM boards").fetchone()[0] >= 30:
-                    raise ValueError("Limite de 30 fontes por perfil.")
+                if db.execute("SELECT count(*) FROM boards").fetchone()[0] >= 150:
+                    raise ValueError("Maximum 150 connected sources.")
                 db.execute(
                     "INSERT OR IGNORE INTO boards(id,name) VALUES(?,?)",
                     (provider + ":" + slug, data["name"].strip()[:100] or slug),
@@ -299,6 +361,7 @@ class Service:
                     plan["sender"],
                 ) and not data.get("password"):
                     self.put(db, "secret", "")
+                plan["language"] = self.get(db, "language", "en")
                 if plan["send"]:
                     if (
                         not self.get(db, "resume")
@@ -318,6 +381,8 @@ class Service:
                         raise ValueError(
                             "Confira nome, e-mail, senha de aplicativo, servidor e domínios."
                         )
+                    if not plan.get("tailored"):
+                        export_pdf(self.get(db, "resume", ""))
                     if not data.get("approved"):
                         raise ValueError("Confirme a autorização de envio.")
                 if plan["cadence"] != "off" or old["cadence"] != "off":
@@ -328,10 +393,19 @@ class Service:
                 if self.get(db, "plan", DEFAULT_PLAN)["cadence"] != "off":
                     delivery.schedule({"cadence": "off"})
                 db.execute("PRAGMA secure_delete=ON")
-                for table in ("kv", "boards", "jobs", "track", "sent", "reports"):
+                for table in (
+                    "kv",
+                    "boards",
+                    "jobs",
+                    "track",
+                    "sent",
+                    "reports",
+                    "introductions",
+                ):
                     db.execute("DELETE FROM " + table)
                 db.executemany(
-                    "INSERT INTO boards(id,name) VALUES(?,?)", DEFAULT_BOARDS.items()
+                    "INSERT INTO boards(id,name) VALUES(?,?)",
+                    (DEFAULT_BOARDS | STARTER).items(),
                 )
                 self.put(db, "ready", True)
         return {}
@@ -370,6 +444,24 @@ class Service:
                     )
         return errors
 
+    def review_jobs(self, items):
+        # Reuse one connection, while still seeing reservations made earlier in this cycle.
+        with self.connection() as db:
+            for item in items:
+                row = db.execute(
+                    "SELECT body FROM jobs WHERE id=?", (item["id"],)
+                ).fetchone()
+                if row is None:
+                    continue
+                job = json.loads(row[0]) | item
+                job["recipient"] = delivery.recipient(job) if "@" in job["text"] else ""
+                fingerprint = delivery.fingerprint(job) if job["recipient"] else ""
+                previous = db.execute(
+                    "SELECT status FROM sent WHERE id=? OR fingerprint=?",
+                    (job["id"], fingerprint),
+                ).fetchone()
+                yield item, job, fingerprint, previous
+
     def cycle(self, mode):
         with self.exclusive():
             with self.connection() as db:
@@ -395,14 +487,7 @@ class Service:
             report = dict(mode=mode, scanned=scanned, errors=errors, rows=[], sent=0)
             enabled = mode in ("run", "scheduled") and plan["send"]
             pdf = None
-            for item in result["items"]:
-                with self.connection() as db:
-                    job = self.job(db, item["id"]) | item
-                    fingerprint = delivery.fingerprint(job)
-                    previous = db.execute(
-                        "SELECT status FROM sent WHERE id=? OR fingerprint=?",
-                        (job["id"], fingerprint),
-                    ).fetchone()
+            for item, job, fingerprint, previous in self.review_jobs(result["items"]):
                 reason = delivery.gate(job, plan)
                 if previous:
                     reason = "Já registrado · " + previous[0]
@@ -415,7 +500,7 @@ class Service:
                 if not reason:
                     reserved = False
 
-                    def reserve():
+                    def reserve(job=job, fingerprint=fingerprint):
                         nonlocal reserved
                         with self.connection() as db:
                             db.execute(
@@ -425,15 +510,8 @@ class Service:
                         reserved = True
 
                     try:
-                        if plan.get("reorder"):
-                            pdf = export_pdf(
-                                draft(
-                                    resume,
-                                    job["title"],
-                                    job["common"],
-                                    reorder_only=True,
-                                )
-                            )
+                        if plan.get("reorder") or plan.get("tailored"):
+                            pdf = export_pdf(self.attachment(resume, job, plan))
                         else:
                             pdf = pdf or export_pdf(resume)
                         delivery.deliver(job, plan, secret, pdf, reserve)
@@ -450,14 +528,17 @@ class Service:
                         reason = "Aceito pelo servidor"
                         count += 1
                         report["sent"] += 1
-                    except Exception:
+                    except Exception as exc:
                         reason = (
                             "Envio incerto · verifique sua caixa de saída"
                             if reserved
                             else "Falha antes do envio · revise o SMTP"
                         )
+                        if not reserved and str(exc) in (TOO_LONG, MISSING):
+                            reason = str(exc)
+                        else:
+                            enabled = False
                         errors.append(reason)
-                        enabled = False
                 report["rows"].append(
                     dict(
                         id=job["id"],

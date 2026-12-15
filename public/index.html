@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>JobPilot • Vagas</title>
+    <title>JobPilot • Jobs</title>
     <link rel="icon" href="/icons/send.svg" />
     <link rel="stylesheet" href="/style.css" />
+    <script src="/i18n.js" defer></script>
+    <script src="/studio.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -13,11 +15,16 @@
       <div class="brand"><i class="plane"></i>JobPilot</div>
       <nav id="nav"></nav>
       <footer>
+        <button data-action="language" id="lang">
+          <i data-icon="globe"></i><span>Português</span>
+        </button>
         <div class="local">
           <i data-icon="shield-check"></i
-          ><span>Dados locais<small>Neste computador</small></span>
+          ><span id="localData">Local data<small>On this PC</small></span>
         </div>
-        <button data-action="exit"><i data-icon="log-out"></i>Encerrar</button>
+        <button data-action="exit">
+          <i data-icon="log-out"></i><span>Quit</span>
+        </button>
       </footer>
     </aside>
     <main>
@@ -25,14 +32,14 @@
         <button class="mobile icon" data-action="menu" aria-label="Menu">
           <i data-icon="menu"></i>
         </button>
-        <h1 id="title">Explorar vagas</h1>
+        <h1 id="title">Explore jobs</h1>
         <span id="timestamp"></span
         ><button data-action="sync" id="sync">
-          <i data-icon="refresh-cw"></i>Atualizar vagas
+          <i data-icon="refresh-cw"></i>Refresh jobs
         </button>
       </header>
       <div id="content">
-        <div class="empty">Abrindo a sua área de trabalho…</div>
+        <div class="empty">Opening your workspace…</div>
       </div>
     </main>
     <dialog id="dialog"></dialog>

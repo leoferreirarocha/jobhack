@@ -894,3 +894,113 @@ td {
     max-width: 70%;
   }
 }
+.studio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background: linear-gradient(115deg, #f5fffb, #dbf3ec);
+  overflow: hidden;
+  padding: 27px 32px;
+}
+.studio .eyebrow,
+.panel > .eyebrow {
+  color: #136453;
+  display: block;
+  margin-bottom: 8px;
+}
+.studio > div:first-child {
+  max-width: 560px;
+}
+.paper {
+  flex-shrink: 0;
+  transform: rotate(7deg);
+  width: 108px;
+  padding: 16px 12px 21px;
+  background: white;
+  box-shadow: 0 7px 26px #18493824;
+  border-radius: 4px;
+  margin: 0 33px;
+}
+.paper i,
+.paper b {
+  display: block;
+  background: #cedfdc;
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 1px;
+}
+.paper b {
+  background: #18826c;
+  width: 45%;
+  height: 5px;
+  margin-top: 9px;
+}
+.paper b:first-child {
+  background: #163b42;
+  width: 70%;
+  height: 7px;
+  margin: 0 0 9px;
+}
+.paper i:nth-child(3n) {
+  width: 78%;
+}
+details {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+details .pre {
+  max-height: 190px;
+  overflow: auto;
+}
+#draft {
+  font:
+    15px/1.6 "Segoe UI",
+    sans-serif;
+  color: #173647;
+}
+#catalog {
+  max-height: 47vh;
+  overflow: auto;
+}
+#prospects > button {
+  position: sticky;
+  bottom: 14px;
+  box-shadow: 0 6px 15px #0c35342a;
+}
+#prospects small {
+  overflow-wrap: anywhere;
+}
+#lang {
+  color: #b6ecdb;
+}
+@media (max-width: 900px) {
+  .paper {
+    display: none;
+  }
+  .studio {
+    padding: 20px;
+  }
+}
+@media (max-height: 850px) {
+  aside {
+    padding-top: 14px;
+  }
+  .brand {
+    padding-bottom: 14px;
+  }
+  aside button {
+    padding: 9px 13px;
+  }
+  .navlabel:not(:first-child) {
+    margin-top: 9px;
+  }
+  footer {
+    padding-top: 8px;
+  }
+}
