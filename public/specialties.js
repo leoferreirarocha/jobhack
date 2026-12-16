@@ -11,16 +11,16 @@ const branchData = () => ({
           "O cliente repete um pedido após um timeout. Como evitar uma duplicata?",
         ),
         L(
-          "Reuse the same operation key and return the stored result.",
-          "Reutilizar a chave da operação e retornar o resultado registrado.",
+          "Reuse the order key to retrieve the saved result.",
+          "Reutilizar a chave do pedido para obter o resultado salvo.",
         ),
         L(
-          "Generate a fresh key on every retry.",
-          "Gerar uma chave nova a cada tentativa.",
+          "Generate a fresh key for each retry of the order.",
+          "Criar uma nova chave para cada tentativa do mesmo pedido.",
         ),
         L(
-          "Wait one second before retrying.",
-          "Aguardar um segundo para tentar de novo.",
+          "Retry with a longer timeout and the same payload.",
+          "Repetir o envio do pedido com um prazo de espera maior.",
         ),
         L(
           "The server must recognize a repeated operation even when the first reply was lost.",
@@ -33,9 +33,9 @@ const branchData = () => ({
           "Which join keeps customers without orders?",
           "Qual junção mantém clientes sem pedidos?",
         ),
-        "Customers LEFT JOIN Orders",
-        "Customers INNER JOIN Orders",
-        "Orders LEFT JOIN Customers",
+        L("Customers LEFT JOIN Orders", "Clientes LEFT JOIN Pedidos"),
+        L("Customers INNER JOIN Orders", "Clientes INNER JOIN Pedidos"),
+        L("Orders LEFT JOIN Customers", "Pedidos LEFT JOIN Clientes"),
         L(
           "A left join retains unmatched rows on its left side.",
           "LEFT JOIN preserva as linhas da esquerda sem correspondência.",
@@ -48,16 +48,16 @@ const branchData = () => ({
           "Após uma implantação os erros aumentam. O que ajuda a isolar a causa?",
         ),
         L(
-          "Compare old and new versions under similar traffic.",
-          "Compare versões antiga e nova com tráfego semelhante.",
+          "Compare both versions under similar traffic at the same time.",
+          "Comparar as duas versões ao mesmo tempo com cargas similares.",
         ),
         L(
-          "Average together every version.",
-          "Calcule uma média de todas as versões.",
+          "Compare this release to last week's peak across all regions.",
+          "Comparar esta versão com o pico da semana em todas as regiões.",
         ),
         L(
-          "Compare only the version numbers.",
-          "Compare apenas os números de versão.",
+          "Compare the new version in one region to a quieter region.",
+          "Comparar a versão atual com a de uma região menos ocupada.",
         ),
         L(
           "A concurrent control reduces the impact of traffic changes.",
@@ -77,13 +77,16 @@ const branchData = () => ({
           "Jogadores não percebem o aviso de esquiva. O que observar?",
         ),
         L(
-          "First attempts and actions immediately before failure.",
-          "Primeiras tentativas e ações imediatamente anteriores à falha.",
+          "First attempts and input just before the missed dash.",
+          "Primeiras tentativas e comandos antes da esquiva perdida.",
         ),
-        L("Only cumulative downloads.", "Somente downloads acumulados."),
         L(
-          "Average play time of the whole game.",
-          "Tempo médio do jogo inteiro.",
+          "The completion rate of players who finished the tutorial.",
+          "Taxa de sucesso entre quem já concluiu todo o tutorial.",
+        ),
+        L(
+          "Average completion time for the entire first level.",
+          "Tempo médio de conclusão de toda a primeira fase.",
         ),
         L(
           "Observe the exact point of friction before changing the tutorial.",
@@ -96,9 +99,9 @@ const branchData = () => ({
           "What is the approximate frame budget at 60 FPS?",
           "Qual o tempo aproximado por quadro a 60 FPS?",
         ),
-        "16.7 ms",
-        "33.3 ms",
-        "60 ms",
+        L("16.7 ms", "16,7 ms"),
+        L("33.3 ms", "33,3 ms"),
+        L("13.3 ms", "13,3 ms"),
         L(
           "Divide one second in milliseconds by the target frame rate.",
           "Divida um segundo em milissegundos pela taxa desejada.",
@@ -111,13 +114,16 @@ const branchData = () => ({
           "Qual comparação ajuda a diagnosticar inflação da moeda do jogo?",
         ),
         L(
-          "Currency issued and spent per active player over time.",
+          "Currency created and spent per active player over each period.",
           "Moeda criada e gasta por jogador ativo ao longo do tempo.",
         ),
-        L("The number of shop icons.", "Quantidade de ícones da loja."),
         L(
-          "Total copies installed since launch.",
-          "Instalações totais desde o lançamento.",
+          "Total currency issued per account since the first launch.",
+          "Total de moeda emitida por conta desde o lançamento do jogo.",
+        ),
+        L(
+          "Shop purchases per paying player during promotional weeks.",
+          "Compras por pagante em semanas com promoções na loja.",
         ),
         L(
           "Measure inflows and outflows against the size of the active population.",
@@ -137,8 +143,8 @@ const branchData = () => ({
           "O inteiro mínimo aceito é 18. Quais casos cobrem o limite?",
         ),
         "17, 18, 19",
-        "18, 30, 60",
-        "0, 1, 2",
+        "16, 18, 20",
+        "18, 19, 20",
         L(
           "Check both sides of the exact threshold and the threshold itself.",
           "Verifique os dois lados e o próprio limite.",
@@ -151,13 +157,16 @@ const branchData = () => ({
           "Um teste falha só depois de outro. Por onde começar?",
         ),
         L(
-          "Shared state and cleanup between runs.",
-          "Estado compartilhado e limpeza entre execuções.",
+          "Look for state left behind by the preceding test run.",
+          "Verificar o estado deixado pela execução anterior.",
         ),
-        L("Increase every timeout.", "Aumentar todos os tempos de espera."),
         L(
-          "Always run the passing test last.",
-          "Executar sempre o teste que passa por último.",
+          "Check the timeout for the failing test in isolation.",
+          "Medir o tempo limite do teste que falha isolado.",
+        ),
+        L(
+          "Compare runner versions between local and CI builds.",
+          "Comparar versões do executor local e do servidor.",
         ),
         L(
           "Changing the order can reveal state leaking between tests.",
@@ -171,14 +180,17 @@ const branchData = () => ({
           "Como validar um teste de regressão?",
         ),
         L(
-          "It fails before the fix and passes after it under the same conditions.",
-          "Falha antes da correção e passa depois nas mesmas condições.",
+          "Fail before the fix and pass after it on identical input.",
+          "Falhar antes e passar depois da correção com a mesma entrada.",
         ),
         L(
-          "It always passes against mocked responses.",
-          "Sempre passa com respostas simuladas.",
+          "Pass after the fix on two independent build environments.",
+          "Passar após a correção em dois ambientes independentes.",
         ),
-        L("It runs in under a second.", "É executado em menos de um segundo."),
+        L(
+          "Pass on repeated runs with new inputs for every build.",
+          "Passar em execuções repetidas com dados diferentes a cada versão.",
+        ),
         L(
           "A test must demonstrate it can detect the original failure.",
           "O teste deve demonstrar que detecta a falha original.",
@@ -197,13 +209,16 @@ const branchData = () => ({
           "Uma célula vazia em vendas tem sentido desconhecido. O que fazer primeiro?",
         ),
         L(
-          "Check the source definition and missingness.",
-          "Conferir a definição na fonte e o padrão das ausências.",
+          "Check how the source represents missing observations.",
+          "Conferir como a fonte representa as observações ausentes.",
         ),
-        L("Replace every blank with zero.", "Trocar tudo por zero."),
         L(
-          "Discard every incomplete month.",
-          "Excluir todos os meses incompletos.",
+          "Calculate a median value for similar accounts first.",
+          "Calcular a mediana das vendas de contas semelhantes.",
+        ),
+        L(
+          "Use the last reported value until the next data refresh.",
+          "Usar o último valor informado até a próxima atualização.",
         ),
         L(
           "Zero sales and missing observations are different measurements.",
@@ -217,8 +232,8 @@ const branchData = () => ({
           "Qual é a mediana de 2, 4, 6, 9 e 99?",
         ),
         "6",
-        "24",
         "9",
+        "4",
         L(
           "The middle value in the ordered list is 6.",
           "O valor central na lista ordenada é 6.",
@@ -231,16 +246,16 @@ const branchData = () => ({
           "Que desenho ajuda a isolar o efeito de um novo checkout?",
         ),
         L(
-          "Random assignment with a concurrent control and a predefined metric.",
-          "Distribuição aleatória, controle simultâneo e métrica definida antes.",
+          "Randomize users concurrently with a predefined outcome.",
+          "Sortear os grupos no mesmo período com métrica predefinida.",
         ),
         L(
-          "Ask only people who bought something.",
-          "Perguntar só a quem comprou.",
+          "Compare this month with a similar period from last year.",
+          "Comparar o mês com o mesmo período do ano anterior.",
         ),
         L(
-          "Compare holiday sales to last month.",
-          "Comparar vendas do feriado ao mês anterior.",
+          "Let users opt in and compare them with the remaining users.",
+          "Oferecer adesão voluntária e comparar com os demais usuários.",
         ),
         L(
           "A simultaneous control helps limit seasonal bias.",
@@ -260,11 +275,17 @@ const branchData = () => ({
           "Que informação ajuda a priorizar um chamado?",
         ),
         L(
-          "Number affected, business impact and available workaround.",
-          "Pessoas afetadas, impacto na operação e alternativa disponível.",
+          "Impact on service, affected users and available workarounds.",
+          "Impacto no serviço, quantos são afetados e como contornar.",
         ),
-        L("Only the message length.", "Apenas o tamanho do relato."),
-        L("The computer brand alone.", "Só a marca do computador."),
+        L(
+          "Reported urgency, message count and seniority of the caller.",
+          "Urgência relatada, número de mensagens e cargo do solicitante.",
+        ),
+        L(
+          "Ticket age, estimated effort and available technician time.",
+          "Idade do chamado, esforço previsto e técnicos disponíveis.",
+        ),
         L(
           "Estimate both impact and urgency.",
           "Estime o impacto e a urgência.",
@@ -277,13 +298,16 @@ const branchData = () => ({
           "A impressora funciona para todos menos uma pessoa. O que comparar primeiro?",
         ),
         L(
-          "That person's selected queue against a working setup.",
-          "A fila selecionada pela pessoa com uma configuração funcional.",
+          "Compare the selected print queue to a working one.",
+          "Comparar a fila selecionada com uma que funcione.",
         ),
-        L("Replace every printer.", "Trocar todas as impressoras."),
         L(
-          "Interrupt the whole office network.",
-          "Interromper toda a rede do escritório.",
+          "Compare print server utilization to its monthly baseline.",
+          "Comparar a carga do servidor com a média do mês.",
+        ),
+        L(
+          "Compare the device firmware with the latest vendor release.",
+          "Comparar o firmware com a versão mais recente do fabricante.",
         ),
         L(
           "Start with a reversible check within the affected scope.",
@@ -297,11 +321,17 @@ const branchData = () => ({
           "O que torna o encaminhamento de um chamado útil?",
         ),
         L(
-          "Reproduction steps, scope, timestamps and sanitized logs.",
-          "Passos de reprodução, escopo, horários e registros sem dados pessoais.",
+          "Steps, scope, timestamps and sanitized diagnostic results.",
+          "Passos, alcance, horários e diagnósticos sem dados pessoais.",
         ),
-        L("Only an urgent tag.", "Só uma etiqueta de urgente."),
-        L("A screenshot without context.", "Uma captura sem contexto."),
+        L(
+          "Ticket history, customer tier and the current target date.",
+          "Histórico, categoria do cliente e prazo atual do chamado.",
+        ),
+        L(
+          "System versions, team contacts and the original priority.",
+          "Versões instaladas, contatos da equipe e prioridade inicial.",
+        ),
         L(
           "Share evidence and the results of earlier attempts.",
           "Compartilhe as evidências e os resultados das tentativas anteriores.",

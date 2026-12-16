@@ -1,17 +1,17 @@
-// Fictional scenarios only. No applicant recordings, external requests or pass/fail predictions.
+// Each row contains a prompt, the key, plausible alternatives and an explanation. Shuffle before display.
 const rounds = () => [
   [
     L(
-      "Tell me about a defect you found.",
-      "Conte sobre um defeito que encontrou.",
+      "How did you verify that a defect you found was resolved?",
+      "Como você comprovou que o defeito encontrado foi corrigido?",
     ),
     L(
-      "I reproduced a checkout failure, isolated the retry step and added a regression test. The same case passed after the fix.",
-      "Reproduzi uma falha no pagamento, isolei a etapa de repetição e criei um teste de regressão. O mesmo cenário passou após a correção.",
+      "I reproduced a double charge on retry, then verified the fix with the same order details.",
+      "Reproduzi a cobrança dupla e repeti o mesmo pedido para validar a correção.",
     ),
     L(
-      "I pay close attention to detail and the team takes quality seriously.",
-      "Presto muita atenção nos detalhes e a equipe leva qualidade a sério.",
+      "I reproduced a double charge on retry and attached the logs to the incident ticket.",
+      "Reproduzi a cobrança duplicada e anexei os registros ao chamado técnico.",
     ),
     L(
       "Connect the issue to your own action and a verifiable result.",
@@ -24,12 +24,12 @@ const rounds = () => [
       "Descreva uma divergência no trabalho.",
     ),
     L(
-      "I compared two proposals with the same test data. We agreed on the faster one and documented the trade-off.",
-      "Comparei duas propostas com os mesmos dados. Escolhemos a mais rápida e documentamos a desvantagem.",
+      "We tested both designs on one workload and picked the faster one together.",
+      "Testamos as opções na mesma carga e escolhemos juntos a mais rápida.",
     ),
     L(
-      "I explained why my approach was best until everyone agreed.",
-      "Expliquei por que minha abordagem era melhor até todos concordarem.",
+      "I presented both designs and sent my preferred option to the team for review.",
+      "Apresentei as duas opções e enviei minha favorita para avaliação da equipe.",
     ),
     L(
       "Explain the decision criteria and how people reached agreement.",
@@ -42,12 +42,12 @@ const rounds = () => [
       "Você ainda não usou a ferramenta exigida em produção. O que dizer?",
     ),
     L(
-      "I used it in a prototype. In production I used a similar tool. Here is what transferred and what I still need to learn.",
-      "Usei em um protótipo. Em produção usei outra ferramenta parecida. Posso mostrar o que aproveitei e o que ainda preciso aprender.",
+      "I used it in class. I still need to learn how to monitor it in production.",
+      "Usei a ferramenta em aula. Preciso aprender a monitorá-la em produção.",
     ),
     L(
-      "I have a year of experience because I first heard about it last year.",
-      "Tenho um ano de experiência porque ouvi falar dela no ano passado.",
+      "I have followed the project for a year and kept up with its major releases.",
+      "Acompanho o projeto há um ano e estudei as últimas versões da ferramenta.",
     ),
     L(
       "Separate hands-on practice from employment and describe the next learning step.",
@@ -60,12 +60,12 @@ const rounds = () => [
       "Qual foi o impacto do trabalho? Você não tem porcentagens confiáveis.",
     ),
     L(
-      "A manual report now ran on schedule. I checked its totals against the original for two weeks.",
-      "O relatório manual passou a rodar sozinho. Comparei os totais com o original durante duas semanas.",
+      "I automated the report and verified its totals for two full weeks.",
+      "Automatizei o relatório e conferi todos os totais por duas semanas.",
     ),
     L(
-      "I would estimate a huge productivity gain across the company.",
-      "Estimo um ganho de produtividade enorme para toda a empresa.",
+      "I projected the time saved from our original project estimate.",
+      "Calculei a economia com a estimativa de horas do planejamento.",
     ),
     L(
       "Use a specific outcome you verified. A percentage is optional.",
@@ -78,12 +78,12 @@ const rounds = () => [
       "Qual parte do projeto era sua?",
     ),
     L(
-      "I owned the import logic and validation rules. A teammate designed the interface. We tested the workflow together.",
-      "Fiz a importação e as regras de validação. Um colega desenhou a interface. Testamos o fluxo juntos.",
+      "I wrote the import logic. My teammate designed the file upload screen.",
+      "Implementei a lógica de importação. Minha colega desenhou a interface.",
     ),
     L(
-      "We all worked on the project from beginning to end.",
-      "Todos trabalhamos no projeto do começo ao fim.",
+      "Our team built the import screen and validated the upload process.",
+      "Nossa equipe criou a tela de importação e validou todo o processo.",
     ),
     L(
       "Give credit to the team and name your own responsibilities.",
@@ -96,12 +96,12 @@ const rounds = () => [
       "Como decidiu qual solução oferecer a um cliente?",
     ),
     L(
-      "I asked which step was blocking the customer, tried it with them and verified that they could complete it alone.",
-      "Perguntei qual etapa travava o cliente, testei com ele e confirmei que conseguia terminar sozinho.",
+      "I observed the blocker and verified the customer could finish unaided.",
+      "Observei o problema e confirmei que o cliente concluiu tudo sozinho.",
     ),
     L(
-      "I showed the customer all our available features.",
-      "Mostrei ao cliente todas as funcionalidades disponíveis.",
+      "I applied our most common fix and demonstrated the steps to the customer.",
+      "Apliquei a correção mais comum e demonstrei os passos para o cliente.",
     ),
     L(
       "Describe what you learned about the need and how you validated the outcome.",
