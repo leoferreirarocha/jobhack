@@ -2,6 +2,8 @@
 
 **Success means more relevant conversations and interviews for the time a person spends searching.** These are proposals for a solo developer. Only features described in the [user guide](README.md) are shipped. Keep the core local, free and usable offline with previously downloaded listings. Start with one problem at a time.
 
+**0.11 beta update** · The resume collection, comparison by posting, browser form assistant, skill paths, city growth, weekly exercises and four interview levels are available. For the next training updates, start with short digital literacy and logic duels for public service exams. Include original questions and an explanation for each answer. Later, add code tracing and debugging puzzles using fixed examples and expected results. Keep practice achievements separate from professional credentials.
+
 **0.10 beta update** · Items 02 and 03 are now available for new job-specific documents. The editor detects page overflow. Identifying the exact paragraph that triggered it is still on the roadmap. Item 29 now includes accessories and daily missions. Backup and restore remain the highest-priority reliability improvement.
 
 ## How to choose the next task

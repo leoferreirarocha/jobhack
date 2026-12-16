@@ -1,6 +1,18 @@
-# 0.10.0 beta · Release checks
+# 0.11.0 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Collection, progress and browser assistant
+
+| Feature | What to check |
+| --- | --- |
+| Collection | Generate a role and a job PDF. Repeating the same draft reuses its number. Edit a copy and reopen it after restarting. |
+| Search | Compare 5/6 and 6/6 terms. Equip a revision, download it and confirm the saved plan, base and subscription are unchanged. Delete the active version to restore the main one. |
+| Skill paths | Reject skipping a node, unlock its successor and keep each reward unique across restarts. |
+| City | Check the stage after gaining XP, then reopen the WebGL skyline. |
+| Weekly | Verify frequency order, a frozen sample, edits without duplicate XP, Monday rollover, note retention and profile reset. |
+| Interviews | Exercise all four choice counts across five families and a general case. Complete a job-specific boss. Check that repeat victories preserve first-win bonuses. |
+| Fill | Run `python -m playwright install chromium` then `python tests/check_fill.py`. The fixture installs the unpacked extension in a disposable browser. Verify no default selections, no overwrite of a late edit, no submission and no changes to unchecked fields. |
 
 ## Documents and delivery
 

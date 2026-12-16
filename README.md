@@ -1,4 +1,4 @@
-# JobHack · 0.10.0 beta
+# JobHack · 0.11.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -25,7 +25,7 @@ Find jobs, build a one-page resume for a role or a single posting, and review in
 4. Tailor a draft, review the actual PDF, then use the original posting to apply.
 5. Return to **My jobs** to record the outcome and schedule a follow-up.
 
-No game activity, score or level is required to use any job tool. The settings gear switches between dark and light, turns off the game interface and controls sound, motion and reward shake. New profiles use dark mode with the game, motion, sound and short shake effects enabled. Sound starts after an interaction. Existing preferences and system reduced motion are respected. Select your avatar to choose a character, practice a three-round interview challenge or see daily goals. Each activity earns XP once per local day. Every 100 XP adds a level. Skipping days is fine. The game profile stays out of exported documents and email.
+No game activity, score or level is required to use any job tool. The settings gear switches between dark and light, turns off the game interface and controls sound, motion and reward shake. New profiles use dark mode with the game, motion, sound and short shake effects enabled. Sound starts after an interaction. Existing preferences and system reduced motion are respected. Select your avatar to choose a character, practice a three-round interview challenge or see daily goals. Daily activities earn XP once per local day. Skills, weekly practice and interview bosses have separate one-time rewards. Every 100 XP adds a level. Skipping days is fine. The game profile stays out of exported documents and email.
 
 ### Explore Career City
 
@@ -41,6 +41,15 @@ Open **Inventory** to equip unlocked accessories. A perfect practice match earns
 
 ![Interactive WebGL map of three job-search missions](city.png)
 
+### Specialize and grow the city
+
+- Select **Skill tree** and choose development, game design, QA, data or IT support. Each path has three linked questions with an explanation after each attempt. Solving a node for the first time earns 15, 25 or 40 XP. Practicing never adds a skill to your resume.
+- **Career City** grows through five stages. Every 175 XP and every three completed nodes contribute a stage, up to the maximum. Return to the map to see new buildings and infrastructure.
+- **Weekly** counts the most frequent skills in fresh results matching your current filters. On the first visit with usable results each local week, it keeps up to three targets until Monday. Plan an exercise and describe how to check it. Each saved exercise earns 35 XP once. You can revise notes during the week and read earlier entries in the **Practice notebook**.
+- Select **Train for this interview** on a listing to face a boss. Pick one of four difficulties and work through three rounds with two to five choices each. The simulation uses the employer name, role and recognized terms. Five job families have dedicated technical cases. Other roles use general work scenarios. The questions are fictional. A perfect score earns a first-win bonus per job, with additional first-win rewards for higher tiers.
+
+![Three sequential challenges in the game design path](tree.png)
+
 ## Make a one-page resume
 
 Open **Resume** and import a text-selectable PDF (up to 20 pages), DOCX or UTF-8 TXT, up to 6 MB, or paste the text. Put your name first and your contact details immediately below it. Check extracted dates and line breaks. Use familiar headings such as Experience, Projects, Skills and Education. Keep a job title, employer and dates together above each list of achievements. Save your base resume.
@@ -49,17 +58,40 @@ Open **Resume** and import a text-selectable PDF (up to 20 pages), DOCX or UTF-8
 - **A group of openings** · Search for a specific title in **Find jobs**, for example `Game Designer` or `Software Engineer`. Use **Market → Tailor one page** to prioritize skills mentioned in multiple filtered listings. Add terms such as specialist tools under **Filters**.
 - **Review and export** · Compare the draft with your original, check the terms, inspect omitted lines and edit the result. Use **Download PDF** for an A4 page or **Download TXT** for editable text. A manual edit that overflows the page blocks PDF export. Shorten it or generate another draft.
 
-Under **PDF appearance**, choose Arial, Georgia or Segoe UI and one of four section colors. The order selector can place education or work first. Auto looks for dates near the current year or ongoing study. Turn off the role line to skip inserting a new headline. Both the base editor and tailored drafts render a local image of the actual PDF after a short typing pause. The zoom control enlarges the page. If a document overflows, the previous image is hidden and an explanation replaces it. Select **Check resume before applying** to inspect text extraction as well. Export edited drafts before closing them. A new draft always starts from the saved base resume.
+Under **PDF appearance**, choose Arial, Georgia or Segoe UI and one of four section colors. The order selector can place education or work first. Auto looks for dates near the current year or ongoing study. Turn off the role line to skip inserting a new headline. Both the base editor and tailored drafts render a local image of the actual PDF after a short typing pause. The zoom control enlarges the page. If a document overflows, the previous image is hidden and an explanation replaces it. Select **Check resume before applying** to inspect text extraction as well. Save or export manual edits before closing the editor. A new draft always starts from the saved base resume.
 
 JobHack selects existing achievements and ranks bullet points within their original roles. It uses local rules and a bilingual vocabulary. It does not translate the original resume, verify credentials or infer years of experience. Check that every statement is accurate. Keyword overlap measures shared terms, not hiring probability. The PDF check verifies one page and readable text in order using a local parser. No check can guarantee acceptance by every applicant tracking system.
 
 ## Recover a resume for a specific job
 
-Open **Tailor resume** in a listing. **Save version** stores a private revision. Downloading a job-specific PDF also archives it. The text, PDF bytes, chosen typography, date, title and company are retained together. Repeat saves of an unchanged draft reuse its latest revision. A role-wide draft has no single employer and is not added to a job history.
+**Tailor resume** and **Market → Tailor one page** automatically collect the first generated PDF. Use **Save version** or download the PDF to keep your edits. The text, PDF bytes, chosen typography, date, title and company are retained together. Repeat saves of an unchanged draft reuse its latest revision. Role-wide versions are grouped under their target role.
 
-Choose **Resume history** from a job or the Resume tab. **Original PDF** verifies the stored checksum and downloads the exact file. **Edit a copy** starts another draft without touching the old version or the base resume. Deleting one revision leaves delivery deduplication in place. The history starts with this release. Earlier attachments cannot be recovered retroactively.
+Choose **Resume history** from a job or the Resume tab. **Original PDF** verifies the stored checksum and downloads the exact file. **Edit a copy** starts another draft without touching the old version or the base resume. Deleting one revision leaves delivery deduplication in place. You can reuse PDFs saved in version 0.10. Drafts discarded before automatic collection cannot be recovered.
 
 ![Live one-page preview beside a fictional draft](studio.png)
+
+## Compare your resume collection
+
+Open **Collection** from search, your profile or the resume editor. The featured main resume supplies the text for new drafts. Each collected document has a number, terms, an original PDF and an editable copy. The collection groups identical PDFs for the same job. Full history retains individual delivery records.
+
+![Main resume and two collected versions on a sample profile](collection.png)
+
+Use **Search with** to change the document used for ranking and excerpt comparisons. The choice survives a restart. **Compare resumes** ranks your documents against a single posting. The bars measure the share of recognized job terms present in each resume. The comparison shows terms gained and lost relative to your main document. A suggested switch shows the gain over your current choice. A generated target headline alone cannot earn a match.
+
+For example, in the fictional profile below, a manual edit documents experience with a sixth tool. Coverage moves from 83% to 100%, a gain of 17 percentage points. Reformatting the same evidence can leave a score unchanged. This score cannot predict a hiring decision. Always verify the experience before applying.
+
+![A comparison showing an extra term and a 17 percentage point difference](comparison.png)
+
+Use **Equipped PDF** inside the job to download a chosen version. Equipping a document leaves the main resume and all approved email settings unchanged.
+
+## Optional browser assistant
+
+1. Keep the extracted **extension** folder beside JobHack.exe. Open the extensions manager in [Microsoft Edge](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading) or Chrome. Enable **Developer mode**, select **Load unpacked** and choose that folder.
+2. In **Form assistant**, review the contact card and copy it. This uses the system clipboard. Open JobHack Fill on the employer form, expand **My answers**, paste the card and select **Import for review**. You can also enter answers by hand.
+3. **Save locally** is optional. It stores answers without encryption in that browser profile. To remove them use **Erase** in the extension. Resetting the desktop app leaves this separate browser data in place.
+4. On a trusted HTTPS form, select **Scan this page**. Review the domain, labels and values. Check the fields you want and choose **Fill selected fields**. The site can read those values as soon as they are filled. Attach the correct PDF and review the application yourself before submitting.
+
+The extension uses [temporary access to the current tab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It recognizes common Portuguese and English labels for basic contact details, profile links and a professional summary in visible, empty text fields. Embedded frames, unusual controls, file attachments, declarations and submission remain manual.
 
 ## Search and track
 
@@ -113,8 +145,8 @@ py -3.14 -m venv .venv
 .\build.ps1 -Python .\.venv\Scripts\python.exe
 ```
 
-The build creates `dist\JobHack.exe`. Tests use temporary profiles and simulated mail delivery.
+The build creates `dist\JobHack.exe` and `dist\extension`. Tests use temporary profiles and simulated mail delivery.
 
-Optional browser test on Windows with Microsoft Edge installed. Install Playwright in the same development environment and run `python tests/check_ui.py` from the repository root. It uses a disposable database with fictional jobs, exercises both languages and checks the download flow. Playwright is not required by the app.
+Optional browser test on Windows with Microsoft Edge installed. Install Playwright in the same development environment and run `python tests/check_ui.py` from the repository root. It uses a disposable database with fictional jobs, exercises both languages and checks the download flow. Use `python -m playwright install chromium` and `python tests/check_fill.py` for the extension fixture. Playwright is not required by the app.
 
 Read the [release checklist](CHECKS.md), [visual design and evidence](DESIGN.md), [solo development roadmap](ROADMAP.md), [product research](RESEARCH.md), [original research notes in Portuguese](RESEARCH.pt-BR.md) and [third-party notices](THIRD_PARTY_NOTICES.txt).
