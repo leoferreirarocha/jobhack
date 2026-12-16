@@ -117,6 +117,7 @@ async function api(cmd, data = {}, file = null) {
   if (["audit", "draft"].includes(cmd)) {
     const data = await api("progress");
     state.progress = data.progress;
+    state.roster = data.roster;
     refreshHud();
     setTimeout(progressFeedback, 80);
   }
@@ -152,7 +153,10 @@ async function load() {
   const profile = state.profile;
   await refreshDeck();
   [result, tracked] = await Promise.all([
-    api("search", { profile, version: equipped }),
+    api("search", {
+      profile: { ...profile, signals: true },
+      version: equipped,
+    }),
     api("search", { profile, tracked: true, version: equipped }),
   ]);
   const latest = state.boards
@@ -280,7 +284,7 @@ function explore() {
  </div></div></section><div class="wrap board">
  <form id="search" class="search"><label>${icon("search")}<input aria-label="${t("Job titles")}" name="roles" placeholder="${t("Job titles or keywords, comma-separated")}" value="${esc(p.roles)}"></label><label>${icon("map-pin")}<input aria-label="${t("Location")}" name="place" placeholder="${t("City or country")}" value="${esc(p.place)}"></label>
  ${btn("filters", t("Filters") + (count ? " (" + count + ")" : ""), "sliders-horizontal")}<button class="primary">${t("Search")}</button></form>
- ${searchTools()}${gameStrip()}
+ ${careerDock()}${searchTools()}${gameStrip()}
  ${quickDeck()}
  ${result.suggestions.length ? '<div class="actions" style="margin:-6px 0 22px"><small>' + L("Suggested fields", "Áreas com termos em comum") + "</small>" + result.suggestions.map((s) => btn("suggest", labelOf(s.name) + " · " + s.count, "", "", s.roles)).join("") + "</div>" : ""}
  ${state.boards.some((b) => b.error) ? "<p>" + L("Some sources failed. ", "Algumas fontes falharam. ") + btn("nav", t("Show details"), "", "text", "sources") + "</p>" : ""}
@@ -322,7 +326,7 @@ function card(j) {
  <div class="name"><button data-action="detail" data-id="${j.id}">${esc(j.title)}</button><div class="company">${esc(j.company)}${age ? " &nbsp;·&nbsp; " + age : ""}</div></div>
  ${j.score !== null ? `<b class="match ${j.score >= 60 ? "positive" : ""}">${j.score}% <small>${L("match", "afinidade")}</small></b>` : ""}<button aria-label="${mark ? t("Track") : t("Save")} ${L("job", "vaga")}" title="${mark ? t("Track") : t("Save")}" class="icon bookmark ${mark ? "on" : ""}" data-action="save" data-id="${j.id}">${icon(mark ? "circle-check" : "bookmark")}</button></div>
  <div class="meta"><span>${icon("map-pin")}${esc(labelOf(j.location))}</span><span>${icon("laptop")}${esc(labelOf(j.mode))}</span>${j.pay ? "<span>" + icon("banknote") + price(j.pay) + "</span>" : ""}</div>
- <div class="bottom"><div class="chips">${gameBadges(j)}${j.alternative ? badge(L("Related title", "Cargo equivalente")) : ""}${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
+ <div class="bottom"><div class="chips">${signalBadges(j)}${gameBadges(j)}${j.alternative ? badge(L("Related title", "Cargo equivalente")) : ""}${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
  ${j.kind !== "A confirmar" ? badge(j.kind) : ""}${j.level !== "Não informado" ? badge(j.level) : ""}${[
    ...j.common,
    ...j.gaps,
@@ -398,6 +402,7 @@ async function applyFilters(profile, forceStudios = false) {
   render();
   const last = Date.parse(state.gameUpdate.at || "");
   if (
+    gameCareer() &&
     result.gaming &&
     (forceStudios || !last || Date.now() - last > 6 * 3600 * 1000)
   )
@@ -443,6 +448,7 @@ async function detail(id) {
     `<div class="stack"><div class="heading"><h3>${esc(j.company)}</h3>${badge(company?.name || state.studios[j.source] || t("Pasted listing"))}</div>
  <div class="chips">${[j.location, j.mode, j.level, j.kind, j.pay ? price(j.pay) : t("Pay not confirmed")].map((t) => badge(t)).join("")}</div>
  <div class="chips">${gameBadges(j)}</div>${listingCaveat(j)}
+ ${jobTools(j)}
  ${j.alternative ? info(L("Related title matched via ", "Cargo equivalente encontrado por ") + j.titleHit) : ""}
  ${j.stale || !j.active ? info(t("This listing may be outdated. Check that the role is still open.")) : ""}
  ${j.review ? info(t("Pay is unclear or on another time basis. Check the listing.")) : ""}
@@ -603,6 +609,8 @@ function privacy() {
  <h3>${t("Remove my data")}</h3><p>${t("Also clears delivery records and the schedule. Downloaded PDFs and reports remain in their destination folders.")}</p>${btn("reset", t("Erase local data"), "trash-2", "danger")}</section>`;
 }
 async function handle(action, id) {
+  if (action.startsWith("path-")) return pathAction(action.slice(5), id);
+  if (action.startsWith("tool-")) return toolAction(action.slice(5), id);
   switch (action) {
     case "city":
       return cityPanel();
@@ -654,7 +662,7 @@ async function handle(action, id) {
     case "compare":
       return comparePanel(id);
     case "tree":
-      return skillTree();
+      return pathTree();
     case "specialize":
       return skillTree(id);
     case "node":
@@ -683,6 +691,7 @@ async function handle(action, id) {
     case "settings":
       return settingsPanel();
     case "player":
+      Object.assign(state, await api("progress"));
       return playerPanel();
     case "quest":
       return quest(id);

@@ -1,0 +1,283 @@
+.pathDock,
+.classStrip,
+.record,
+.award {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pathDock {
+  margin: 14px 0 4px;
+  gap: 7px;
+}
+.pathDock .text {
+  padding: 8px;
+  font-size: 13px;
+  min-height: 36px;
+}
+.careerKey {
+  border: 1px solid var(--pink);
+  background: var(--pinkbg);
+  min-width: 190px;
+  max-width: 100%;
+  padding: 4px 12px;
+  gap: 10px;
+  min-height: 46px;
+}
+.careerKey span,
+.record b,
+.record small,
+.pathTile span,
+.classStrip b {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+.careerKey b,
+.heroLevel,
+.markNo,
+.lesson .stepNumber {
+  font: 700 12px var(--mono);
+  color: var(--pink);
+  letter-spacing: 0.04em;
+}
+.pathBanner {
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(130deg, var(--pinkbg), var(--well));
+  display: grid;
+  gap: 12px;
+}
+.pathGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  gap: 10px;
+}
+.pathGrid .pathTile {
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  padding: 15px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  gap: 14px;
+  min-width: 0;
+  line-height: 1.35;
+}
+.pathTile small,
+.record b,
+.record small,
+.award small,
+.classStrip small {
+  display: block;
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.record b {
+  font-size: 15px;
+}
+.pathTile small {
+  font-weight: 400;
+}
+.pathGrid .pathTile:hover,
+.pathGrid .pathTile[aria-pressed="true"],
+.pathGrid .pathTile:focus-visible {
+  background: var(--pinkbg);
+  border-color: var(--pink);
+}
+.portrait {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  background: var(--panel);
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.portrait svg.face {
+  width: 90%;
+  height: 90%;
+}
+.careerKey .portrait {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+.evo2,
+.evo3 {
+  border-color: var(--pink);
+  box-shadow: 0 0 15px var(--pinkbg);
+}
+.evo3 {
+  border: 2px double var(--gold);
+  background: radial-gradient(var(--pinkbg), var(--well));
+  box-shadow: 0 0 0 3px var(--pinkbg);
+}
+.portrait em {
+  font-style: normal;
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  color: var(--gold);
+  background: transparent;
+}
+.classStrip,
+.record {
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.classStrip div,
+.record div {
+  flex: 1;
+  min-width: 140px;
+  overflow-wrap: anywhere;
+}
+.record p {
+  margin: 3px 0;
+  white-space: pre-line;
+}
+.medalBook {
+  background: var(--well);
+  border-radius: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+.medalBook > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.medalBook[open] > summary {
+  margin-bottom: 12px;
+}
+.medalBook .pathGrid {
+  margin-bottom: 12px;
+}
+.award {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.award strong {
+  font-size: 24px;
+  line-height: 1;
+  color: var(--sub);
+}
+.award.won strong {
+  color: var(--pink);
+}
+.award.rare.won {
+  border-color: var(--gold);
+}
+.award.rare.won strong {
+  color: var(--gold);
+}
+.pathBranches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pathBranches section {
+  text-align: center;
+  background: linear-gradient(var(--pinkbg), var(--well) 48%);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pathBranches h3 {
+  font-size: 15px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  line-height: 1.2;
+}
+.pathBranches .lesson {
+  display: grid;
+  width: 100%;
+  position: relative;
+  padding: 10px;
+  gap: 4px;
+  margin-top: 22px;
+  white-space: normal;
+  border-radius: 14px;
+  line-height: 1.25;
+}
+.lesson:before {
+  content: "";
+  width: 2px;
+  height: 22px;
+  background: var(--line);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+}
+.lesson.lit {
+  border-color: var(--pink);
+  background: var(--pinkbg);
+}
+.lesson.lit:before {
+  background: var(--pink);
+}
+.lesson small {
+  font-size: 12px;
+}
+@media (max-width: 570px) {
+  .pathBranches {
+    grid-template-columns: 1fr;
+  }
+  .pathBranches section {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    padding: 7px;
+  }
+  .pathBranches h3 {
+    grid-column: 1/-1;
+    min-height: 24px;
+    margin: 5px;
+  }
+  .pathBranches .lesson {
+    margin: 0;
+    padding: 10px 2px;
+    font-size: 12px;
+    min-height: 94px;
+  }
+  .lesson:before {
+    display: none;
+  }
+  .careerKey {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .pathDock .text {
+    padding: 5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.quiet) .pathGrid .pathTile:hover .portrait {
+    transform: translateY(-3px) rotate(-6deg);
+  }
+  body:not(.quiet) .portrait {
+    transition: transform 0.2s ease-out;
+  }
+  body:not(.quiet) .lesson.lit .stepNumber {
+    animation: skillBloom 0.4s ease-out;
+  }
+  @keyframes skillBloom {
+    from {
+      transform: scale(0.4);
+    }
+    65% {
+      transform: scale(1.35);
+    }
+  }
+}

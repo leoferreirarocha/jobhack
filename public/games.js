@@ -18,9 +18,11 @@ const gameRegion = "Brazil, Worldwide, Anywhere, Latin America, LATAM";
 const gamingIcon = () =>
   `<svg viewBox="0 0 24 18" width="20" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 2h12q2 0 3 5l1 6q0 5-4 2l-3-3H9l-3 3q-4 3-4-2L3 7q1-5 3-5Z"/><path d="M7 5v6M4 8h6m5 1h2m0-3h2"/></svg>`;
 function gamesButton() {
-  return `<button data-action="gameJobs" class="gameJobs" aria-expanded="${panelsOpen || result.gaming}">${gamingIcon()}${L("Game jobs", "Vagas de jogos")}${icon("chevron-down")}</button>`;
+  if (!gameCareer()) return "";
+  return `<button data-action="gameJobs" class="gameJobs" aria-expanded="${panelsOpen || result.gaming}">${gamingIcon()}${L("Game jobs", "Vagas de jogos")}${icon("chevron-down")}</button>${btn("tool-studios", L("Brazil studios", "Estúdios BR"), "compass", "text")}`;
 }
 function gameStrip() {
+  if (!gameCareer()) return "";
   if (!result.gaming && !panelsOpen) return "";
   const r = state.gameUpdate,
     roles = state.profile.roles,

@@ -1,6 +1,12 @@
-# 0.12.0 beta · Release checks
+# 0.13.0 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Career packs and local tools
+
+Run `node tests/fields.cjs` for the 16 built-in packs, 48 specialties, two scenarios per branch, four difficulties and extra drills. The length test reports performance for always picking the longest or shortest answer on three-option career questions. A mixed career can combine any three distinct specialties.
+
+The browser test uses a synthetic profile, checks that game shortcuts require a career choice, switches to teaching, verifies the branch and retry flow, ranks a project, builds a custom museum education track on mobile and returns to the original character. Python tests check class-specific filters and progress, reset, local dates, feed transitions, remote restrictions, record validation and a mocked loopback model. A real model and real delivery are outside the automated suite.
 
 ## Game roles and interview difficulty
 

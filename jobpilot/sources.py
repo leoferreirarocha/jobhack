@@ -86,7 +86,7 @@ def listing(source, company, title, location, text, url="", mode="", date="", ke
 
 def fetch(url):
     req = Request(
-        url, headers={"User-Agent": "JobHack/0.12.0", "Accept": "application/json"}
+        url, headers={"User-Agent": "JobHack/0.13.0", "Accept": "application/json"}
     )
     with urlopen(req, timeout=18) as response:
         raw = response.read(20_000_001)

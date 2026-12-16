@@ -341,19 +341,21 @@ const branchData = () => ({
   ],
 });
 const learned = () =>
-  Object.keys(state.progress.paths).filter((k) => k.startsWith("node_")).length;
+  Object.keys(state.progress.paths).filter(
+    (k) => k.startsWith("node_") || k.startsWith("path_"),
+  ).length;
 const growth = () =>
   Math.min(4, Math.floor(state.progress.xp / 175) + Math.floor(learned() / 3));
 function trainingBar() {
-  return `<div class="dojoBar">${btn("tree", L("Skill tree", "Habilidades") + " · " + learned() + "/15", "star")}${btn("week", L("Weekly", "Semanais"), "calendar-days")}${btn("levels", L("Bosses", "Chefes"), "trophy")}</div>`;
+  return `<div class="dojoBar">${btn("tree", L("Skill tree", "Habilidades") + " · " + completedNodes() + "/9", "star")}${btn("week", L("Weekly", "Semanais"), "calendar-days")}${btn("levels", L("Bosses", "Chefes"), "trophy")}</div>`;
 }
 function skillTree(branch = "code") {
-  const tracks = branchData(),
+  const tracks = { [branch]: branchData()[branch] },
     p = state.progress;
   modal(
     L("Skill tree", "Árvore de habilidades"),
     `<div class="stack tree">
- <div class="pathHeader"><div>${avatar()}</div><div><span>${L("CAREER PATHS", "ESPECIALIZAÇÕES")}</span><h2>${tracks[branch][0]}</h2><small>${tracks[branch][1]}</small></div><b>${learned()}/15</b></div>
+ <div class="pathHeader"><div>${avatar()}</div><div><span>${L("CAREER PATHS", "ESPECIALIZAÇÕES")}</span><h2>${tracks[branch][0]}</h2><small>${tracks[branch][1]}</small></div><b>${[0, 1, 2].filter((i) => p.paths["node_" + branch + "_" + i]).length}/3</b></div>
  <div class="treeTabs">${Object.entries(tracks)
    .map(([k, [name]]) =>
      btn("specialize", name, "", branch === k ? "primary" : "", k),
@@ -396,6 +398,7 @@ function challengeNode(id) {
         buttons.forEach((y) => (y.disabled = true));
         const correct = options[i] === answer;
         playFX(correct ? "win" : "miss");
+        await logAnswer({ topic: "legacy:" + id }, correct);
         if (correct) {
           try {
             const res = await api("skill", { branch, index });
@@ -428,7 +431,7 @@ async function weeklyPanel() {
   modal(
     L("Weekly missions", "Missões semanais"),
     `<div class="stack">
- <div class="pathHeader">${glyph("star")}<div><span>${L("WEEK OF ", "SEMANA DE ")}${w.week}</span><h2>${esc(w.focus || L("Market practice", "Treino de mercado"))}</h2><small>${w.sample} ${L("fresh matches · fixed until Monday", "vagas atualizadas · seleção fixa até segunda")}</small></div></div>
+ <div class="pathHeader">${glyph("star")}<div><span>${L("WEEK OF ", "SEMANA DE ")}${esc(w.week.split("@")[0])}</span><h2>${esc(w.focus || L("Market practice", "Treino de mercado"))}</h2><small>${w.sample} ${L("fresh matches · fixed until Monday", "vagas atualizadas · seleção fixa até segunda")}</small></div></div>
  ${w.targets.length ? `<small>${L("Three frequent skills at most. Write a practical exercise and a way to check the result. Notes stay off your resume.", "Até três competências frequentes. Descreva um exercício e como verificar o resultado. As notas ficam fora do currículo.")}</small>` : info(L("Refresh jobs or widen your filters to find skills.", "Atualize as vagas ou amplie os filtros para encontrar competências."))}
  ${w.targets
    .map(([tag, count], i) => {
@@ -474,6 +477,6 @@ async function notebook() {
   const { items } = await api("notes");
   modal(
     L("Practice notebook", "Caderno de exercícios"),
-    `<div class="stack">${items.map((n) => `<div class="panel"><small>${esc(n.monday)}</small><h3>${esc(n.term)}</h3><p>${esc(n.plan)}</p><b>${esc(n.outcome)}</b></div>`).join("") || empty(L("No notes yet", "Nenhum exercício salvo"))}${btn("week", L("Weekly missions", "Missões semanais"), "star")}</div>`,
+    `<div class="stack">${items.map((n) => `<div class="panel"><small>${esc(n.monday.split("@")[0])} · ${esc(activePack(n.monday.split("@")[1] || "").name)}</small><h3>${esc(n.term)}</h3><p>${esc(n.plan)}</p><b>${esc(n.outcome)}</b></div>`).join("") || empty(L("No notes yet", "Nenhum exercício salvo"))}${btn("week", L("Weekly missions", "Missões semanais"), "star")}</div>`,
   );
 }

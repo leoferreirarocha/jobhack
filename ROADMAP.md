@@ -1,5 +1,19 @@
 # JobHack roadmap
 
+## 0.13 beta
+
+Characters, mixed specialties, activity milestones and a local workbench are available. See [Modules](MODULES.md) to contribute career content independently.
+
+Next priorities for a solo maintainer
+
+1. Add encrypted backup and verified restore of local profiles, including the workbench.
+2. Expand non-technical coverage by testing a small set of stable public boards with educators, legal staff and researchers. Measure unique matches per region and display the evidence behind remote eligibility.
+3. Add more scenarios per skill, schedule delayed reviews and test whether practice transfers to a new task. Ask practitioners in each field to review ambiguous choices.
+4. Offer an optional digest of changes and follow-ups, scoped per character. Add more languages through separate content packs.
+5. Keep contribution exchange file-based until a hosted service can support abuse reporting, verification, account deletion and moderation.
+
+## Earlier plans
+
 **Success means more relevant conversations and interviews for the time a person spends searching.** These are proposals for a solo developer. Only features described in the [user guide](README.md) are shipped. Keep the core local, free and usable offline with previously downloaded listings. Start with one problem at a time.
 
 **0.12 beta update** · Game job search now has dedicated employer and feed sources. Practice includes engine-specific cases. The bilingual answer-length audit runs locally with Node.

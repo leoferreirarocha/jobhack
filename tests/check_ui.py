@@ -103,6 +103,12 @@ with s.connection() as db:
         page.locator(".card").first.wait_for()
         page.wait_for_timeout(620)
         snap("jobhack")
+        assert page.locator("[data-action=gameJobs]").count() == 0
+        action("path-picker")
+        page.wait_for_selector(".pathGrid")
+        snap("careers")
+        click('dialog [data-action="path-switch"][data-id="games"]')
+        page.wait_for_selector("[data-action=gameJobs]")
         assert page.evaluate("testFX.entry>0")
         page.locator(".card").first.hover()
         assert page.locator(".card").first.evaluate(
@@ -165,7 +171,7 @@ with s.connection() as db:
         action("close")
         action("player")
         page.wait_for_selector("#character")
-        assert "45 / 100 XP" in page.locator("dialog").inner_text()
+        assert "50 / 100 XP" in page.locator("dialog").inner_text()
         action("close")
         action("player")
         page.wait_for_selector("#character")
@@ -447,6 +453,165 @@ with s.connection() as db:
         page.wait_for_selector('.zoneTitle:has-text("02")')
         action("close")
         assert not errors, errors
+        # Switching careers never carries game shortcuts into teaching.
+        page.set_viewport_size({"width": 1400, "height": 915})
+        action("path-picker")
+        click('dialog [data-id="education"]')
+        page.wait_for_selector('.careerKey:has-text("Educação")')
+        assert page.locator("[data-action=gameJobs]").count() == 0
+        assert page.evaluate(
+            "state.roster.profiles.games.xp>0 && state.roster.profiles.education.xp===0 && state.profile.roles.includes('teacher')"
+        )
+        action("tree")
+        page.wait_for_selector(".lesson")
+        snap("education")
+        click('dialog [data-id="0:0"]')
+        page.wait_for_selector("[data-answer]")
+        page.evaluate(
+            "() => [...document.querySelectorAll('[data-answer]')].find(x=>x.innerText===activePack().units[0].answer).click()"
+        )
+        page.wait_for_selector("#pathAnswer .primary")
+        click("#pathAnswer .primary")
+        click('dialog [data-id="0:1"]')
+        page.evaluate(
+            "() => [...document.querySelectorAll('[data-answer]')].find(x=>x.innerText===activePack().units[0].why).click()"
+        )
+        page.wait_for_selector("#pathAnswer .primary")
+        click("#pathAnswer .primary")
+        click('dialog [data-id="0:2"]')
+        page.fill(
+            "#fieldNote",
+            "Use a new task and compare results with an earlier independent attempt.",
+        )
+        action("path-note")
+        page.wait_for_selector(".lesson.lit")
+        assert page.evaluate("completedNodes()===3")
+        action("close")
+        action("practice")
+        page.wait_for_selector(".answer")
+        topic = page.evaluate("session.qs[0].topic")
+        previous = page.evaluate("session.qs[0].q[0]")
+        page.evaluate(
+            "() => [...document.querySelectorAll('.answer')].find(el=>el.innerText===session.qs[0].q[2]).click()"
+        )
+        page.wait_for_selector("#nextQ")
+        action("close")
+        action("practice")
+        page.wait_for_selector(".answer")
+        assert page.evaluate("session.qs[0].topic") == topic
+        assert page.evaluate("session.qs[0].q[0]") != previous
+        action("close")
+        action("tool-hub")
+        action("tool-project")
+        action("tool-edit")
+        page.fill("#toolForm [name=name]", "Reading circle")
+        page.fill("#toolForm [name=tags]", "Teaching, Literacy")
+        action("tool-save")
+        page.wait_for_selector(".record:has-text('Reading circle')")
+        assert page.evaluate(
+            "rankProjects({title:'Teaching',text:'Literacy'},toolCards('project'))[0].matched.length===2"
+        )
+        action("close")
+        action("path-picker")
+        action("path-create")
+        page.fill("[name=occupation]", "Museum educator")
+        page.locator("[data-unit]").first.select_option("education:0")
+        page.locator("[data-unit]").last.select_option("art:2")
+        click('dialog [data-id="custom"]')
+        page.wait_for_selector('.careerKey:has-text("Museum educator")')
+        action("tree")
+        page.wait_for_selector(".lesson")
+        assert page.evaluate(
+            "completedNodes()===0 && activePack().units[2].title==='Produção'"
+        )
+        page.set_viewport_size({"width": 390, "height": 850})
+        snap("mix-mobile")
+        assert page.locator("dialog").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        action("close")
+        action("path-picker")
+        click('dialog [data-id="games"]')
+        page.wait_for_selector("[data-action=gameJobs]")
+        assert page.evaluate(
+            "state.settings.nickname==='Pixel' && state.progress.paths.node_games_0"
+        )
+        assert not errors, errors
+        print(
+            "Career switches, branching, adaptive practice and project ranking passed"
+        )
+        page.set_viewport_size({"width": 1400, "height": 915})
+        action("tool-studios")
+        assert page.locator(".record").count() >= 12
+        action("close")
+        action("tool-alerts")
+        action("tool-read")
+        page.wait_for_timeout(300)
+        action("close")
+        action("tool-hub")
+        action("tool-world")
+        page.wait_for_selector("dialog .info")
+        action("close")
+        action("tool-hub")
+        action("tool-person")
+        action("tool-edit")
+        page.fill("#toolForm [name=name]", "Sample recruiter")
+        page.fill("#toolForm [name=due]", "2026-01-01")
+        action("tool-save")
+        page.wait_for_selector(".record:has-text('Sample recruiter')")
+        action("close")
+        action("tool-hub")
+        action("tool-gig")
+        action("tool-edit")
+        page.fill("#toolForm [name=name]", "Sample illustration")
+        page.fill("#toolForm [name=company]", "Example")
+        page.fill("#toolForm [name=url]", "https://example.org/gig")
+        page.fill("#toolForm [name=text]", "Design a poster")
+        action("tool-save")
+        page.wait_for_selector(".record:has-text('Sample illustration')")
+        click(".medalBook summary")
+        with page.expect_download() as download:
+            action("tool-export")
+        import json
+
+        shared = json.loads(download.value.path().read_bytes())
+        assert len(shared) == 1 and "id" not in shared[0] and "hero" not in shared[0]
+        action("close")
+        action("tool-hub")
+        action("tool-quiz")
+        click(".medalBook summary")
+        rows = [
+            dict(
+                kind="quiz",
+                name=f"What comes after {i}?",
+                answer=str(i + 1),
+                variant=f"{i} plus one?",
+                b=str(i + 2),
+                c=str(i + 3),
+                text="Add one",
+            )
+            for i in range(3)
+        ]
+        page.set_input_files(
+            "#packFile",
+            {
+                "name": "quiz.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(rows).encode(),
+            },
+        )
+        action("tool-import")
+        page.wait_for_selector("[data-action=tool-drill]")
+        action("tool-drill")
+        page.wait_for_selector(".arena")
+        assert page.evaluate("session.drill==='quiz' && session.qs.length===3")
+        action("close")
+        action("tool-hub")
+        action("tool-drills")
+        click('dialog [data-id="logic"]')
+        page.wait_for_selector(".arena")
+        assert page.evaluate("session.drill==='logic'")
+        action("close")
+        assert not errors, errors
+        print("Local packs, studio links, contacts, alerts and duel checks passed")
         print("Browser checks passed")
     except Exception as exc:
         snap("failed")

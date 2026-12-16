@@ -1,4 +1,4 @@
-# JobHack · 0.12.0 beta
+# JobHack · 0.13.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -13,9 +13,23 @@ Find jobs, build a one-page resume for a role or a single posting, and review in
 1. Open **Releases** on this repository. Under the latest release, download **JobHack-Windows-x64.zip** from **Assets**. The source archives do not contain the executable.
 2. Extract the entire ZIP into a permanent folder and open **JobHack.exe**. This beta build is unsigned. Check the SHA-256 digest in the release notes before running it.
 3. The app opens in your default browser on a private loopback address. Keep the link private. Use the settings gear or **Português** in the footer to switch languages. On small screens use the menu at the top.
-4. A new profile starts with 25 connected sources, a Brazil location filter and no scheduled tasks or sending permissions. Clear the location to explore worldwide. Existing profiles keep their sources.
+4. A new profile starts with 30 connected sources, a Brazil location filter and no scheduled tasks or sending permissions. Clear the location to explore worldwide. Existing profiles keep their sources.
 
 **Upgrading from JobPilot Local** · JobHack uses the same local database and Windows task name. Quit your previous copy before switching. Version numbers restart at 0.9.0 while the product is in beta. The older 1.x downloads belong to JobPilot. A scheduled task keeps pointing at the previous executable until you save the plan again.
+
+## Careers and tools in 0.13
+
+Select **Choose a career** below the search box. The app suggests a starting point from your titles and resume. You decide which character to use. **Search this field** applies the selected role keywords. **Mix specialties** builds a custom career from three branches. For example, a museum educator could combine learning goals, visual composition and teamwork. The 15 career areas and a transferable skills pack provide 48 specialties in English and Brazilian Portuguese. Results depend on coverage in the connected sources. Add a listing manually for roles outside the catalog.
+
+![Career chooser with fictional profile](careers.png)
+
+- The profile shows account level, active character level, eight achievements, streaks, recorded applications, resume versions and correct answers. Open **Achievements** to inspect progress. Classes remember their filters, equipped resume, character and practice. The main resume, job tracker and existing scheduled plan remain shared.
+- **Alerts** shows changes since a successful check. Check the original posting for suspected closures. Failed checks do not close jobs. A partial preview is labeled separately.
+- **Workbench** contains a local portfolio, recruiter follow-up dates, a freelance exchange and additional drills. Add project descriptions, links and skill tags. Open a listing to see up to three matches and the terms behind them. You can exchange freelance and question packs as JSON. There is no public marketplace server.
+- **Remote from Brazil** lists cached jobs mentioning Brazil first, then possible worldwide or regional matches. A signal does not confirm work authorization. Game careers also include a small directory of studio sites and career pages, with a link to the [Brazilian games directory](https://www.industriadejogos.com.br/empregos/talent-pool/).
+- **Local AI review** in the listing uses an optional installed Ollama model for one written answer or resume excerpt. Use [local-only mode](https://docs.ollama.com/faq) and review the output yourself. The app does not install a model.
+
+See [Modules and contribution guide](MODULES.md) for data boundaries, new career packs and test commands.
 
 ## A first session in five steps
 
@@ -43,10 +57,10 @@ Open **Inventory** to equip unlocked accessories. A perfect practice match earns
 
 ### Specialize and grow the city
 
-- Select **Skill tree** and choose development, game design, QA, data or IT support. Each path has three linked questions with an explanation after each attempt. Solving a node for the first time earns 15, 25 or 40 XP. Practicing never adds a skill to your resume.
+- Select **Skill tree** in your active career. Each specialty has two situations and a private field note. Technical careers also keep their earlier advanced exercises. Solving a node for the first time earns 15, 25 or 40 XP. Practicing never adds a skill to your resume.
 - **Career City** grows through five stages. Every 175 XP and every three completed nodes contribute a stage, up to the maximum. Return to the map to see new buildings and infrastructure.
 - **Weekly** counts the most frequent skills in fresh results matching your current filters. On the first visit with usable results each local week, it keeps up to three targets until Monday. Plan an exercise and describe how to check it. Each saved exercise earns 35 XP once. You can revise notes during the week and read earlier entries in the **Practice notebook**.
-- Select **Train for this interview** on a listing to face a boss. Pick one of four difficulties and work through three rounds with two to five choices each. The simulation uses the employer name, role and recognized terms. Five job families have dedicated technical cases. Unity and Godot development interviews add engine-specific questions at levels two through four. The 49-question bilingual practice bank covers quick play, skill paths and interview practice. Move from identifying a principle to diagnosing a failure and selecting a controlled experiment. Wrong answers reflect common mistakes, and the order is shuffled. Other roles use general work scenarios. The questions are fictional. A perfect score earns a first-win bonus per job, with additional first-win rewards for higher tiers.
+- Select **Train for this interview** on a listing to face a boss. Pick one of four difficulties and work through three rounds with two to five choices each. The simulation uses the employer name, role and recognized terms. Five job families have dedicated technical cases. Unity and Godot development interviews add engine-specific questions at levels two through four. The 49 original entries are supplemented by 96 career prompts and four extra duel categories. Move from identifying a principle to diagnosing a failure and selecting a controlled experiment. Wrong answers reflect common mistakes, and the order is shuffled. Missed specialty topics take priority with another situation in your next duel. The questions are fictional. A perfect score earns a first-win bonus per job, with additional first-win rewards for higher tiers.
 
 ![Three sequential challenges in the game design path](tree.png)
 
@@ -95,7 +109,7 @@ The extension uses [temporary access to the current tab](https://developer.chrom
 
 ## Find game jobs
 
-1. Select **Game jobs** under the search box. Choose programming, Unity, Godot, Unreal, design, QA or art and audio. You can also type a role such as `Desenvolvedor Unity`, `Programador de jogos` or `Godot Developer`. The first search checks the game sources if the last check was more than six hours ago. **Refresh studios** checks them on demand.
+1. Choose **Game development** in the career selector or mix in a game specialty. Select **Game jobs** under the search box. Choose programming, Unity, Godot, Unreal, design, QA or art and audio. You can also type a role such as `Desenvolvedor Unity`, `Programador de jogos` or `Godot Developer`. The first search checks the game sources if the last check was more than six hours ago. **Refresh studios** checks them on demand.
 2. Keep your current location or select **Brazil**, **Brazil + LATAM + worldwide remote** or **All countries**. A worldwide search can include local roles abroad. Confirm location, employment terms and permission to work with the employer. Existing pay, seniority and work-mode filters still apply.
 3. Check the reason for each result. A match may come from a title, description, related studio role or filtered feed. Select **Title or description only** to hide the last two groups. Use **Previous search** to restore the search you started from.
 
@@ -109,7 +123,7 @@ The game search stores additional listings on this device without changing the c
 
 ## Search and track
 
-**Job sources → Browse sources** offers 122 sources across Greenhouse, Lever, Ashby, Workable, public GitHub communities, studio sites and RSS/Atom feeds. Filter by name, region, games or provider. You can also add individual boards using Greenhouse, Lever, Ashby and Workable identifiers. For example, use `linear` for jobs.ashbyhq.com/linear. Connect only sources you need. Public feeds can change, rate-limit or close. Failed refreshes flag cached listings as stale. Existing profiles can add new boards from this catalog.
+**Job sources → Browse sources** offers 127 sources across Greenhouse, Lever, Ashby, Workable, public GitHub communities, studio sites and RSS/Atom feeds. Filter by name, region, games or provider. You can also add individual boards using Greenhouse, Lever, Ashby and Workable identifiers. For example, use `linear` for jobs.ashbyhq.com/linear. Connect only sources you need. Public feeds can change, rate-limit or close. Failed refreshes flag cached listings as stale. Existing profiles can add new boards from this catalog.
 
 Search titles are alternatives separated by commas. **Require all** applies to the full posting. City searches can include remote work in Brazil unless restricted. Salary filters are designed for monthly fixed pay quoted in Brazilian reais. Unclear periods, currencies and contracts require verification. **My jobs** tracks stage, notes and follow-up dates. **Reports** retains the last 50 runs. Use the original posting to confirm requirements and availability.
 

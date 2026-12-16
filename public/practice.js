@@ -116,10 +116,7 @@ function practice() {
     n: 0,
     score: 0,
     combo: 0,
-    qs: rounds()
-      .map((q) => ({ q, rand: Math.random() }))
-      .sort((a, b) => a.rand - b.rand)
-      .slice(0, 3),
+    qs: pathRounds(),
   };
   showQuestion();
 }
@@ -131,13 +128,13 @@ function showQuestion() {
   modal(
     L("Interview challenge", "Desafio de entrevista"),
     `<div class="stack">${arena()}
- <div class="duelLine"><div class="eyebrow">${L("ROUND", "RODADA")} 0${n + 1} / 03 · ${session.tier ? tierNames()[session.tier - 1] : L("Quick play", "Partida rápida")}</div>${session.boss ? badge(session.boss.company) : btn("levels", L("Levels", "Níveis"), "trophy", "text")}</div><h3>${esc(question)}</h3>
+ <div class="duelLine"><div class="eyebrow">${L("ROUND", "RODADA")} 0${n + 1} / 03 · ${session.drill ? drillLabels()[session.drill] : session.tier ? tierNames()[session.tier - 1] : L("Quick play", "Partida rápida")}</div>${session.boss ? badge(session.boss.company) : btn("levels", L("Levels", "Níveis"), "trophy", "text")}</div><h3>${esc(question)}</h3>
  <p>${L("Choose the stronger fictional answer. Use your own facts in an interview.", "Escolha a melhor resposta fictícia. Na entrevista, use seus próprios fatos.")}</p>
  ${choices.map((c, i) => `<button type="button" class="answer" data-option="${i}">${esc(c)}</button>`).join("")}<div id="explain" class="stack"></div></div>`,
   );
   dialog.querySelectorAll(".answer").forEach(
     (el) =>
-      (el.onclick = () => {
+      (el.onclick = async () => {
         dialog.querySelectorAll(".answer").forEach((b) => {
           b.disabled = true;
           if (choices[b.dataset.option] === a) b.classList.add("right");
@@ -147,6 +144,12 @@ function showQuestion() {
         if (yes) {
           session.score++;
         }
+        try {
+          await logAnswer(qs[n], yes);
+        } catch (e) {
+          fail(e);
+        }
+        if (!el.isConnected) return;
         $("#explain").innerHTML =
           `<div class="info"><strong>${yes ? L("Good choice. ", "Boa escolha. ") : L("Try the highlighted option. ", "Veja a opção destacada. ")}</strong>${esc(why)}</div><button type="button" class="primary" id="nextQ">${n === 2 ? L("Finish", "Concluir") : L("Next round", "Próxima rodada")}</button>`;
         $("#nextQ").focus();
@@ -160,12 +163,12 @@ function showQuestion() {
                 tier: session.tier || 1,
                 job: session.boss?.id,
               });
-              state.progress = data.progress;
+              Object.assign(state, data);
               refreshHud();
             }
             modal(
               L("Challenge complete", "Desafio concluído"),
-              `<div class="stack"><div class="medal">${avatar()}<div><span>${perfect ? L("VICTORY", "VITÓRIA") : L("PRACTICE REPORT", "RESULTADO DO TREINO")}</span><h2>${session.score} / 3</h2></div></div><p>${perfect ? L("Now rehearse a real example in your own words.", "Agora pratique um caso real com suas palavras.") : L("Try again to get all three right. There is no penalty.", "Tente acertar as três. Sem penalidade.")}</p>${btn(session.tier ? "tier" : "practice", L("Try again", "Tentar de novo"), "rotate-ccw", "", session.tier || 1)}${btn(session.boss ? "boss" : "levels", L("All levels", "Todos os níveis"), "trophy")}${btn("player", L("Back to profile", "Voltar ao perfil"), "arrow-left")}</div>`,
+              `<div class="stack"><div class="medal">${avatar()}<div><span>${perfect ? L("VICTORY", "VITÓRIA") : L("PRACTICE REPORT", "RESULTADO DO TREINO")}</span><h2>${session.score} / 3</h2></div></div><p>${perfect ? L("Now rehearse a real example in your own words.", "Agora pratique um caso real com suas palavras.") : L("Try again to get all three right. There is no penalty.", "Tente acertar as três. Sem penalidade.")}</p>${btn(session.drill ? "tool-drill" : session.tier ? "tier" : "practice", L("Try again", "Tentar de novo"), "rotate-ccw", "", session.drill || session.tier || 1)}${btn(session.boss ? "boss" : "levels", L("All levels", "Todos os níveis"), "trophy")}${btn("player", L("Back to profile", "Voltar ao perfil"), "arrow-left")}</div>`,
             );
             finale();
             progressFeedback();

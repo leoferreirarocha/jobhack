@@ -12,7 +12,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.error import HTTPError
 
-from . import delivery, outreach, progress, archive, career
+from . import delivery, outreach, progress, archive, career, paths, radar, toolkit
 from .discovery import evidence
 from .onepage import tailor, TOO_LONG, MISSING, audit
 from .catalog import CATALOG, STARTER, GAME_BOARDS
@@ -90,7 +90,9 @@ class Service:
             CREATE TABLE IF NOT EXISTS report_index(id INTEGER PRIMARY KEY, data TEXT);
             CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, at TEXT, data TEXT);
             """)
-            db.executescript(archive.SCHEMA + career.SCHEMA)
+            db.executescript(
+                archive.SCHEMA + career.SCHEMA + paths.SCHEMA + radar.SCHEMA
+            )
             if not self.get(db, "discovery_v1"):
                 db.execute("INSERT OR IGNORE INTO discovery SELECT id,'' FROM jobs")
                 self.put(db, "discovery_v1", True)
@@ -165,6 +167,9 @@ class Service:
                 language=self.get(db, "language", "en"),
                 settings=progress.options(self.get(db, "settings", {})),
                 progress=progress.status(db),
+                roster=paths.view(self, db),
+                tools=toolkit.view(self, db),
+                alerts=radar.recent(db),
                 catalog=DEFAULT_BOARDS | CATALOG,
                 studios=GAME_BOARDS,
                 gameUpdate=self.get(db, "gameUpdate", {}),
@@ -254,6 +259,11 @@ class Service:
         )
 
     def action(self, cmd, data):
+        if cmd == "career":
+            with self.connection() as db:
+                return paths.action(self, db, data, DEFAULT_FILTERS)
+        if cmd == "toolkit":
+            return toolkit.action(self, data)
         if cmd in ("deck", "equipResume", "skill", "week", "notes"):
             with self.connection() as db:
                 if cmd == "skill":
@@ -328,7 +338,7 @@ class Service:
                 if data.get("job"):
                     self.job(db, data["job"])
                     career.once(db, "boss_" + data["job"], 30)
-                return {"progress": progress.status(db)}
+                return {"progress": progress.status(db), "roster": paths.view(self, db)}
         if cmd == "audit":
             result = audit(data["text"], data.get("style"))
             if not result["error"]:
@@ -347,7 +357,11 @@ class Service:
                     if settings["gear"] not in progress.inventory(db):
                         settings["gear"] = "base"
                     self.put(db, "settings", settings)
-                return {"settings": settings, "progress": progress.status(db)}
+                return {
+                    "settings": settings,
+                    "progress": progress.status(db),
+                    "roster": paths.view(self, db),
+                }
         if cmd == "state":
             return self.state()
         if cmd == "language":
@@ -577,6 +591,7 @@ class Service:
                 )
             if cmd == "remove":
                 db.execute("DELETE FROM boards WHERE id=?", (data["id"],))
+                db.execute("DELETE FROM feed_seen WHERE source=?", (data["id"],))
                 db.execute(
                     "UPDATE jobs SET active=0 WHERE source=? AND source!='manual'",
                     (data["id"],),
@@ -632,6 +647,12 @@ class Service:
                     delivery.schedule({"cadence": "off"})
                 db.execute("PRAGMA secure_delete=ON")
                 for table in (
+                    "class_xp",
+                    "attempts",
+                    "recovered",
+                    "applied_once",
+                    "vacancy_alerts",
+                    "feed_seen",
                     "kv",
                     "boards",
                     "game_sources",
@@ -648,6 +669,7 @@ class Service:
                     "discovery",
                 ):
                     db.execute("DELETE FROM " + table)
+                db.execute("UPDATE totals SET n=0")
                 db.executemany(
                     "INSERT INTO boards(id,name) VALUES(?,?)",
                     (DEFAULT_BOARDS | STARTER).items(),
@@ -721,6 +743,7 @@ class Service:
                         )
                     continue
                 with self.connection() as db:
+                    radar.observe(db, source, rows, now())
                     db.execute("UPDATE jobs SET active=0 WHERE source=?", (source,))
                     self.save_jobs(
                         db, rows, 2 if games and source not in connected else 1

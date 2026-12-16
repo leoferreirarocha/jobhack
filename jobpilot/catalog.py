@@ -29,6 +29,11 @@ STUDIOS = {
     "greenhouse:krafton": "KRAFTON",
 }
 CATALOG = {
+    "greenhouse:arcoeducacao": "Arco Educação",
+    "greenhouse:khanacademy": "Khan Academy",
+    "greenhouse:teachinglab": "Teaching Lab",
+    "greenhouse:givewell": "GiveWell",
+    "greenhouse:everlaw": "Everlaw",
     "greenhouse:inter": "Inter",
     "greenhouse:brex": "Brex",
     "greenhouse:xpinc": "XP Inc.",
@@ -125,5 +130,5 @@ STARTER = {
     k: v
     for k, v in CATALOG.items()
     if k.split(":")[1]
-    in "inter xpinc jusbrasil epicgames riotgames roblox 2k gitlab ebanx c6bank ifoodcarreiras bees agibank supabase docker".split()
+    in "arcoeducacao khanacademy teachinglab givewell everlaw inter xpinc jusbrasil epicgames riotgames roblox 2k gitlab ebanx c6bank ifoodcarreiras bees agibank supabase docker".split()
 }

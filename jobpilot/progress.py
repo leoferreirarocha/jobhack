@@ -1,4 +1,4 @@
-"""Small daily milestones. No streaks, penalties, recipient data or auto-send triggers."""
+"""Small daily milestones. No penalties, recipient data or auto-send triggers."""
 
 from datetime import date
 from .structure import preferences

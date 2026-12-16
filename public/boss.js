@@ -21,6 +21,7 @@ function levelsPanel(job = null) {
      : ""
  }
  <small>${job ? L("Practice based on this posting. These are fictional questions.", "Treino baseado no anúncio. As perguntas são fictícias.") : L("Open a listing for a custom boss. Each match has three rounds.", "Abra uma vaga para um chefe personalizado. Cada duelo tem três rodadas.")}</small>
+ ${btn("tool-drills", L("Extra drills", "Treinos extras"), "star")}
  <div class="tierList">${tierNames()
    .map(
      (name, i) =>
@@ -829,14 +830,14 @@ function interview(tier, j) {
 }
 function startTier(tier) {
   playFX("duel");
-  const set = interview(tier, bossJob);
+  const set = pathRounds(tier, bossJob);
   session = {
     n: 0,
     score: 0,
     combo: 0,
     tier,
     boss: bossJob,
-    qs: set.map((q) => ({ q })),
+    qs: set,
   };
   showQuestion();
 }

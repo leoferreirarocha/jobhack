@@ -7,6 +7,23 @@ from functools import lru_cache
 # Only a complete, recognized search phrase expands. Seniority and named stacks
 # in a query remain constraints. Existing plans require explicit opt-in.
 TITLE_GROUPS = """
+teacher|professor|professora|docente
+educator|educador|educadora
+researcher|pesquisador|pesquisadora
+research assistant|assistente de pesquisa
+lawyer|attorney|advogado|advogada
+legal analyst|analista jurídico|analista jurídica
+scientist|cientista
+illustrator|ilustrador|ilustradora
+artist|artista
+journalist|jornalista
+nurse|enfermeiro|enfermeira
+accountant|contador|contadora
+sales associate|vendedor|vendedora
+logistics analyst|analista de logística
+translator|tradutor|tradutora
+cook|cozinheiro|cozinheira
+mechanic|mecânico|mecânica
 game designer|game design|designer de jogos|designer de games
 level designer|level design|designer de fases|designer de níveis
 game programmer|game developer|desenvolvedor de jogos|desenvolvedora de jogos|programador de jogos|programadora de jogos|gameplay programmer|gameplay engineer

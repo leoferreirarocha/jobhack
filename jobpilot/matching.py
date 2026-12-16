@@ -34,6 +34,7 @@ def has(text, term):
 # Aliases describe mentions, not qualifications. Users can extend the vocabulary.
 VOCAB = """Python|Java|JavaScript,JS|TypeScript|C#|C++|.NET|PHP|Ruby|Golang|Rust|Swift|Kotlin|SQL|SQL Server|PostgreSQL|MySQL|SQLite|MongoDB|Redis|React,React.js,ReactJS|Node.js,NodeJS|Angular|Vue,Vue.js|Next.js|Django|Spring Boot|FastAPI|REST,RESTful|API,APIs|GraphQL|Git|GitHub|CI/CD|Docker|Kubernetes,K8s|Terraform|Linux|AWS|Azure|GCP,Google Cloud|DevOps|Unity,Unity3D,Unity 3D|Godot,Godot Engine|Unreal Engine,Unreal Engine 5,Unreal Engine 4,UE5,UE4,Unreal|GDScript|Flutter|HTML,HTML5|CSS|Playwright|Selenium|Cypress|Postman|Appium|TDD|BDD|Testes manuais,manual testing|Automação de testes,test automation,automated tests|Jira|Scrum|Kanban|Excel|Power BI|Tableau|PowerPoint|Google Sheets|Looker|ETL|Spark|Machine Learning|IA generativa,generative AI|IA,AI|Figma|UX|UI|Photoshop|Illustrator|Inglês,English|Francês,French|Espanhol,Spanish|Alemão,German|Atendimento ao cliente,customer service,customer support|Suporte técnico,technical support|ServiceNow|Zendesk|Windows|Active Directory|ITIL|CRM|Salesforce|SAP|ERP|Marketing|SEO|Google Ads|Vendas,sales|Negociação,negotiation|Prospecção,prospecting|Gestão de projetos,project management|Gestão de pessoas,people management|Liderança,leadership|Comunicação,communication|Trabalho em equipe,teamwork|Logística,logistics|Estoque,inventory|Compras,procurement|Contabilidade,accounting|Faturamento,billing|Cobrança,collections|Fluxo de caixa|Folha de pagamento|Recrutamento,recruitment|Recepção,reception|Hotelaria,hospitality|Enfermagem|AutoCAD|SolidWorks|Manutenção|Pacote Office,Microsoft Office|Redação,copywriting|Atendimento telefônico|Organização|Planejamento|Auditoria|Segurança da informação,information security"""
 VOCAB += """|Game design,design de jogos,game designer,designer de jogos|Level design,design de níveis,level designer|Systems design|Game economy,economia de jogos|LiveOps,live ops|Playtesting,playtests,playtest|Game balance,balancing,balanceamento|Prototyping,prototipagem|Game mechanics,mecânicas de jogo|Gameplay|Narrative design|GDD,game design document|Blueprints|Lua|Blender|Maya|FMod|Wwise|Mobile games|Multiplayer|Game development,desenvolvimento de jogos|Monetization,monetização|A/B testing,testes A/B|Analytics|Data analysis,análise de dados|Software development,desenvolvimento de software|Backend,back-end|Frontend,front-end|Full stack,full-stack|OOP,POO|Unit testing,unit tests,testes unitários|Integration testing,integration tests,testes de integração|Microservices,microsserviços|Distributed systems,sistemas distribuídos|Cloud computing|GraphQL|ASP.NET|CMake|Jenkins|GitHub Actions|Spring|Laravel|React Native|Android|iOS|Dart|TensorFlow|Pandas|PyTorch|Pipelines|Kafka|RabbitMQ|OAuth|WebGL|Three.js|Accessibility,acessibilidade|UX research|User research|Wireframes|Customer success|Product management|Sales operations|B2B|SaaS|Business development|Technical writing|Documentation,documentação"""
+VOCAB += """|Pedagogia,pedagogy|Ensino,teaching|BNCC|Lesson planning,plano de aula,planejamento de aulas|Gestão de sala,classroom management|Didática|Avaliação formativa,formative assessment|Tutoria,tutoring|Pesquisa científica,scientific research|Metodologia,methodology|Estatística,statistics|Amostragem,sampling|Revisão bibliográfica,literature review|Publicações,publications|Pesquisa jurídica,legal research|Direito,law|Contratos,contracts|Contencioso,litigation|OAB|PJe|Jurisprudência|Compliance|Ilustração,illustration|Animação,animation|Tipografia,typography|Direção de arte,art direction|Diagramação|InDesign|Identidade visual,brand identity|Orçamento,budgeting|Conciliação bancária,bank reconciliation|Contas a pagar,accounts payable|Seleção,hiring|Integração de pessoas,onboarding|Agendamento,scheduling|Gestão de estoque,inventory management|Transporte,transportation|Expedição,shipping|Produção,manufacturing|Qualidade,quality control|Prontuário,patient records|Acolhimento|Gestão de agenda|Edição de vídeo,video editing|Jornalismo,journalism|Redes sociais,social media|Cozinha,culinary|Culinária,cooking|Limpeza,cleaning|Montagem,assembly|Construção civil,construction|Turismo,tourism|Tradução,translation|Empatia,empathy|Resolução de problemas,problem solving"""
 ALIASES = [row.split(",") for row in VOCAB.split("|")]
 LOOKUP = {fold(word): group[0] for group in ALIASES for word in group}
 FINDER = re.compile(
@@ -196,6 +197,47 @@ def matches_place(job, places, local_only):
 
 
 FAMILIES = {
+    "Education / Educação": (
+        "teacher",
+        "professor",
+        "professora",
+        "docente",
+        "educator",
+        "tutor",
+        "pedagogo",
+    ),
+    "Science / Ciências": (
+        "researcher",
+        "research assistant",
+        "pesquisador",
+        "pesquisadora",
+        "cientista",
+    ),
+    "Law / Direito": (
+        "advogado",
+        "advogada",
+        "jurídico",
+        "jurídica",
+        "legal",
+        "counsel",
+        "paralegal",
+    ),
+    "Art / Arte": (
+        "artist",
+        "artista",
+        "illustrator",
+        "ilustrador",
+        "designer",
+        "animator",
+    ),
+    "Operations / Operações": (
+        "operations",
+        "operações",
+        "logística",
+        "operador",
+        "produção",
+        "almoxarife",
+    ),
     "Game design": (
         "game designer",
         "game design",
@@ -349,6 +391,10 @@ def find(jobs, profile, resume, *, known=None, gaming=False):
         if key in seen:
             continue
         info = {k: v for k, v in job.items() if k != "text"}
+        if profile.get("signals"):
+            from .radar import signals
+
+            info.update(signals(job))
         mentioned = set(job["tags"])
         if extra:
             mentioned.update(skills(fold(job["text"] + " " + title), extra))

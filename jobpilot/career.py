@@ -104,8 +104,9 @@ def unlock(db, branch, index):
 
 
 def weekly(service, db, data):
-    week = monday()
     db.execute("BEGIN IMMEDIATE")
+    hero = service.get(db, "activeClass", "")
+    week = monday() + ("@" + hero if hero else "")
     row = db.execute("SELECT * FROM practice_week WHERE monday=?", (week,)).fetchone()
     if not row:
         profile = service.get(db, "profile", {})
