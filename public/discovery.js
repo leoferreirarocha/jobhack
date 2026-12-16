@@ -113,13 +113,14 @@ function planDetails(f) {
 }
 
 function auditPanel(id) {
-  return `<div class="audit">${btn("audit", L("Check resume before applying", "Verificar currículo antes de enviar"), "list-checks", "", id)}<div id="audit-${id}"></div></div>`;
+  return `<div class="audit"><div class="actions">${btn("previewPdf", L("Preview PDF", "Ver PDF"), "file-text", "", id)}${btn("audit", L("Check resume before applying", "Verificar currículo antes de enviar"), "list-checks", "", id)}</div><div id="audit-${id}"></div></div>`;
 }
 async function checkResume(id) {
   const textarea = $("#" + id),
     value = textarea.value;
   const slot = $("#audit-" + id);
-  const report = await api("audit", { text: value });
+  await saveStyle;
+  const report = await api("audit", { text: value, style: activeStyle(id) });
   if (textarea.value !== value || !slot.isConnected) return;
   const tips = {
     email: L(

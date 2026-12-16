@@ -35,9 +35,11 @@ const esc = (value) =>
       ],
   );
 const icon = (name) =>
-  name
-    ? '<i aria-hidden="true" style="--icon:url(/icons/' + name + '.svg)"></i>'
-    : "";
+  glyphs[name]
+    ? glyph(name)
+    : name
+      ? '<i aria-hidden="true" style="--icon:url(/icons/' + name + '.svg)"></i>'
+      : "";
 const btn = (action, label, ico = "", cls = "", id = "") =>
   `<button type="button" class="${cls}" data-action="${action}" data-id="${esc(id)}">${icon(ico)}${esc(label)}</button>`;
 const badge = (label, cls = "") =>
@@ -86,7 +88,7 @@ function toast(text) {
   const target = $("#toast");
   target.textContent = text;
   target.className = "show";
-  timer = setTimeout(() => (target.className = ""), 5500);
+  timer = setTimeout(() => (target.className = ""), 3400);
 }
 function fail(e) {
   if (dialog.open) {
@@ -99,7 +101,7 @@ function fail(e) {
   } else toast(e.message);
 }
 async function api(cmd, data = {}, file = null) {
-  const headers = { "X-JobPilot": token };
+  const headers = { "X-JobHack": token };
   if (file) headers["X-Name"] = encodeURIComponent(file.name);
   const r = await fetch("/api/" + cmd, {
     method: "POST",
@@ -112,9 +114,16 @@ async function api(cmd, data = {}, file = null) {
     throw new Error(
       labelOf(value.error) || t("Could not complete the operation."),
     );
+  if (["audit", "draft"].includes(cmd)) {
+    const data = await api("progress");
+    state.progress = data.progress;
+    refreshHud();
+    setTimeout(progressFeedback, 80);
+  }
   return value;
 }
 function modal(title, html) {
+  if (dialog.contains($("#reward"))) document.body.append($("#reward"));
   dialog.innerHTML = `<div class="top"><h2>${esc(title)}</h2><button class="icon" aria-label="${t("Close")}" data-action="close">${icon("x")}</button></div><div class="inside">${html}</div>`;
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -138,6 +147,8 @@ async function load() {
   state = await api("state");
   lang = state.language;
   localizeShell();
+  refreshHud();
+  progressFeedback();
   const profile = state.profile;
   [result, tracked] = await Promise.all([
     api("search", { profile }),
@@ -183,19 +194,9 @@ async function sync(mode = "sync") {
 function render() {
   const selected = navigation().find((n) => n[0] === view);
   $("#title").textContent = selected[2];
-  document.title = "JobPilot • " + selected[2];
-  $("#nav").innerHTML = navigation()
-    .map(
-      ([k, i, name], idx) =>
-        (idx === 0
-          ? '<div class="navlabel">' +
-            L("Workspace", "Área de trabalho") +
-            "</div>"
-          : idx === 4
-            ? '<div class="navlabel">' + L("Automation", "Automação") + "</div>"
-            : "") + btn("nav", name, i, k === view ? "active" : "", k),
-    )
-    .join("");
+  document.title = "JobHack • " + selected[2];
+  navBar();
+  $(".subhead").append($("#syncLine"));
   content.innerHTML = {
     explore,
     cv,
@@ -207,6 +208,8 @@ function render() {
     sources,
     privacy,
   }[view]();
+  if (view === "explore") $("#heroSync").append($("#syncLine"));
+  if (view === "cv") showStyle(state.settings.style);
   if (view === "explore" || view === "track") list();
   if (view === "outreach") prospect().catch(fail);
 }
@@ -225,7 +228,7 @@ function navigate(to) {
 }
 function stats() {
   const n = (s) => tracked.items.filter((j) => j.status === s).length;
-  return `<section class="panel"><h3>${icon("briefcase-business")}${t("My progress")}</h3><div class="stats">${[
+  return `<section class="panel"><h3>${t("My progress")}</h3><div class="stats">${[
     [t("Saved"), n("Salva")],
     [t("Applications"), n("Candidatura")],
     [t("Interviews"), n("Entrevista")],
@@ -264,25 +267,28 @@ function explore() {
     ].filter((k) => p[k]).length +
     ["modes", "levels", "kinds"].filter((k) => p[k].length).length;
   const has = !!state.resume;
-  return `<section class="hero"><div><h2>${has ? t("Your job shortlist") : t("Find your next role")}</h2><p>${has ? t("Compare listings with your resume and tailor one page for each opportunity.") : t("Add your resume to see which jobs match your experience.")}</p>
- ${has ? btn("nav", t("View market insights"), "chart-column", "primary", "market") : btn("nav", t("Add resume"), "upload", "primary", "cv")}</div></section>
+  return `<section class="scene"><div class="wrap"><div class="skycopy">
+ <button class="sourceCount" data-action="nav" data-id="sources"><span></span>${state.boards.length} ${state.boards.length === 1 ? L("connected source", "fonte conectada") : L("connected sources", "fontes conectadas")} ${icon("chevron-right")}</button>
+ <h1>${L("FIND YOUR NEXT", "SUA PRÓXIMA")} <em>${L("JOB", "VAGA")}.</em></h1>
+ <div id="heroSync"></div>
+ </div></div></section><div class="wrap board">
  <form id="search" class="search"><label>${icon("search")}<input aria-label="${t("Job titles")}" name="roles" placeholder="${t("Job titles or keywords, comma-separated")}" value="${esc(p.roles)}"></label><label>${icon("map-pin")}<input aria-label="${t("Location")}" name="place" placeholder="${t("City or country")}" value="${esc(p.place)}"></label>
  ${btn("filters", t("Filters") + (count ? " (" + count + ")" : ""), "sliders-horizontal")}<button class="primary">${t("Search")}</button></form>
  ${searchTools()}
  ${result.suggestions.length ? '<div class="actions" style="margin:-6px 0 22px"><small>' + L("Suggested fields", "Áreas com termos em comum") + "</small>" + result.suggestions.map((s) => btn("suggest", labelOf(s.name) + " · " + s.count, "", "", s.roles)).join("") + "</div>" : ""}
  ${state.boards.some((b) => b.error) ? "<p>" + L("Some sources failed. ", "Algumas fontes falharam. ") + btn("nav", t("Show details"), "", "text", "sources") + "</p>" : ""}
- <div class="layout"><section><div class="heading"><h2>${result.items.length} ${result.items.length === 1 ? t("opportunity") : t("opportunities")}</h2><select id="sort" class="sort" aria-label="${t("Sort")}">${options(["Relevância", "Mais recentes", "Maior salário"], sort)}</select></div>
+ <div class="layout"><section><div class="heading"><h2>${L("Job matches", "Vagas encontradas")} <span class="total">${result.items.length}</span></h2><select id="sort" class="sort" aria-label="${t("Sort")}">${options(["Relevância", "Mais recentes", "Maior salário"], sort)}</select></div>
  <div class="joblist" id="list"></div></section>
- <div class="stack">${stats()}<section class="panel"><h3>${icon("chart-no-axes-column")}${t("Top skills")}</h3><p>${t("Mentions in filtered jobs")}</p>${bars(5) || "<small>" + L("No terms to compare.", "Sem termos para comparar.") + "</small>"}${btn("nav", t("Explore trends"), "arrow-right", "text", "market")}</section>
- <div class="panel"><h3>${icon("plus")}${t("Another opportunity")}</h3><p>${t("Compare a job you found on another site.")}</p>${btn("manual", t("Paste listing"), "file-text")}</div></div></div>`;
+ <div class="stack rail">${missions()}${!has ? `<div class="panel"><h3>${t("Add resume")}</h3><p>${t("Add your resume to see which jobs match your experience.")}</p>${btn("nav", t("Add resume"), "upload", "primary", "cv")}</div>` : ""}${stats()}<section class="panel"><h3>${icon("chart-no-axes-column")}${t("Top skills")}</h3><p>${t("Mentions in filtered jobs")}</p>${bars(5) || "<small>" + L("No terms to compare.", "Sem termos para comparar.") + "</small>"}${btn("nav", t("Explore trends"), "arrow-right", "text", "market")}</section>
+ <div class="panel"><h3>${icon("plus")}${t("Another opportunity")}</h3><p>${t("Compare a job you found on another site.")}</p>${btn("manual", t("Paste listing"), "file-text")}</div></div></div></div>`;
 }
 function card(j) {
   const palettes = [
-    ["#e6e6ff", "#5642a4"],
-    ["#e3f3f7", "#12647b"],
-    ["#ffebdf", "#b94a14"],
-    ["#dbf5e8", "#086649"],
-    ["#fee6ed", "#b53665"],
+    ["#393156", "#cfb7ff"],
+    ["#1c3b46", "#77e1f9"],
+    ["#492937", "#ff9fbe"],
+    ["#1a413c", "#79f4be"],
+    ["#48371f", "#ffd586"],
   ];
   const idx =
     [...j.company].reduce((sum, c) => sum + c.codePointAt(0), 0) %
@@ -307,7 +313,7 @@ function card(j) {
   return `<article class="card" data-job="${j.id}"><div class="entry">
  <div class="logo" style="--tint:${bg};--color:${fg}">${esc(initials)}</div>
  <div class="name"><button data-action="detail" data-id="${j.id}">${esc(j.title)}</button><div class="company">${esc(j.company)}${age ? " &nbsp;·&nbsp; " + age : ""}</div></div>
- <button aria-label="${mark ? t("Track") : t("Save")} ${L("job", "vaga")}" title="${mark ? t("Track") : t("Save")}" class="icon bookmark ${mark ? "on" : ""}" data-action="save" data-id="${j.id}">${icon(mark ? "circle-check" : "bookmark")}</button></div>
+ ${j.score !== null ? `<b class="match ${j.score >= 60 ? "positive" : ""}">${j.score}% <small>${L("match", "afinidade")}</small></b>` : ""}<button aria-label="${mark ? t("Track") : t("Save")} ${L("job", "vaga")}" title="${mark ? t("Track") : t("Save")}" class="icon bookmark ${mark ? "on" : ""}" data-action="save" data-id="${j.id}">${icon(mark ? "circle-check" : "bookmark")}</button></div>
  <div class="meta"><span>${icon("map-pin")}${esc(labelOf(j.location))}</span><span>${icon("laptop")}${esc(labelOf(j.mode))}</span>${j.pay ? "<span>" + icon("banknote") + price(j.pay) + "</span>" : ""}</div>
  <div class="bottom"><div class="chips">${j.alternative ? badge(L("Related title", "Cargo equivalente")) : ""}${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
  ${j.kind !== "A confirmar" ? badge(j.kind) : ""}${j.level !== "Não informado" ? badge(j.level) : ""}${[
@@ -317,7 +323,7 @@ function card(j) {
    .slice(0, 3)
    .map((t) => badge(t, j.common.includes(t) ? "good" : ""))
    .join("")}</div>
- ${j.score !== null ? badge(j.score + t("% of terms"), "good") : ""}</div>${view === "track" && j.follow ? " <p>" + L("Follow up ", "Retorno em ") + esc(j.follow.split("-").reverse().join("/")) + "</p>" : ""}</article>`;
+ </div>${view === "track" && j.follow ? " <p>" + L("Follow up ", "Retorno em ") + esc(j.follow.split("-").reverse().join("/")) + "</p>" : ""}</article>`;
 }
 function list() {
   let items = [...(view === "track" ? tracked : result).items];
@@ -384,7 +390,7 @@ function track() {
   return `<div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
 }
 function cv() {
-  return `<div class="stack formpage">${resumePanel()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>
+  return `<div class="stack formpage">${resumePanel()}${resumeStyle()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>
  <div class="file"><label>${t("Import PDF, DOCX or TXT · up to 6 MB")}<input id="file" type="file" accept=".pdf,.docx,.txt"></label></div>
  <label>${t("Check the extracted text or paste your resume here")}<textarea id="cvText" maxlength="60000" rows="17" placeholder="${t("Name, contact, experience, projects, education and skills…")}">${esc(state.resume)}</textarea></label>
  <small>${t("Text stays on this PC. Check the order, name and contact details. Saving turns off automatic applications until you authorize them again.")}</small>
@@ -577,6 +583,23 @@ function privacy() {
 }
 async function handle(action, id) {
   switch (action) {
+    case "practice":
+      return practice();
+    case "extra":
+      $("#extraNav").hidden = !$("#extraNav").hidden;
+      return;
+    case "sound":
+      await saveSettings({ sound: !state.settings.sound });
+      if (state.settings.sound) chime();
+      return;
+    case "settings":
+      return settingsPanel();
+    case "player":
+      return playerPanel();
+    case "quest":
+      return quest(id);
+    case "previewPdf":
+      return showPreview(id);
     case "audit":
       return checkResume(id);
     case "evidence":
@@ -607,6 +630,7 @@ async function handle(action, id) {
       }
       return;
     case "language":
+      dialog.close();
       return switchLanguage();
     case "catalog":
       return catalog();
@@ -620,18 +644,22 @@ async function handle(action, id) {
       await detail(id);
       return adapt(false);
     case "nav":
+      if (id === "track") stage = "";
       navigate(id);
       break;
     case "menu":
-      document.body.classList.toggle("open");
+      $(".mobile").setAttribute(
+        "aria-expanded",
+        document.body.classList.toggle("open"),
+      );
       break;
     case "exit":
       if (
-        confirm(t("Quit JobPilot? Scheduled tasks will continue in Windows."))
+        confirm(t("Quit JobHack? Scheduled tasks will continue in Windows."))
       ) {
         await api("exit");
         document.body.innerHTML = empty(
-          t("JobPilot closed. You can close this tab."),
+          t("JobHack closed. You can close this tab."),
         );
       }
       break;
@@ -639,7 +667,7 @@ async function handle(action, id) {
       await sync();
       break;
     case "close":
-      dialog.close();
+      if (confirmDraftClose()) dialog.close();
       break;
     case "filters":
       filters();
@@ -719,16 +747,23 @@ async function handle(action, id) {
         new Blob([$("#draft").value], { type: "text/plain;charset=utf-8" }),
         t("Resume.txt"),
       );
+      $("#draft").defaultValue = $("#draft").value;
       break;
     case "pdf":
-    case "previewCV":
+    case "previewCV": {
+      await saveStyle;
+      const field = $(action === "pdf" ? "#draft" : "#cvText");
+      const current = field.value;
       download(
         await api("pdf", {
-          text: $(action === "pdf" ? "#draft" : "#cvText").value,
+          style: activeStyle(action === "pdf" ? "draft" : "cvText"),
+          text: current,
         }),
         t("Resume.pdf"),
       );
+      if (action === "pdf") field.defaultValue = current;
       break;
+    }
     case "saveCV":
     case "clearCV": {
       const text = action === "clearCV" ? "" : $("#cvText").value.trim();
@@ -764,7 +799,7 @@ async function handle(action, id) {
       const sample = await api("preview", { id });
       modal(
         t("Preview with current settings"),
-        `<div class="stack"><div class="info pre">${esc(sample.message)}</div><label>${t("Resume the plan would use")}<textarea id="draft" readonly rows="14">${esc(sample.text)}</textarea></label>${btn("pdf", t("Download PDF"), "download", "primary")}</div>`,
+        `<div class="stack"><div class="info pre">${esc(sample.message)}</div><label>${t("Resume the plan would use")}<textarea id="draft" data-style="${esc(JSON.stringify(sample.style || {}))}" readonly rows="14">${esc(sample.text)}</textarea></label>${btn("pdf", t("Download PDF"), "download", "primary")}</div>`,
       );
       break;
     }
@@ -804,7 +839,7 @@ async function handle(action, id) {
         .join("\r\n");
       download(
         new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
-        "JobPilot-" + r.id + ".csv",
+        "JobHack-" + r.id + ".csv",
       );
       break;
     }
@@ -840,7 +875,10 @@ document.addEventListener("click", async (event) => {
     detail(event.target.closest("[data-job]").dataset.job).catch(fail);
     return;
   }
-  if (b?.dataset.action !== "menu") document.body.classList.remove("open");
+  if (!["menu", "extra"].includes(b?.dataset.action)) {
+    document.body.classList.remove("open");
+    $(".mobile").setAttribute("aria-expanded", "false");
+  }
   if (!b) return;
   b.disabled = true;
   try {
@@ -883,6 +921,20 @@ document.addEventListener("submit", async (e) => {
   if (submit) submit.disabled = true;
   try {
     switch (form.id) {
+      case "settings":
+        for (const k of ["game", "sound", "shake", "motion"])
+          data[k] = f.has(k);
+        await saveSettings(data);
+        dialog.close();
+        if (view === "explore") render();
+        if (state.settings.sound) chime();
+        break;
+      case "character":
+        await saveSettings(data);
+        dialog.close();
+        if (view === "explore") render();
+        toast(L("Character saved", "Personagem salvo"));
+        break;
       case "connect":
         await api("catalog", { ids: f.getAll("ids") });
         dialog.close();
@@ -956,5 +1008,5 @@ async function start() {
   if (state.boards.length && !state.reports.length) await sync();
 }
 start().catch((err) => {
-  content.innerHTML = empty(t("Could not open JobPilot"), err.message);
+  content.innerHTML = empty(t("Could not open JobHack"), err.message);
 });

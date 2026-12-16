@@ -1,4 +1,4 @@
-"""JobPilot Desktop. Only listen on the loopback interface."""
+"""JobHack Desktop. Only listen on the loopback interface."""
 
 import json
 import mimetypes
@@ -58,7 +58,7 @@ class Page(BaseHTTPRequestHandler):
         if (
             self.headers.get("Host") != host
             or self.headers.get("Origin", "http://" + host) != "http://" + host
-            or not secrets.compare_digest(self.headers.get("X-JobPilot", ""), TOKEN)
+            or not secrets.compare_digest(self.headers.get("X-JobHack", ""), TOKEN)
         ):
             return self.respond(
                 {"error": "Sessão encerrada. Reabra o aplicativo."}, code=403
@@ -87,7 +87,9 @@ class Page(BaseHTTPRequestHandler):
             if cmd == "pdf":
                 if not 0 < len(payload["text"].strip()) <= 65000:
                     raise ValueError("Confira o tamanho do currículo.")
-                return self.respond(export_pdf(payload["text"]), "application/pdf")
+                return self.respond(
+                    export_pdf(payload["text"], payload.get("style")), "application/pdf"
+                )
             self.respond(self.server.service.action(cmd, payload))
         except ValueError as err:
             self.respond({"error": str(err)}, code=400)

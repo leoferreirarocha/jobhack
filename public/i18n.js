@@ -188,10 +188,10 @@ const ptLabels = {
   "Export report": "Exportar relatório",
   "Current preview": "Prévia atual",
   "Erase local data": "Apagar dados locais",
-  "Quit JobPilot? Scheduled tasks will continue in Windows.":
-    "Encerrar o JobPilot? As tarefas agendadas continuam no Windows.",
-  "JobPilot closed. You can close this tab.":
-    "JobPilot encerrado. Você pode fechar esta aba.",
+  "Quit JobHack? Scheduled tasks will continue in Windows.":
+    "Encerrar o JobHack? As tarefas agendadas continuam no Windows.",
+  "JobHack closed. You can close this tab.":
+    "JobHack encerrado. Você pode fechar esta aba.",
   "Saved to My jobs.": "Vaga salva em Minhas vagas.",
   "Remove tracking and notes?": "Remover acompanhamento e notas?",
   "Message copied.": "Mensagem copiada.",
@@ -220,7 +220,7 @@ const ptLabels = {
   "Tracking updated.": "Acompanhamento salvo.",
   "Plan saved with the current filters.":
     "Rotina salva. A agenda usa os filtros atuais.",
-  "Could not open JobPilot": "Não foi possível abrir o aplicativo",
+  "Could not open JobHack": "Não foi possível abrir o aplicativo",
   "Requires explicit application instructions, an allowed domain and at least two matching terms. Forms, custom instructions and ambiguous contacts need review. Community listings can be posted by third parties.":
     "Somente quando houver instrução explícita de envio, domínio autorizado e cobertura suficiente (pelo menos dois termos em comum). Formulários, instruções especiais e contatos ambíguos vão para revisão. Anúncios de comunidades podem ser publicados por terceiros.",
   "Search contacts public boards on Greenhouse, Lever, Ashby, Workable and GitHub. Resume processing is local. Email goes through your configured provider. Links open external sites.":

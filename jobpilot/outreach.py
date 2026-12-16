@@ -5,7 +5,7 @@ import json
 import re
 from email.message import EmailMessage
 
-from . import delivery
+from . import delivery, progress
 from .matching import channels, fold, terms
 from .onepage import positive
 
@@ -180,6 +180,7 @@ def send(service, data, timestamp):
         try:
             delivery.transmit(message, plan, secret, reserve)
             with service.connection() as db:
+                progress.award(db, "message")
                 db.execute(
                     "UPDATE introductions SET status='Accepted by server' WHERE address=?",
                     (address,),

@@ -69,6 +69,7 @@ async function adapt(area) {
       L("Choose a role", "Escolha o cargo"),
       btn("nav", t("Find jobs"), "search", "primary", "explore"),
     );
+  await saveStyle;
   const d = await api("draft", area ? {} : { id: activeJob.id });
   modal(
     area
@@ -81,7 +82,7 @@ async function adapt(area) {
  <div><h3>${L("Terms with resume evidence", "Termos com evidência no currículo")}</h3><div class="chips">${d.matched.map((k) => badge(k, "good")).join("") || L("No common terms detected.", "Nenhum termo em comum.")}</div></div>
  <details><summary>${L("Requirements to verify", "Requisitos a verificar")} (${d.gaps.length})</summary><p>${d.gaps.map((x) => esc(labelOf(x))).join(", ")}</p></details>
  <details><summary>${L("Original lines replaced or omitted", "Linhas substituídas ou removidas")} (${d.omitted.length})</summary><div class="pre">${esc(d.omitted.join("\n"))}</div></details>
- <label>${L("Review and edit", "Revise e edite")}<textarea id="draft" rows="16" maxlength="65000">${esc(d.text)}</textarea></label>
+ <label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-style="${esc(JSON.stringify(d.style))}" rows="16" maxlength="65000">${esc(d.text)}</textarea></label>
  ${auditPanel("draft")}
  <div class="actions">${btn("pdf", t("Download PDF"), "download", "primary")}${btn("txt", L("Download TXT", "Baixar TXT"), "file-text")}${btn("original", L("Compare original", "Conferir original"), "book-open")}</div>
  <div id="original" hidden class="pre">${esc(state.resume)}</div></div>`,

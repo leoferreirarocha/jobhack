@@ -84,7 +84,8 @@ class ResumeTests(unittest.TestCase):
             [("Python", 1), ("C#", 1)],
             "pt",
         )
-        self.assertIn("Objetivo profissional", result["text"])
+        self.assertNotIn("Objetivo profissional", result["text"])
+        self.assertIn("Desenvolvedor", result["text"])
         self.assertEqual(result["matched"], ["Python"])
         self.assertIn("para análise de dados.", result["text"])
 

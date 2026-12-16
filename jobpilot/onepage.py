@@ -16,21 +16,23 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 from .matching import ALIASES, fold, skills
+from .structure import clean_title, parse, preferences, section_name
 
 HEADINGS = {
-    "summary": "summary|professional summary|profile|about|about me|career summary|resumo|resumo profissional|perfil|perfil profissional|sobre mim|sobre",
+    "summary": "summary|professional summary|professional profile|resumo de qualificações|síntese profissional|apresentação|profile|about|about me|career summary|resumo|resumo profissional|perfil|perfil profissional|sobre mim|sobre",
     "target": "objective|career objective|target role|objetivo|objetivo profissional|cargo desejado",
-    "experience": "experience|professional experience|work experience|relevant experience|employment|employment history|work history|experiência|experiências|experiência profissional|experiências profissionais|histórico profissional",
+    "experience": "experience|professional experience|work experience|relevant experience|employment|employment history|work history|experiência|experiências|experiência profissional|experiências profissionais|experiencia de trabalho|experiencia profissional relevante|experiencia relevante|historico de trabalho|histórico profissional",
     "skills": "technical skills|skills|key skills|skills and tools|technologies|core competencies|tools|competências|competências técnicas|tecnologias|habilidades|habilidades técnicas|conhecimentos|ferramentas|destaques do currículo",
-    "projects": "projects|selected projects|personal projects|portfolio|projetos|projetos pessoais|projetos em destaque|portfólio",
-    "education": "education|academic background|qualifications|formação|formação acadêmica|educação|escolaridade",
+    "projects": "projects|selected projects|personal projects|portfolio|projetos|projetos pessoais|projetos em destaque|projetos selecionados|projetos profissionais|projetos relevantes|relevant projects|portfólio",
+    "education": "education|academic background|education and training|formação e cursos|qualifications|formação|formação acadêmica|educação|escolaridade",
     "languages": "languages|language skills|idiomas|línguas",
     "other": "certificates|certifications|awards|courses|certificações|certificados|cursos|cursos complementares|volunteering|voluntariado|publications|additional information|informações adicionais",
 }
 SECTIONS = {fold(t): k for k, names in HEADINGS.items() for t in names.split("|")}
 BULLET = re.compile(r"^(?:[•●▪·◦‣]|[-*–]\s)\s*")
 CONTACT = re.compile(
-    r"@|https?://|linkedin|github|portfolio\.|\+?\d[\d ()-]{7,}|\.com\b", re.I
+    r"@|https?://|linkedin\.com|github\.com|portfolio\.|(?:\+?\d[\d ()-]{7,}\d)|\.com\b",
+    re.I,
 )
 YEAR = re.compile(r"\b(?:19|20)\d\d\b")
 WIDTH, HEIGHT = A4
@@ -55,19 +57,34 @@ def lines_of(text):
     ]
 
 
-@lru_cache(maxsize=1)
-def fonts():
+@lru_cache(maxsize=3)
+def fonts(family="sans"):
     folder = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
-    if (folder / "arial.ttf").is_file() and (folder / "arialbd.ttf").is_file():
-        for name, file in [("JPText", "arial.ttf"), ("JPBold", "arialbd.ttf")]:
+    files = {
+        "sans": ("arial.ttf", "arialbd.ttf"),
+        "serif": ("georgia.ttf", "georgiab.ttf"),
+        "humanist": ("segoeui.ttf", "segoeuib.ttf"),
+    }[family]
+    if all((folder / x).is_file() for x in files):
+        names = ("Body" + family, "Bold" + family)
+        for name, file in zip(names, files):
             pdfmetrics.registerFont(TTFont(name, str(folder / file)))
-        return "JPText", "JPBold"
+        return names
+    if family == "serif":
+        return "Times-Roman", "Times-Bold"
     return "Helvetica", "Helvetica-Bold"
 
 
-def measure(lines, size, gap):
+def measure(lines, size, gap, style=None):
     """Return all baselines in reading order or None. Never clip or emit extra pages."""
-    normal, bold = fonts()
+    style = preferences(style)
+    normal, bold = fonts(style["font"])
+    accent = {
+        "navy": "#174475",
+        "ink": "#212121",
+        "teal": "#006859",
+        "berry": "#85205a",
+    }[style["accent"]]
     rows = []
     y = HEIGHT - MARGIN
     section = "header"
@@ -76,23 +93,37 @@ def measure(lines, size, gap):
         bullet = line.startswith("- ")
         indent = 10 if bullet else 0
         if not i:
-            font, pt, color = bold, 23, "#143241"
+            font, pt, color = bold, 22, "#161d2a"
         elif kind:
             section = kind
             y -= gap * 2.25
-            font, pt, color = bold, 11.5, "#08685f"
+            font, pt, color = bold, 11.3, accent
+        elif (
+            section == "header"
+            and i == 1
+            and len(line) < 90
+            and not CONTACT.search(line)
+        ):
+            font, pt, color = bold, 11.4, accent
+        elif section == "header" and CONTACT.search(line):
+            font, pt, color = normal, 9.8, "#384156"
         elif section == "target":
-            font, pt, color = bold, 12, "#183c4d"
+            font, pt, color = bold, 11, accent
         elif (
             section in ("experience", "projects", "education")
             and not bullet
-            and (YEAR.search(line) or "|" in line or heading(lines[i - 1]))
-            and len(line) < 125
+            and (
+                YEAR.search(line)
+                or "|" in line
+                or " · " in line
+                or heading(lines[i - 1])
+            )
+            and len(line) < 94
         ):
             y -= gap * 0.65
-            font, pt, color = bold, size + 0.35, "#163646"
+            font, pt, color = bold, size + 0.25, "#1B2532"
         else:
-            font, pt, color = normal, size, "#253847"
+            font, pt, color = normal, size, "#252935"
         width = WIDTH - 2 * MARGIN - indent
         chunks = simpleSplit(line, font, pt, width)
         for n, chunk in enumerate(chunks):
@@ -117,9 +148,9 @@ def measure(lines, size, gap):
     return rows
 
 
-def layout(lines):
+def layout(lines, style=None):
     for size, gap in [(11, 5.4), (10.5, 4.1), (10, 2.6)]:
-        rows = measure(lines, size, gap)
+        rows = measure(lines, size, gap, style)
         if rows:
             return rows
     raise ValueError(TOO_LONG)
@@ -129,19 +160,19 @@ def compact(s):
     return "".join(s.split())
 
 
-def export_pdf(text):
+def export_pdf(text, style=None):
     with LOCK:
         lines = lines_of(text)
         if not lines:
             raise ValueError("Add your resume first.")
-        rows = layout(lines)
+        rows = layout(lines, style)
         output = BytesIO()
         page = Canvas(output, pagesize=A4, pageCompression=1)
         page.setTitle("Resume")
         page.setAuthor("")
         for x, y, line, font, size, color, rule in rows:
             if rule:
-                page.setStrokeColor("#b2cecc")
+                page.setStrokeColor("#c1c6ce")
                 page.setLineWidth(0.6)
                 page.line(MARGIN, y + size + 3, WIDTH - MARGIN, y + size + 3)
             page.setFillColor(color)
@@ -203,12 +234,12 @@ def positive(resume, keys=()):
     return result
 
 
-def tailor(resume, target, market, lang="en"):
+def tailor(resume, target, market, lang="en", style=None):
     with LOCK:
-        return _tailor(resume, target, market, lang)
+        return _tailor(resume, target, market, lang, preferences(style))
 
 
-def _tailor(resume, target, market, lang):
+def _tailor(resume, target, market, lang, style):
     lines = lines_of(resume)
     if len(lines) == 1 and len(lines[0]) > 90:
         raise ValueError(
@@ -216,37 +247,13 @@ def _tailor(resume, target, market, lang):
         )
     if not lines:
         raise ValueError("Add your resume first.")
-    target = " ".join(target.split())[:180]
-    if heading(target):
-        target += " position" if lang != "pt" else " (vaga)"
-    if not target:
+    if not target.strip():
         raise ValueError("Choose a role first.")
-    pt = lang == "pt"
+    title = clean_title(target)
+    if heading(title):
+        title = ""
     weights = dict(market[:80])
-    current = "header"
-    sections = []
-    header = []
-    for i, line in enumerate(lines):
-        kind = heading(line) if i else None
-        if kind and i:
-            current = kind
-            sections.append((line, kind, []))
-        elif current == "header" and (
-            not i
-            or (
-                i < 5
-                and (CONTACT.search(line) or len(line) < 56)
-                and not BULLET.match(line)
-                and (not YEAR.search(line) or CONTACT.search(line))
-            )
-        ):
-            header.append(line)
-        else:
-            if current == "header":
-                current = "experience"
-                sections.append(("Experiência" if pt else "Experience", current, []))
-            if current != "target":
-                sections[-1][2].append(line)
+    pt, header, sections = parse(lines, lang, style, heading, CONTACT, YEAR)
     evidence = "\n".join(
         line for _, kind, body in sections if kind != "target" for line in body
     )
@@ -254,18 +261,65 @@ def _tailor(resume, target, market, lang):
     matches = [k for k in weights if k in confirmed]
     order = sorted(matches, key=lambda k: -weights[k])
     top = [confirmed[k] for k in order[:10]]
-    intro = [*header, "Objetivo profissional" if pt else "Target role", target]
+    intro = header.copy()
+    if title and style["title"]:
+
+        def headline(row):
+            if CONTACT.search(row) or YEAR.search(row) or len(row) > 82:
+                return False
+            return (
+                fold(row) == fold(title)
+                or re.search(r"\s[·|]\s", row)
+                and not re.search(r"\b(?:brasil|brazil|remote|remoto|[A-Z]{2})$", row)
+                or re.search(
+                    r"\b(developer|designer|engineer|analyst|manager|programmer|"
+                    r"desenvolvedora?|engenheir[oa]|analista|programadora?|gerente|"
+                    r"specialist|especialista|diretora?|coordenadora?)\b",
+                    fold(row),
+                )
+            )
+
+        intro = [intro[0], title] + [row for row in intro[1:] if not headline(row)]
     if top:
-        intro.extend(
-            ["Habilidades técnicas" if pt else "Key skills", "  |  ".join(top)]
+        # Preserve proven tools even for a sparse posting. Only true matches go
+        # to the match report and languages have their own section when present.
+        inventory = "\n".join(
+            line for _, kind, body in sections if kind == "skills" for line in body
         )
+        extra = positive(inventory, ALIASES_BY_KEY)
+        language_keys = positive(
+            "\n".join(
+                line
+                for _, kind, body in sections
+                if kind == "languages"
+                for line in body
+            ),
+            ("Inglês", "Francês", "Espanhol", "Alemão"),
+        )
+        pool = {**extra, **confirmed}
+        ranked = order + sorted(
+            extra, key=lambda k: (fold(inventory).find(fold(extra[k])), k)
+        )
+        labels = [pool[k] for k in dict.fromkeys(ranked) if k not in language_keys][:14]
+        if labels:
+            labels[0] = labels[0][0].upper() + labels[0][1:]
+            sections = [section for section in sections if section[1] != "skills"]
+        pos = next(
+            (
+                i
+                for i, (_, kind, _) in enumerate(sections)
+                if kind in ("other", "languages")
+            ),
+            len(sections),
+        )
+        if labels:
+            sections.insert(
+                pos, (section_name("skills", pt), "skills", [" | ".join(labels)])
+            )
     # Each group owns its role heading. A selected bullet always brings its context.
     groups = []
     for index, (name, kind, body) in enumerate(sections):
         if not body or kind == "target":
-            continue
-        if kind == "skills" and top:
-            # The targeted list replaces a generic inventory. The editor shows what was left out.
             continue
         group = None
         # Keep wrapped bullet lines together when importing plain text from a PDF.
@@ -298,6 +352,18 @@ def _tailor(resume, target, market, lang):
             ):
                 group["head"].append(line)
                 continue
+            if (
+                group
+                and not isbullet
+                and kind in ("experience", "projects")
+                and group["head"]
+                and len(line) > 55
+                and not (len(line) < 85 and re.search(r"\s[|·]\s", line))
+                and not YEAR.match(line)
+            ):
+                # Keep prose achievements linked to their employer or project.
+                line = "- " + line
+                isbullet = True
             if not group or not isbullet:
                 group = dict(index=index, head=[], bullets=[], kind=kind)
                 groups.append(group)
@@ -328,7 +394,9 @@ def _tailor(resume, target, market, lang):
         for n, line in enumerate(g["bullets"] or g["head"]):
             first = not n and (not idx or groups[idx - 1]["index"] != g["index"])
             rank = (
-                int(first),
+                2
+                if first and g["kind"] in ("education", "experience", "skills")
+                else int(first),
                 score(line) + priority + (0.5 if not n else 0),
                 -idx,
                 -n,
@@ -349,11 +417,11 @@ def _tailor(resume, target, market, lang):
         return output
 
     chosen = defaultdict(list)
-    if not measure(intro, 10, 2.6):
+    if not measure(intro, 10, 2.6, style):
         raise ValueError(TOO_LONG)
     for _, idx, n in sorted(candidates, reverse=True)[:280]:
         chosen[idx].append(n)
-        if not measure(compose(chosen), 10, 2.6):
+        if not measure(compose(chosen), 10, 2.6, style):
             chosen[idx].pop()
             if not chosen[idx]:
                 del chosen[idx]
@@ -361,8 +429,8 @@ def _tailor(resume, target, market, lang):
     if candidates and not chosen:
         raise ValueError(TOO_LONG)
     text = "\n".join(final)
-    export_pdf(text)
-    omitted = [s for s in lines if s not in final and not heading(s)]
+    export_pdf(text, style)
+    omitted = [s for s in lines if compact(s) not in compact(text) and not heading(s)]
     return dict(
         text=text,
         matched=top,
@@ -373,7 +441,7 @@ def _tailor(resume, target, market, lang):
     )
 
 
-def audit(text):
+def audit(text, style=None):
     """Check the actual export and return factual prompts, never an ATS prediction."""
     if len(text) > 65000:
         raise ValueError(TOO_LONG)
@@ -408,7 +476,7 @@ def audit(text):
         "extracted": "",
     }
     try:
-        output = export_pdf(text)
+        output = export_pdf(text, style)
         result["extracted"] = PdfReader(BytesIO(output)).pages[0].extract_text()
     except ValueError as exc:
         result["error"] = str(exc)

@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.error import HTTPError
 
-from . import delivery, outreach
+from . import delivery, outreach, progress
 from .discovery import evidence
 from .onepage import tailor, TOO_LONG, MISSING, audit
 from .catalog import CATALOG, STARTER
@@ -81,6 +81,7 @@ class Service:
             CREATE TABLE IF NOT EXISTS track(id TEXT PRIMARY KEY, status TEXT, note TEXT, follow TEXT);
             CREATE TABLE IF NOT EXISTS sent(id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE, at TEXT, status TEXT);
             CREATE TABLE IF NOT EXISTS introductions(address TEXT PRIMARY KEY, at TEXT, company TEXT, title TEXT, status TEXT);
+            CREATE TABLE IF NOT EXISTS milestones(day TEXT,action TEXT,points INTEGER,PRIMARY KEY(day,action));
             CREATE TABLE IF NOT EXISTS report_index(id INTEGER PRIMARY KEY, data TEXT);
             CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, at TEXT, data TEXT);
             """)
@@ -114,6 +115,7 @@ class Service:
                 job["title"],
                 [(k, 1) for k in job["common"]],
                 plan.get("language", "en"),
+                plan.get("style"),
             )["text"]
         if plan.get("reorder"):
             return draft(resume, job["title"], job["common"], reorder_only=True)
@@ -154,6 +156,8 @@ class Service:
                 profile=DEFAULT_FILTERS | self.get(db, "profile", {}),
                 searches=self.get(db, "searches", {}),
                 language=self.get(db, "language", "en"),
+                settings=progress.options(self.get(db, "settings", {})),
+                progress=progress.status(db),
                 catalog=DEFAULT_BOARDS | CATALOG,
                 introductions=[
                     dict(r)
@@ -220,8 +224,27 @@ class Service:
         return find(jobs, {} if tracked else profile, self.get(db, "resume", ""))
 
     def action(self, cmd, data):
+        if cmd == "practice":
+            with self.connection() as db:
+                progress.award(db, "practice")
+                return {"progress": progress.status(db)}
         if cmd == "audit":
-            return audit(data["text"])
+            result = audit(data["text"], data.get("style"))
+            if not result["error"]:
+                with self.connection() as db:
+                    progress.award(db, "audit")
+            return result
+        if cmd in ("settings", "progress"):
+            with self.connection() as db:
+                settings = progress.options(self.get(db, "settings", {}))
+                if cmd == "settings":
+                    settings = progress.options(settings | data)
+                    if progress.status(db)["level"] < {"gold": 2, "violet": 3}.get(
+                        settings["tint"], 1
+                    ):
+                        settings["tint"] = "pink"
+                    self.put(db, "settings", settings)
+                return {"settings": settings, "progress": progress.status(db)}
         if cmd == "state":
             return self.state()
         if cmd == "language":
@@ -261,6 +284,8 @@ class Service:
                         raise ValueError("Limit of 30 saved searches.")
                     saved[name] = self.get(db, "profile", DEFAULT_FILTERS)
                 self.put(db, "searches", saved)
+                if not data.get("remove"):
+                    progress.award(db, "search")
                 return {}
             if cmd == "evidence":
                 j = self.job(db, data["id"])
@@ -280,6 +305,7 @@ class Service:
                 match = find([job], {"extra": extra}, resume)["items"][0]
                 return {
                     "text": self.attachment(resume, job | match, plan),
+                    "style": plan.get("style"),
                     "message": delivery.message_for(
                         job, plan["name"], plan.get("language", "pt")
                     ),
@@ -296,12 +322,33 @@ class Service:
                     result = self.search(db, profile)
                 if not result["items"]:
                     raise ValueError("No matching jobs. Adjust your filters.")
-                return tailor(
-                    resume, target, result["market"], self.get(db, "language", "en")
-                ) | {"sample": len(result["items"])}
+                if not data.get("id"):
+                    target = terms(target)[0] if terms(target) else ""
+                style = progress.options(self.get(db, "settings", {}))["style"]
+                out = tailor(
+                    resume,
+                    target,
+                    result["market"],
+                    self.get(db, "language", "en"),
+                    style,
+                )
+                progress.award(db, "draft")
+                return out | {"sample": len(result["items"]), "style": style}
             elif cmd == "track":
                 self.job(db, data["id"])
                 if data["status"] in TRACK:
+                    if data["status"] in TRACK[:4]:
+                        progress.award(
+                            db,
+                            {
+                                "Salva": "save",
+                                "Candidatura": "apply",
+                                "Entrevista": "interview",
+                                "Proposta": "offer",
+                            }[data["status"]],
+                        )
+                    if data.get("follow"):
+                        progress.award(db, "follow")
                     db.execute(
                         "INSERT OR REPLACE INTO track VALUES(?,?,?,?)",
                         (
@@ -366,6 +413,8 @@ class Service:
                 if len(data["text"]) > MAX_TEXT:
                     raise ValueError("Limite de 60 mil caracteres.")
                 self.put(db, "resume", data["text"].strip())
+                if data["text"].strip():
+                    progress.award(db, "resume")
                 plan = self.get(db, "plan", DEFAULT_PLAN.copy())
                 plan["send"] = False
                 self.put(db, "plan", plan)
@@ -428,6 +477,7 @@ class Service:
                 ) and not data.get("password"):
                     self.put(db, "secret", "")
                 plan["language"] = self.get(db, "language", "en")
+                plan["style"] = progress.options(self.get(db, "settings", {}))["style"]
                 if plan["send"]:
                     if (
                         not self.get(db, "resume")
@@ -448,7 +498,7 @@ class Service:
                             "Confira nome, e-mail, senha de aplicativo, servidor e domínios."
                         )
                     if not plan.get("tailored"):
-                        export_pdf(self.get(db, "resume", ""))
+                        export_pdf(self.get(db, "resume", ""), plan.get("style"))
                     if not data.get("approved"):
                         raise ValueError("Confirme a autorização de envio.")
                 if plan["cadence"] != "off" or old["cadence"] != "off":
@@ -467,6 +517,7 @@ class Service:
                     "sent",
                     "reports",
                     "report_index",
+                    "milestones",
                     "introductions",
                     "discovery",
                 ):
@@ -579,11 +630,14 @@ class Service:
 
                     try:
                         if plan.get("reorder") or plan.get("tailored"):
-                            pdf = export_pdf(self.attachment(resume, job, plan))
+                            pdf = export_pdf(
+                                self.attachment(resume, job, plan), plan.get("style")
+                            )
                         else:
-                            pdf = pdf or export_pdf(resume)
+                            pdf = pdf or export_pdf(resume, plan.get("style"))
                         delivery.deliver(job, plan, secret, pdf, reserve)
                         with self.connection() as db:
+                            progress.award(db, "apply")
                             db.execute(
                                 "UPDATE sent SET status='Aceito pelo servidor' WHERE id=?",
                                 (job["id"],),
