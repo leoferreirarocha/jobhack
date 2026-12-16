@@ -6,6 +6,7 @@ from datetime import date
 from functools import lru_cache
 from hashlib import sha256
 from unicodedata import normalize
+from .discovery import age_days, title_hit
 
 
 def fold(value):
@@ -244,14 +245,34 @@ def find(jobs, profile, resume):
     roles, omit, places, extra = [
         terms(profile.get(k, "")) for k in ("roles", "omit", "place", "extra")
     ]
-    mine = skills(fold(resume), extra)
+    from .onepage import positive
+
+    mine = set(positive(resume, extra))
+    today = date.today()
+    days = max(0, int(profile.get("days") or 0))
+    threshold = max(0, int(profile.get("minMatch") or 0))
+    excluded = terms(profile.get("companies", ""))
+    required = terms(profile.get("required", ""))
+    broaden = profile.get("equivalent", False)
+    fresh = profile.get("newOnly", False)
+    untracked = profile.get("untracked", False)
     result = []
     frequency = Counter()
     seen = set()
     limits = {k: float(profile.get(k) or 0) for k in ("CLT", "PJ")}
     for job in jobs:
         title = fold(job["title"])
-        if roles and not any(has(title, role) for role in roles):
+        hit = title_hit(title, roles, broaden)
+        if hit is None:
+            continue
+        if untracked and (job.get("status") or job.get("delivery")):
+            continue
+        if excluded and any(has(fold(job["company"]), x) for x in excluded):
+            continue
+        age = age_days(job.get("date"), today)
+        if days and (age is None or age >= days):
+            continue
+        if fresh and (job.get("firstSeen") != today.isoformat() or job.get("stale")):
             continue
         if any(has(title, t) for t in omit):
             continue
@@ -273,7 +294,6 @@ def find(jobs, profile, resume):
             continue
         if job["pay"] is None and profile.get("paid"):
             continue
-        required = terms(profile.get("required", ""))
         if required and not all(
             has(fold(job["text"] + " " + job["title"]), t) for t in required
         ):
@@ -294,21 +314,34 @@ def find(jobs, profile, resume):
         mentioned = set(job["tags"])
         if extra:
             mentioned.update(skills(fold(job["text"] + " " + title), extra))
-        frequency.update(mentioned)
         common = sorted(mentioned & mine)
         info.update(
+            titleHit=hit,
+            alternative=bool(hit and hit not in roles),
+            age=age,
             common=common,
             gaps=sorted(mentioned - mine),
             score=round(100 * len(common) / len(mentioned))
             if mentioned and resume.strip()
             else None,
         )
+        if threshold and (info["score"] is None or info["score"] < threshold):
+            continue
+        frequency.update(mentioned)
         result.append(info)
 
     def relevance(item):
         # Smooth tiny samples so a single incidental match cannot dominate the list.
         coverage = len(item["common"]) / (len(item["common"]) + len(item["gaps"]) + 4)
-        return (coverage, item["date"], item["pay"] or 0)
+        age = item["age"]
+        # Keep older evidence available. A seven-day posting gets a modest advantage.
+        decay = 1.0 if age is None else 1.0 + 0.12 / (1 + age / 7)
+        return (
+            not item.get("stale"),
+            coverage * decay,
+            item["date"] if age is not None else "",
+            item["pay"] or 0,
+        )
 
     result.sort(key=relevance, reverse=True)
     market = sorted(frequency.items(), key=lambda p: (-p[1], p[0]))

@@ -82,6 +82,7 @@ async function adapt(area) {
  <details><summary>${L("Requirements to verify", "Requisitos a verificar")} (${d.gaps.length})</summary><p>${d.gaps.map((x) => esc(labelOf(x))).join(", ")}</p></details>
  <details><summary>${L("Original lines replaced or omitted", "Linhas substituídas ou removidas")} (${d.omitted.length})</summary><div class="pre">${esc(d.omitted.join("\n"))}</div></details>
  <label>${L("Review and edit", "Revise e edite")}<textarea id="draft" rows="16" maxlength="65000">${esc(d.text)}</textarea></label>
+ ${auditPanel("draft")}
  <div class="actions">${btn("pdf", t("Download PDF"), "download", "primary")}${btn("txt", L("Download TXT", "Baixar TXT"), "file-text")}${btn("original", L("Compare original", "Conferir original"), "book-open")}</div>
  <div id="original" hidden class="pre">${esc(state.resume)}</div></div>`,
   );

@@ -1,5 +1,10 @@
 let lang = "en";
 const ptLabels = {
+  "Report no longer available.": "Relatório indisponível.",
+  "Enter a search name.": "Escolha um nome para a busca.",
+  "Limit of 30 saved searches.": "Limite de 30 buscas salvas.",
+  "Put your name on the first line and add line breaks before each section.":
+    "Coloque o nome na primeira linha e adicione quebras de linha antes de cada seção.",
   "Find jobs": "Explorar vagas",
   "My jobs": "Minhas vagas",
   Resume: "Currículo",

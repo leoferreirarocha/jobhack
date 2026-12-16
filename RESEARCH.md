@@ -16,8 +16,8 @@ The references below inform individual choices. They do not evaluate JobPilot or
 
 ## Architecture
 
-- `sources.py` normalizes postings from [Greenhouse](https://docs.greenhouse.io/job-board), [Lever](https://github.com/lever/postings-api), [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api), [Workable](https://help.workable.com/hc/en-us/articles/115012771647-Using-the-Workable-API-to-create-a-careers-page) and GitHub communities. The catalog is in `catalog.py`. New adapters must handle empty boards, malformed links and temporary failures.
-- `matching.py` ranks term overlap with a small-sample adjustment. `documents.py` imports files. `onepage.py` composes and checks drafts. The PDF uses system fonts where available.
+- `sources.py` normalizes postings from [Greenhouse](https://docs.greenhouse.io/job-board), [Lever](https://github.com/lever/postings-api), [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api), [Workable](https://help.workable.com/hc/en-us/articles/115012771647-Using-the-Workable-API-to-create-a-careers-page) and GitHub communities. Bilingual title alternatives and source excerpts live in `discovery.py`. The catalog is in `catalog.py`. New adapters must handle empty boards, malformed links and temporary failures.
+- `matching.py` ranks term overlap with a small-sample adjustment. Recent postings receive a modest lift that tapers over time. Stale listings go last when sorted by relevance. `documents.py` imports files. `onepage.py` composes and checks drafts. The PDF uses system fonts where available.
 - `service.py` stores a per-user SQLite profile and serializes delivery actions. `outreach.py` handles explicit batch approval. `delivery.py` handles SMTP, [Windows DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) and Task Scheduler.
 - `app.py` binds to loopback on a dynamic port. A per-session token protects API requests. The frontend ships with local fonts and icons.
 

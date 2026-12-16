@@ -164,11 +164,19 @@ def positive(resume, keys=()):
     keys = set(keys)
     for line in lines_of(resume):
         norm = fold(line)
-        for clause in re.split(r"[;]|[.!?]\s", norm):
+        for clause in re.split(r"[;]|[.!?]\s|,?\s+(?:but|mas|porem)\s+", norm):
+            # Portuguese "no projeto" is not an English negation.
+            clause = re.sub(
+                r"\bno (?=projeto|trabalho|brasil|sistema|desenvolvimento|setor|ambiente|aplicativo|jogo|time|atendimento|processo|banco|uso|mercado)",
+                "em ",
+                clause,
+            )
             if re.search(
-                r"\b(no|not|never|without|lack|lacking|sem|nao|nunca|learning|aprendendo|studying|estudando|quero aprender|seeking|looking for)\b",
+                r"\b(no|not|never|without|lack|lacking|sem|nao|nunca|currently learning|learning to|aprendendo|studying|estudando|quero aprender|seeking|looking for)\b",
                 clause,
             ):
+                continue
+            if re.match(r"^(?:- )?(?:learning|studying) ", clause):
                 continue
             for key in skills(clause, keys):
                 for alias in ALIASES_BY_KEY.get(key, [key]):
@@ -202,6 +210,10 @@ def tailor(resume, target, market, lang="en"):
 
 def _tailor(resume, target, market, lang):
     lines = lines_of(resume)
+    if len(lines) == 1 and len(lines[0]) > 90:
+        raise ValueError(
+            "Put your name on the first line and add line breaks before each section."
+        )
     if not lines:
         raise ValueError("Add your resume first.")
     target = " ".join(target.split())[:180]
@@ -230,14 +242,6 @@ def _tailor(resume, target, market, lang):
         ):
             header.append(line)
         else:
-            if (
-                i < 5
-                and CONTACT.search(line)
-                and current == "header"
-                and not line.startswith("- ")
-            ):
-                header.append(line)
-                continue
             if current == "header":
                 current = "experience"
                 sections.append(("Experiência" if pt else "Experience", current, []))
@@ -267,6 +271,9 @@ def _tailor(resume, target, market, lang):
         # Keep wrapped bullet lines together when importing plain text from a PDF.
         joined = []
         for line in body:
+            if len(line) > 580 and not line.startswith("- ") and kind == "summary":
+                joined.extend(re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", line))
+                continue
             if (
                 joined
                 and joined[-1].startswith("- ")
@@ -364,3 +371,45 @@ def _tailor(resume, target, market, lang):
         count=len(lines),
         pageCount=1,
     )
+
+
+def audit(text):
+    """Check the actual export and return factual prompts, never an ATS prediction."""
+    if len(text) > 65000:
+        raise ValueError(TOO_LONG)
+    raw = lines_of(text)
+    if not raw:
+        raise ValueError("Add your resume first.")
+    sections = {heading(line) for line in raw}
+    issues = []
+    if not re.search(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", text):
+        issues.append("email")
+    if not sections.intersection({"experience", "projects"}):
+        issues.append("evidence")
+    elif not YEAR.search(text):
+        issues.append("dates")
+    if len(raw[0]) > 70 or "@" in raw[0] or heading(raw[0]):
+        issues.append("name")
+    if any(len(line) > 330 for line in raw):
+        issues.append("long")
+    bullets = [line for line in raw if line.startswith("- ")]
+    if bullets and not any(
+        re.search(r"\b\d+(?:[.,]\d+)?(?:\s?%|\s+[a-zA-Z]{3,})", line)
+        for line in bullets
+    ):
+        issues.append("impact")
+    if len(set(fold(line) for line in bullets)) < len(bullets):
+        issues.append("repeated")
+    result = {
+        "issues": issues,
+        "words": len(text.split()),
+        "bullets": len(bullets),
+        "error": "",
+        "extracted": "",
+    }
+    try:
+        output = export_pdf(text)
+        result["extracted"] = PdfReader(BytesIO(output)).pages[0].extract_text()
+    except ValueError as exc:
+        result["error"] = str(exc)
+    return result

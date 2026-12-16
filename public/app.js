@@ -165,7 +165,8 @@ async function sync(mode = "sync") {
     if (typed)
       for (const key of ["roles", "place"])
         $("#search").elements[key].value = typed[key];
-    if (mode !== "sync") showReport(state.reports[0]);
+    if (mode !== "sync")
+      showReport(await api("report", { id: state.reports[0].id }));
     else
       toast(
         report.scanned +
@@ -246,14 +247,28 @@ function bars(n) {
 function explore() {
   const p = state.profile;
   const count =
-    ["omit", "extra", "required", "CLT", "PJ", "paid", "strict"].filter(
-      (k) => p[k],
-    ).length + ["modes", "levels", "kinds"].filter((k) => p[k].length).length;
+    [
+      "omit",
+      "extra",
+      "required",
+      "CLT",
+      "PJ",
+      "paid",
+      "strict",
+      "minMatch",
+      "days",
+      "equivalent",
+      "companies",
+      "newOnly",
+      "untracked",
+    ].filter((k) => p[k]).length +
+    ["modes", "levels", "kinds"].filter((k) => p[k].length).length;
   const has = !!state.resume;
   return `<section class="hero"><div><h2>${has ? t("Your job shortlist") : t("Find your next role")}</h2><p>${has ? t("Compare listings with your resume and tailor one page for each opportunity.") : t("Add your resume to see which jobs match your experience.")}</p>
  ${has ? btn("nav", t("View market insights"), "chart-column", "primary", "market") : btn("nav", t("Add resume"), "upload", "primary", "cv")}</div></section>
  <form id="search" class="search"><label>${icon("search")}<input aria-label="${t("Job titles")}" name="roles" placeholder="${t("Job titles or keywords, comma-separated")}" value="${esc(p.roles)}"></label><label>${icon("map-pin")}<input aria-label="${t("Location")}" name="place" placeholder="${t("City or country")}" value="${esc(p.place)}"></label>
  ${btn("filters", t("Filters") + (count ? " (" + count + ")" : ""), "sliders-horizontal")}<button class="primary">${t("Search")}</button></form>
+ ${searchTools()}
  ${result.suggestions.length ? '<div class="actions" style="margin:-6px 0 22px"><small>' + L("Suggested fields", "Áreas com termos em comum") + "</small>" + result.suggestions.map((s) => btn("suggest", labelOf(s.name) + " · " + s.count, "", "", s.roles)).join("") + "</div>" : ""}
  ${state.boards.some((b) => b.error) ? "<p>" + L("Some sources failed. ", "Algumas fontes falharam. ") + btn("nav", t("Show details"), "", "text", "sources") + "</p>" : ""}
  <div class="layout"><section><div class="heading"><h2>${result.items.length} ${result.items.length === 1 ? t("opportunity") : t("opportunities")}</h2><select id="sort" class="sort" aria-label="${t("Sort")}">${options(["Relevância", "Mais recentes", "Maior salário"], sort)}</select></div>
@@ -279,9 +294,7 @@ function card(j) {
     .map((t) => t[0])
     .join("")
     .toUpperCase();
-  const date = j.date
-    ? Math.floor((Date.parse(result.today) - Date.parse(j.date)) / 86400000)
-    : null;
+  const date = j.age ?? null;
   const age =
     date === null
       ? ""
@@ -296,7 +309,7 @@ function card(j) {
  <div class="name"><button data-action="detail" data-id="${j.id}">${esc(j.title)}</button><div class="company">${esc(j.company)}${age ? " &nbsp;·&nbsp; " + age : ""}</div></div>
  <button aria-label="${mark ? t("Track") : t("Save")} ${L("job", "vaga")}" title="${mark ? t("Track") : t("Save")}" class="icon bookmark ${mark ? "on" : ""}" data-action="save" data-id="${j.id}">${icon(mark ? "circle-check" : "bookmark")}</button></div>
  <div class="meta"><span>${icon("map-pin")}${esc(labelOf(j.location))}</span><span>${icon("laptop")}${esc(labelOf(j.mode))}</span>${j.pay ? "<span>" + icon("banknote") + price(j.pay) + "</span>" : ""}</div>
- <div class="bottom"><div class="chips">${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
+ <div class="bottom"><div class="chips">${j.alternative ? badge(L("Related title", "Cargo equivalente")) : ""}${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
  ${j.kind !== "A confirmar" ? badge(j.kind) : ""}${j.level !== "Não informado" ? badge(j.level) : ""}${[
    ...j.common,
    ...j.gaps,
@@ -309,7 +322,8 @@ function card(j) {
 function list() {
   let items = [...(view === "track" ? tracked : result).items];
   if (view === "track") {
-    if (stage) items = items.filter((x) => x.status === stage);
+    if (stage === "due") items = dueJobs();
+    else if (stage) items = items.filter((x) => x.status === stage);
     items.sort((a, b) =>
       (a.follow || "9999").localeCompare(b.follow || "9999"),
     );
@@ -348,6 +362,7 @@ function filters() {
     `<form class="stack" id="filters">
  ${input(t("Titles or phrases, separated by commas"), "roles", p.roles, t("Game designer, Developer, QA"))}
  ${input(t("Locations, separated by commas"), "place", p.place, "Campinas, Salvador")}
+ ${filterAdditions(p)}
  ${check("strict", t("Restrict remote jobs to the locations entered"), p.strict)}
  <small>${t("City searches also include remote jobs in Brazil. Leave the location blank to search worldwide.")}</small>
  ${checks(t("Work model"), modes, "modes")}${checks(t("Level"), levels, "levels")}${checks(t("Contract"), kinds, "kinds")}
@@ -366,13 +381,14 @@ async function applyFilters(profile) {
   render();
 }
 function track() {
-  return `<div class="heading"><div class="actions" style="margin:0">${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
+  return `<div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
 }
 function cv() {
   return `<div class="stack formpage">${resumePanel()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>
  <div class="file"><label>${t("Import PDF, DOCX or TXT · up to 6 MB")}<input id="file" type="file" accept=".pdf,.docx,.txt"></label></div>
  <label>${t("Check the extracted text or paste your resume here")}<textarea id="cvText" maxlength="60000" rows="17" placeholder="${t("Name, contact, experience, projects, education and skills…")}">${esc(state.resume)}</textarea></label>
  <small>${t("Text stays on this PC. Check the order, name and contact details. Saving turns off automatic applications until you authorize them again.")}</small>
+ ${auditPanel("cvText")}
  <div class="heading">${btn("saveCV", t("Save resume"), "check", "primary")}${btn("previewCV", t("Download PDF"), "download")}${state.resume ? btn("clearCV", t("Remove"), "trash-2", "danger") : ""}</div>
  ${state.resume ? '<div class="chips">' + result.mine.map((t) => badge(t, "good")).join("") + "</div>" : ""}</section></div>`;
 }
@@ -403,12 +419,14 @@ async function detail(id) {
     j.title,
     `<div class="stack"><div class="heading"><h3>${esc(j.company)}</h3>${badge(company?.name || t("Pasted listing"))}</div>
  <div class="chips">${[j.location, j.mode, j.level, j.kind, j.pay ? price(j.pay) : t("Pay not confirmed")].map((t) => badge(t)).join("")}</div>
+ ${j.alternative ? info(L("Related title matched via ", "Cargo equivalente encontrado por ") + j.titleHit) : ""}
  ${j.stale || !j.active ? info(t("This listing may be outdated. Check that the role is still open.")) : ""}
  ${j.review ? info(t("Pay is unclear or on another time basis. Check the listing.")) : ""}
  <div class="actions" style="margin:0">${j.url ? link(j.url, t("View original")) : ""}${btn("adapt", t("Tailor resume"), "file-text", "primary")}${btn("follow", t("Track"), "bookmark")}</div>
  <section class="panel"><h3>${j.score == null ? t("Keyword comparison") : j.score + t("% of terms in your resume")}</h3>
  <p>${j.score == null ? t("Add a resume to compare recognized terms.") : t("Your resume mentions ") + j.common.length + t(" of ") + (j.common.length + j.gaps.length) + t(" terms. This percentage does not predict hiring outcomes.")}</p>
  <div class="chips">${(j.common || []).map((t) => badge(t, "good")).join("")}${(j.gaps || []).map((t) => badge(t)).join("")}</div></section>
+ ${state.resume ? btn("evidence", L("Compare resume and job excerpts", "Comparar trechos da vaga e do currículo"), "book-open", "", j.id) : ""}
  <div><h3>${t("First contact")}</h3><p>${j.contacts.length ? t("This contact is in the listing. Check its purpose before writing.") : t("No recruiting contact was identified in the posting.")}</p>
  ${j.contacts.map((c) => (c.startsWith("https:") ? link(c, t("Listed profile")) : "<strong>" + esc(c) + "</strong><br>")).join("")}
  <div class="actions">${btn("contact", t("Draft message"), "messages-square")}${link("https://www.linkedin.com/search/results/people/?keywords=" + encodeURIComponent(j.company + t(" recruiting")), t("Find the team"))}</div></div>
@@ -462,6 +480,7 @@ function auto() {
     [
       filter.roles || t("All roles"),
       filter.place || t("All locations"),
+      ...planDetails(filter),
       ...filter.modes.map(labelOf),
       ...filter.levels.map(labelOf),
       ...filter.kinds.map(labelOf),
@@ -535,7 +554,7 @@ function reports() {
           r,
           i,
         ) => `<div class="panel"><div class="heading"><h3>${esc({ sync: t("Refresh"), run: t("Manual run"), simulate: t("Simulation"), scheduled: t("Scheduled run") }[r.mode])} · ${stamp(r.at)}</h3>${btn("report", t("Details"), "chevron-right", "", i)}</div>
- <div class="chips">${badge(r.scanned + t(" reviewed"))}${badge(r.rows.length + t(" matched"))}${badge(r.sent + t(" accepted by server"), "good")}${r.errors.length ? badge(r.errors.length + t(" alerts"), "warm") : ""}</div></div>`,
+ <div class="chips">${badge(r.scanned + t(" reviewed"))}${badge(r.matched + t(" matched"))}${badge(r.sent + t(" accepted by server"), "good")}${r.warnings ? badge(r.warnings + t(" alerts"), "warm") : ""}</div></div>`,
       )
       .join("") || empty(t("No searches recorded"))
   }</div>`;
@@ -558,6 +577,35 @@ function privacy() {
 }
 async function handle(action, id) {
   switch (action) {
+    case "audit":
+      return checkResume(id);
+    case "evidence":
+      return showEvidence(id);
+    case "saveSearch":
+      return saveCurrent();
+    case "savedSearches":
+      return savedSearches();
+    case "due":
+      stage = "due";
+      return navigate("track");
+    case "today":
+      return applyFilters({
+        ...state.profile,
+        ...Object.fromEntries(new FormData($("#search"))),
+        newOnly: !state.profile.newOnly,
+      });
+    case "useSearch":
+      return applyFilters({ ...state.searches[id] });
+    case "forget":
+      if (
+        confirm(L("Remove this saved search?", "Remover esta busca salva?"))
+      ) {
+        await api("saveSearch", { name: id, remove: true });
+        await load();
+        render();
+        savedSearches();
+      }
+      return;
     case "language":
       return switchLanguage();
     case "catalog":
@@ -710,7 +758,7 @@ async function handle(action, id) {
       }
       break;
     case "report":
-      showReport(state.reports[Number(id)]);
+      showReport(await api("report", { id: state.reports[Number(id)].id }));
       break;
     case "preview": {
       const sample = await api("preview", { id });
@@ -721,7 +769,7 @@ async function handle(action, id) {
       break;
     }
     case "export": {
-      const r = state.reports.find((r) => r.id === Number(id));
+      const r = await api("report", { id: Number(id) });
       const rows = [
         [
           t("Company"),
@@ -847,7 +895,14 @@ document.addEventListener("submit", async (e) => {
         break;
       case "filters":
         for (const k of ["modes", "kinds", "levels"]) data[k] = f.getAll(k);
-        for (const k of ["strict", "paid"]) data[k] = f.has(k);
+        for (const k of [
+          "strict",
+          "paid",
+          "newOnly",
+          "untracked",
+          "equivalent",
+        ])
+          data[k] = f.has(k);
         await applyFilters(data);
         break;
       case "follow":

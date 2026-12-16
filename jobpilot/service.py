@@ -11,7 +11,8 @@ from threading import Lock
 from urllib.error import HTTPError
 
 from . import delivery, outreach
-from .onepage import tailor, TOO_LONG, MISSING
+from .discovery import evidence
+from .onepage import tailor, TOO_LONG, MISSING, audit
 from .catalog import CATALOG, STARTER
 from .documents import MAX_TEXT, draft, export_pdf
 from .matching import analyze, channels, find, terms
@@ -30,6 +31,12 @@ DEFAULT_FILTERS = dict(
     kinds=[],
     strict=False,
     paid=False,
+    equivalent=False,
+    newOnly=False,
+    untracked=False,
+    days="",
+    minMatch="",
+    companies="",
 )
 DEFAULT_PLAN = dict(
     cadence="off",
@@ -69,11 +76,17 @@ class Service:
             CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS boards(id TEXT PRIMARY KEY, name TEXT, updated TEXT DEFAULT '', error TEXT DEFAULT '');
             CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,source TEXT,body TEXT, active INTEGER);
+            CREATE TABLE IF NOT EXISTS discovery(id TEXT PRIMARY KEY, first_seen TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS active_source ON jobs(source,active);
             CREATE TABLE IF NOT EXISTS track(id TEXT PRIMARY KEY, status TEXT, note TEXT, follow TEXT);
             CREATE TABLE IF NOT EXISTS sent(id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE, at TEXT, status TEXT);
             CREATE TABLE IF NOT EXISTS introductions(address TEXT PRIMARY KEY, at TEXT, company TEXT, title TEXT, status TEXT);
+            CREATE TABLE IF NOT EXISTS report_index(id INTEGER PRIMARY KEY, data TEXT);
             CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, at TEXT, data TEXT);
             """)
+            if not self.get(db, "discovery_v1"):
+                db.execute("INSERT OR IGNORE INTO discovery SELECT id,'' FROM jobs")
+                self.put(db, "discovery_v1", True)
             if not self.get(db, "ready"):
                 db.executemany(
                     "INSERT OR IGNORE INTO boards(id,name) VALUES(?,?)",
@@ -106,6 +119,19 @@ class Service:
             return draft(resume, job["title"], job["common"], reorder_only=True)
         return resume
 
+    @staticmethod
+    def index_report(db, ident, data):
+        summary = dict(
+            mode=data["mode"],
+            sent=data["sent"],
+            scanned=data["scanned"],
+            matched=len(data["rows"]),
+            warnings=len(data["errors"]),
+        )
+        db.execute(
+            "INSERT OR REPLACE INTO report_index VALUES(?,?)", (ident, encode(summary))
+        )
+
     def state(self):
         with self.connection() as db:
             boards = [
@@ -114,12 +140,19 @@ class Service:
                        (SELECT count(*) FROM jobs WHERE source=boards.id AND active=1) AS total
                        FROM boards ORDER BY name""")
             ]
+            for row in db.execute(
+                "SELECT id,data FROM reports WHERE id NOT IN (SELECT id FROM report_index)"
+            ):
+                self.index_report(db, row[0], json.loads(row[1]))
             reports = [
                 dict(id=row[0], at=row[1], **json.loads(row[2]))
-                for row in db.execute("SELECT * FROM reports ORDER BY id DESC LIMIT 50")
+                for row in db.execute(
+                    "SELECT r.id,r.at,i.data FROM reports r JOIN report_index i ON i.id=r.id ORDER BY r.id DESC LIMIT 50"
+                )
             ]
             return dict(
-                profile=self.get(db, "profile", DEFAULT_FILTERS),
+                profile=DEFAULT_FILTERS | self.get(db, "profile", {}),
+                searches=self.get(db, "searches", {}),
                 language=self.get(db, "language", "en"),
                 catalog=DEFAULT_BOARDS | CATALOG,
                 introductions=[
@@ -149,6 +182,12 @@ class Service:
         return job | dict(contacts=contacts, active=bool(row[1]), recipient=recipient)
 
     def save_jobs(self, db, jobs):
+        jobs = list(jobs)
+        stamp = now()[:10]
+        db.executemany(
+            "INSERT OR IGNORE INTO discovery VALUES(?,?)",
+            [(j["id"], stamp) for j in jobs],
+        )
         db.executemany(
             "INSERT OR REPLACE INTO jobs VALUES(?,?,?,1)",
             [(j["id"], j["source"], encode(j)) for j in jobs],
@@ -161,8 +200,8 @@ class Service:
             else "j.active=1 AND COALESCE(t.status,'')!='Oculta'"
         )
         rows = db.execute(
-            """SELECT j.body,j.active,t.status,t.note,t.follow,b.error,s.status AS delivery
-                           FROM jobs j LEFT JOIN boards b ON j.source=b.id
+            """SELECT j.body,j.active,t.status,t.note,t.follow,b.error,s.status AS delivery,d.first_seen
+                           FROM jobs j LEFT JOIN discovery d ON j.id=d.id LEFT JOIN boards b ON j.source=b.id
                            LEFT JOIN track t ON j.id=t.id LEFT JOIN sent s ON s.id=j.id WHERE """
             + where
         )
@@ -174,12 +213,15 @@ class Service:
                 follow=r[4] or "",
                 stale=bool(r[5]) or not r[1],
                 delivery=r[6] or "",
+                firstSeen=r[7] or "",
             )
             for r in rows
         ]
         return find(jobs, {} if tracked else profile, self.get(db, "resume", ""))
 
     def action(self, cmd, data):
+        if cmd == "audit":
+            return audit(data["text"])
         if cmd == "state":
             return self.state()
         if cmd == "language":
@@ -200,6 +242,30 @@ class Service:
         with self.connection() as db:
             if cmd == "search":
                 return self.search(db, data["profile"], data.get("tracked"))
+            if cmd == "report":
+                row = db.execute(
+                    "SELECT id,at,data FROM reports WHERE id=?", (int(data["id"]),)
+                ).fetchone()
+                if not row:
+                    raise ValueError("Report no longer available.")
+                return dict(id=row[0], at=row[1], **json.loads(row[2]))
+            if cmd == "saveSearch":
+                name = str(data["name"]).strip()[:60]
+                if not name or name in {"__proto__", "constructor", "prototype"}:
+                    raise ValueError("Enter a search name.")
+                saved = self.get(db, "searches", {})
+                if data.get("remove"):
+                    saved.pop(name, None)
+                else:
+                    if name not in saved and len(saved) >= 30:
+                        raise ValueError("Limit of 30 saved searches.")
+                    saved[name] = self.get(db, "profile", DEFAULT_FILTERS)
+                self.put(db, "searches", saved)
+                return {}
+            if cmd == "evidence":
+                j = self.job(db, data["id"])
+                extra = terms(self.get(db, "profile", {}).get("extra", ""))
+                return {"pairs": evidence(self.get(db, "resume", ""), j, extra)}
             if cmd == "filters":
                 self.put(db, "profile", data["profile"])
             elif cmd == "job":
@@ -400,7 +466,9 @@ class Service:
                     "track",
                     "sent",
                     "reports",
+                    "report_index",
                     "introductions",
+                    "discovery",
                 ):
                     db.execute("DELETE FROM " + table)
                 db.executemany(
@@ -557,11 +625,15 @@ class Service:
                 )
             )
             with self.connection() as db:
-                db.execute(
+                cursor = db.execute(
                     "INSERT INTO reports(at,data) VALUES(?,?)", (now(), encode(report))
                 )
+                self.index_report(db, cursor.lastrowid, report)
                 db.execute(
                     "DELETE FROM reports WHERE id NOT IN (SELECT id FROM reports ORDER BY id DESC LIMIT 50)"
+                )
+                db.execute(
+                    "DELETE FROM report_index WHERE id NOT IN (SELECT id FROM reports)"
                 )
                 db.execute("""DELETE FROM jobs WHERE active=0 AND id NOT IN (SELECT id FROM track)
                               AND id NOT IN (SELECT id FROM sent)""")

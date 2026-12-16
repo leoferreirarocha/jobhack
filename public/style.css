@@ -1004,3 +1004,44 @@ details .pre {
     padding-top: 8px;
   }
 }
+
+.queryTools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -4px 0 22px;
+}
+.queryTools button {
+  padding: 7px 11px;
+  font-size: 12px;
+}
+.queryTools i {
+  width: 16px;
+  height: 16px;
+}
+.queryTools .attention {
+  color: #8e4300;
+  background: #fff4e3;
+  border-color: #edd7ae;
+}
+@media (max-width: 560px) {
+  .queryTools {
+    gap: 6px;
+  }
+  .queryTools button {
+    font-size: 11px;
+    padding: 6px 7px;
+  }
+}
+
+.audit .panel {
+  margin: 12px 0;
+}
+.audit ul {
+  padding-left: 20px;
+  margin: 0;
+}
+.audit li + li {
+  margin-top: 8px;
+}
