@@ -1,4 +1,4 @@
-# JobPilot Local • evidências e decisões de produto
+# JobHack • evidências e decisões de produto
 
 Edição piloto de 15 de dezembro de 2026. Revisão dirigida de pesquisas, documentação de plataformas, autoridades públicas e imprensa. Os estudos abaixo têm populações, países e desfechos diferentes. Nenhum deles testou este aplicativo. A prioridade do produto é aumentar conversas úteis e entrevistas por hora investida, com controle sobre a divulgação do currículo.
 
@@ -8,7 +8,7 @@ Edição piloto de 15 de dezembro de 2026. Revisão dirigida de pesquisas, docum
 
 Em experimento com pessoas desempregadas em Edimburgo, Belot, Kircher e Muller ofereceram sugestões de ocupações para ampliar buscas. O benefício variou com o comportamento inicial. Quem já procurava de forma abrangente teve pouco a ganhar. O estudo motiva uma sugestão opcional, em especial para buscas estreitas. A adequação ao mercado brasileiro exige validação local. [Review of Economic Studies, 2019](https://academic.oup.com/restud/article/86/4/1411/5115940) · [Síntese do Banco Mundial](https://blogs.worldbank.org/en/impactevaluations/are-jobseekers-looking-too-narrowly-jobs)
 
-O JobPilot mostra famílias ocupacionais com pelo menos dois termos em comum quando o campo de cargo está vazio. O usuário escolhe qual explorar. A contagem da sugestão considera essa correspondência mínima. Ao clicar, a busca mostra a família inteira dentro dos demais filtros, inclusive anúncios que mencionam outras tecnologias. Cargos, localidades e pisos de uma rotina só mudam quando ela é salva novamente.
+O JobHack mostra famílias ocupacionais com pelo menos dois termos em comum quando o campo de cargo está vazio. O usuário escolhe qual explorar. A contagem da sugestão considera essa correspondência mínima. Ao clicar, a busca mostra a família inteira dentro dos demais filtros, inclusive anúncios que mencionam outras tecnologias. Cargos, localidades e pisos de uma rotina só mudam quando ela é salva novamente.
 
 ### 2. Melhorar o texto respeitando a experiência real
 
@@ -40,7 +40,7 @@ A imprensa relata mudanças em processos seletivos diante da disseminação de t
 
 ### 6. Proteger candidato e destinatário
 
-Domínios autorizados, acesso local, validação de URL, simulação, controle de frequência e reserva de envio reduzem riscos. Uma comunidade aberta pode conter anúncios falsos. A FTC descreve golpes em que pessoas pagam para desbloquear tarefas. O JobPilot bloqueia algumas expressões de cobrança na rotina, mas não verifica identidade ou reputação do anunciante. [FTC, 2025](https://consumer.ftc.gov/consumer-alerts/2025/08/how-spot-avoid-task-scams)
+Domínios autorizados, acesso local, validação de URL, simulação, controle de frequência e reserva de envio reduzem riscos. Uma comunidade aberta pode conter anúncios falsos. A FTC descreve golpes em que pessoas pagam para desbloquear tarefas. O JobHack bloqueia algumas expressões de cobrança na rotina, mas não verifica identidade ou reputação do anunciante. [FTC, 2025](https://consumer.ftc.gov/consumer-alerts/2025/08/how-spot-avoid-task-scams)
 
 O Windows guarda a credencial SMTP com DPAPI vinculada ao usuário. A agenda usa o Agendador de Tarefas, com execução interativa sob a sessão conectada. [Microsoft DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) · [Agendador do Windows](https://learn.microsoft.com/pt-br/windows-server/administration/windows-commands/schtasks-create)
 

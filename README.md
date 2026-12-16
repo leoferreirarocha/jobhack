@@ -1,17 +1,31 @@
-# JobPilot Local
+# JobHack · 0.9.0 beta
 
-Find jobs, build a one-page resume for a role or a single posting, and review introductions to hiring teams. JobPilot runs on your own Windows PC. The interface is available in English and Brazilian Portuguese.
+**Job hunting that feels like a cheat code.**
 
-**Free to download and use.** No JobPilot account, cloud AI subscription or API key is needed. Public listings need internet access. Optional email delivery uses your existing SMTP account.
+Find jobs, build a one-page resume for a role or a single posting, and review introductions to hiring teams. JobHack runs on your own Windows PC. The interface is available in English and Brazilian Portuguese.
 
-![JobPilot search results for three fictional game design roles](preview.png)
+**Free to download and use.** No JobHack account, cloud AI subscription or API key is needed. Public listings need internet access. Optional email delivery uses your existing SMTP account.
+
+![JobHack search results for three fictional game design roles](preview.png)
 
 ## Download for Windows x64
 
-1. Open **Releases** on this repository. Under the latest release, download **JobPilot-Windows-x64.zip** from **Assets**. The source archives do not contain the executable.
-2. Extract the entire ZIP into a permanent folder and open **JobPilot.exe**. This pilot build is unsigned. Check the SHA-256 digest in the release notes before running it.
-3. The app opens in your default browser on a private loopback address. Keep the link private. Use **Português** in the sidebar to switch languages. On narrow screens open the menu first.
+1. Open **Releases** on this repository. Under the latest release, download **JobHack-Windows-x64.zip** from **Assets**. The source archives do not contain the executable.
+2. Extract the entire ZIP into a permanent folder and open **JobHack.exe**. This beta build is unsigned. Check the SHA-256 digest in the release notes before running it.
+3. The app opens in your default browser on a private loopback address. Keep the link private. Use the settings gear or **Português** in the footer to switch languages. On small screens use the menu at the top.
 4. A new profile starts with 25 connected sources, a Brazil location filter and no scheduled tasks or sending permissions. Clear the location to explore worldwide. Existing profiles keep their sources.
+
+**Upgrading from JobPilot Local** · JobHack uses the same local database and Windows task name. Quit your previous copy before switching. Version numbers restart at 0.9.0 while the product is in beta. The older 1.x downloads belong to JobPilot. A scheduled task keeps pointing at the previous executable until you save the plan again.
+
+## A first session in five steps
+
+1. Open **Resume**. Add your base resume and save it locally.
+2. Under **Find jobs**, enter a title and a location. Save a search you would like to repeat.
+3. Open a match. Compare excerpts before deciding whether a shared keyword is relevant.
+4. Tailor a draft, review the actual PDF, then use the original posting to apply.
+5. Return to **My jobs** to record the outcome and schedule a follow-up.
+
+No game activity, score or level is required to use any job tool. The settings gear switches between dark and light, turns off the game interface and controls sound, motion and reward shake. Sound and shake start off. Select your avatar to choose a character, practice a three-round interview challenge or see daily goals. Each activity earns XP once per local day. Every 100 XP adds a level. Skipping days is fine. The game profile stays out of exported documents and email.
 
 ## Make a one-page resume
 
@@ -21,7 +35,9 @@ Open **Resume** and import a text-selectable PDF (up to 20 pages), DOCX or UTF-8
 - **A group of openings** · Search for a specific title in **Find jobs**, for example `Game Designer` or `Software Engineer`. Use **Market → Tailor one page** to prioritize skills mentioned in multiple filtered listings. Add terms such as specialist tools under **Filters**.
 - **Review and export** · Compare the draft with your original, check the terms, inspect omitted lines and edit the result. Use **Download PDF** for an A4 page or **Download TXT** for editable text. A manual edit that overflows the page blocks PDF export. Shorten it or generate another draft.
 
-JobPilot selects existing achievements and ranks bullet points within their original roles. It uses local rules and a bilingual vocabulary. It does not translate the original resume, verify credentials or infer years of experience. Check that every statement is accurate. Keyword overlap measures shared terms, not hiring probability. The PDF check verifies one page and readable text in order using a local parser. No check can guarantee acceptance by every applicant tracking system.
+Under **PDF appearance**, choose Arial, Georgia or Segoe UI and one of four section colors. The order selector can place education or work first. Auto looks for dates near the current year or ongoing study. Turn off the role line to skip inserting a new headline. The preview shows an actual PDF. Select **Check resume before applying** to inspect text extraction as well. Export edited drafts before closing them. A new draft always starts from the saved base resume.
+
+JobHack selects existing achievements and ranks bullet points within their original roles. It uses local rules and a bilingual vocabulary. It does not translate the original resume, verify credentials or infer years of experience. Check that every statement is accurate. Keyword overlap measures shared terms, not hiring probability. The PDF check verifies one page and readable text in order using a local parser. No check can guarantee acceptance by every applicant tracking system.
 
 ## Search and track
 
@@ -40,10 +56,10 @@ Search titles are alternatives separated by commas. **Require all** applies to t
 ## Introductions with approval
 
 1. Under **Autopilot**, save your signature, sender, SMTP server (implicit TLS on port 465), an app password and the exact recipient domains you trust. Use a dedicated credential. Leave automatic applications off if you only want introductions.
-2. Open **Outreach**. JobPilot checks matching listings for public recruiting addresses. It may also use a generic recruiting inbox published on the same employer board. Check each source and verify that the address is suitable for an introduction.
+2. Open **Outreach**. JobHack checks matching listings for public recruiting addresses. It may also use a generic recruiting inbox published on the same employer board. Check each source and verify that the address is suitable for an introduction.
 3. Edit and select the emails you want, review each recipient, subject and body, then choose **Approve and send**. Each message goes to one recipient without attachments. Scheduled runs never send these introductions.
 
-Outreach requires at least two shared terms and the saved match threshold. The separate daily outreach cap is the smaller of 10 and the configured application cap. JobPilot records each address before transmission. On an error it stops the batch. Check uncertain deliveries in your mail account. If no suitable address was published, use the job's **Find the team** link manually. JobPilot does not guess private addresses or send LinkedIn messages.
+Outreach requires at least two shared terms and the saved match threshold. The separate daily outreach cap is the smaller of 10 and the configured application cap. JobHack records each address before transmission. On an error it stops the batch. Check uncertain deliveries in your mail account. If no suitable address was published, use the job's **Find the team** link manually. JobHack does not guess private addresses or send LinkedIn messages.
 
 ## Optional application schedule
 
@@ -69,6 +85,8 @@ py -3.14 -m venv .venv
 .\build.ps1 -Python .\.venv\Scripts\python.exe
 ```
 
-The build creates `dist\JobPilot.exe`. Tests use temporary profiles and simulated mail delivery.
+The build creates `dist\JobHack.exe`. Tests use temporary profiles and simulated mail delivery.
 
-Read the [design notes](RESEARCH.md), [original research notes in Portuguese](RESEARCH.pt-BR.md) and [third-party notices](THIRD_PARTY_NOTICES.txt).
+Optional browser test on Windows with Microsoft Edge installed. Install Playwright in the same development environment and run `python tests/check_ui.py` from the repository root. It uses a disposable database with fictional jobs, exercises both languages and checks the download flow. Playwright is not required by the app.
+
+Read the [visual design and evidence](DESIGN.md), [solo development roadmap](ROADMAP.md), [product research](RESEARCH.md), [original research notes in Portuguese](RESEARCH.pt-BR.md) and [third-party notices](THIRD_PARTY_NOTICES.txt).

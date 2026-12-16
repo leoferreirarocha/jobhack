@@ -1,14 +1,14 @@
-# JobPilot design notes
+# JobHack design notes
 
-The references below inform individual choices. They do not evaluate JobPilot or predict an individual applicant's results.
+The references below inform individual choices. They do not evaluate JobHack or predict an individual applicant's results.
 
 ## Search and matching
 
-[Belot, Kircher and Muller](https://academic.oup.com/restud/article/86/4/1411/5115940) studied occupational search suggestions. JobPilot surfaces neighboring occupations when a resume overlaps with multiple listings. A user can narrow the list or add specialist terms. A filter is applied before counting market terms. Each distinct listing contributes at most one count per skill. This is a local sample of available postings, with no claim to represent the entire market.
+[Belot, Kircher and Muller](https://academic.oup.com/restud/article/86/4/1411/5115940) studied occupational search suggestions. JobHack surfaces neighboring occupations when a resume overlaps with multiple listings. A user can narrow the list or add specialist terms. A filter is applied before counting market terms. Each distinct listing contributes at most one count per skill. This is a local sample of available postings, with no claim to represent the entire market.
 
 ## Resume support
 
-[Research on writing assistance](https://www.nber.org/papers/w30886) motivated a reviewable edit step. [Greenhouse parsing guidance](https://support.greenhouse.io/hc/en-us/articles/200989175-Unsuccessful-resume-parse) informs the single-column PDF. JobPilot selects original evidence with frequency weights and ranks achievements within role boundaries. It uses measured line lengths and A4 page bounds, and reads the finished file back with pypdf. This checks extraction order and page count. A human still needs to check the meaning, especially after PDF imports with multiple columns or complex dates.
+[Research on writing assistance](https://www.nber.org/papers/w30886) motivated a reviewable edit step. [Greenhouse parsing guidance](https://support.greenhouse.io/hc/en-us/articles/200989175-Unsuccessful-resume-parse) informs the single-column PDF. JobHack selects original evidence with frequency weights and ranks achievements within role boundaries. It uses measured line lengths and A4 page bounds, and reads the finished file back with pypdf. This checks extraction order and page count. A human still needs to check the meaning, especially after PDF imports with multiple columns or complex dates.
 
 ## Contact and follow-up
 
