@@ -71,21 +71,13 @@ async function adapt(area) {
     );
   await saveStyle;
   const d = await api("draft", area ? {} : { id: activeJob.id });
-  modal(
-    area
-      ? L("Role-based resume", "Currículo para a área")
-      : L("Job-specific resume", "Currículo para a vaga"),
-    `<div class="stack">
- <div class="chips">${badge("A4 · " + L("1 page", "1 página"), "good")}${badge(L("Draft text verified", "Rascunho verificado"), "good")}${badge(d.sample + L(" listings", " vagas"))}</div>
- <small>${L("The base resume stays intact. Check the role, dates and skills. PDF export rechecks text extraction and page length after edits.", "O currículo base permanece intacto. Confira cargo, datas e habilidades. A exportação verifica de novo a extração do texto e o limite de uma página.")}</small>
- ${area && d.sample < 5 ? info(t("Small sample. Widen the search before drawing conclusions.")) : ""}
- <div><h3>${L("Terms with resume evidence", "Termos com evidência no currículo")}</h3><div class="chips">${d.matched.map((k) => badge(k, "good")).join("") || L("No common terms detected.", "Nenhum termo em comum.")}</div></div>
+  editorDraft(
+    d,
+    area ? "" : activeJob.id,
+    area ? L("Role-based resume", "Currículo para a área") : activeJob.title,
+    `<div class="heading"><small>${area ? d.sample + L(" listings", " vagas") : esc(activeJob.company)}</small>${!area && activeJob.url ? link(activeJob.url, t("View original")) : ""}<details class="checks"><summary>${L("Matches & omissions", "Termos e cortes")}</summary><div><h3>${L("Terms with resume evidence", "Termos com evidência no currículo")}</h3><div class="chips">${d.matched.map((k) => badge(k, "good")).join("") || L("No common terms detected.", "Nenhum termo em comum.")}</div></div>
  <details><summary>${L("Requirements to verify", "Requisitos a verificar")} (${d.gaps.length})</summary><p>${d.gaps.map((x) => esc(labelOf(x))).join(", ")}</p></details>
- <details><summary>${L("Original lines replaced or omitted", "Linhas substituídas ou removidas")} (${d.omitted.length})</summary><div class="pre">${esc(d.omitted.join("\n"))}</div></details>
- <label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-style="${esc(JSON.stringify(d.style))}" rows="16" maxlength="65000">${esc(d.text)}</textarea></label>
- ${auditPanel("draft")}
- <div class="actions">${btn("pdf", t("Download PDF"), "download", "primary")}${btn("txt", L("Download TXT", "Baixar TXT"), "file-text")}${btn("original", L("Compare original", "Conferir original"), "book-open")}</div>
- <div id="original" hidden class="pre">${esc(state.resume)}</div></div>`,
+ <details><summary>${L("Original lines replaced or omitted", "Linhas substituídas ou removidas")} (${d.omitted.length})</summary><div class="pre">${esc(d.omitted.join("\n"))}</div></details></details></div>${area && d.sample < 5 ? info(t("Small sample. Widen the search before drawing conclusions.")) : ""}`,
   );
 }
 function catalogPanel() {

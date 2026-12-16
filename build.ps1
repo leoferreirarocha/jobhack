@@ -3,5 +3,5 @@ $ErrorActionPreference="Stop"
 Set-Location $PSScriptRoot
 & $Python -m unittest discover -s tests -q
 if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
-& $Python -m PyInstaller --noconfirm --clean --onefile --windowed --name JobHack --icon public/app.ico --add-data "public:public" --distpath $Output --workpath $Work --specpath $PSScriptRoot --log-level WARN app.py
+& $Python -m PyInstaller --noconfirm --clean --collect-all pypdfium2_raw --collect-all pypdfium2 --onefile --windowed --name JobHack --icon public/app.ico --add-data "public:public" --distpath $Output --workpath $Work --specpath $PSScriptRoot --log-level WARN app.py
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }

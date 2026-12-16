@@ -4,6 +4,7 @@ from datetime import date
 from .structure import preferences
 
 POINTS = {
+    "archive": 15,
     "practice": 20,
     "resume": 25,
     "search": 10,
@@ -18,6 +19,26 @@ POINTS = {
 }
 
 
+GEAR = {
+    "base": None,
+    "orbit": "save",
+    "crown": "practice",
+    "wing": "archive",
+    "nova": "craft",
+    "comet": "level",
+}
+
+
+def inventory(db):
+    done = {r[0] for r in db.execute("SELECT DISTINCT action FROM milestones")}
+    if (
+        db.execute("SELECT coalesce(sum(points),0) FROM milestones").fetchone()[0]
+        >= 200
+    ):
+        done.add("level")
+    return [key for key, event in GEAR.items() if event is None or event in done]
+
+
 def options(raw):
     return {
         "nickname": " ".join(str(raw.get("nickname", "")).split())[:22],
@@ -28,10 +49,11 @@ def options(raw):
         if raw.get("tint") in ("pink", "cyan", "lime", "gold", "violet")
         else "pink",
         "theme": "light" if raw.get("theme") == "light" else "dark",
-        "sound": raw.get("sound") is True,
+        "sound": raw.get("sound") is not False,
         "motion": raw.get("motion") is not False,
-        "shake": raw.get("shake") is True,
+        "shake": raw.get("shake") is not False,
         "game": raw.get("game") is not False,
+        "gear": raw.get("gear") if raw.get("gear") in GEAR else "base",
         "style": preferences(raw.get("style")),
     }
 
@@ -41,6 +63,23 @@ def award(db, key):
         "INSERT OR IGNORE INTO milestones VALUES(?,?,?)",
         (str(date.today()), key, POINTS[key]),
     )
+
+    current = {
+        r[0]
+        for r in db.execute(
+            "SELECT action FROM milestones WHERE day=?", (str(date.today()),)
+        )
+    }
+    for name, needed, bonus in [
+        ("craft", {"draft", "archive", "audit"}, 30),
+        ("scout", {"save", "search"}, 15),
+        ("ready", {"practice", "follow"}, 25),
+    ]:
+        if needed <= current:
+            db.execute(
+                "INSERT OR IGNORE INTO milestones VALUES(?,?,?)",
+                (str(date.today()), name, bonus),
+            )
 
 
 def status(db):
@@ -59,6 +98,7 @@ def status(db):
         xp=total,
         today=today,
         paths=paths,
+        inventory=inventory(db),
         points=POINTS,
         day=day,
     )

@@ -1,5 +1,11 @@
 let lang = "en";
 const ptLabels = {
+  "Some selected listings changed or expired. Review the queue.":
+    "Algumas vagas mudaram ou expiraram. Confira a fila.",
+  "Review your selection.": "Revise as vagas selecionadas.",
+  "This version no longer exists.": "Esta versão não existe mais.",
+  "The saved file failed its integrity check.":
+    "A integridade do arquivo não pôde ser confirmada.",
   "Report no longer available.": "Relatório indisponível.",
   "Enter a search name.": "Escolha um nome para a busca.",
   "Limit of 30 saved searches.": "Limite de 30 buscas salvas.",

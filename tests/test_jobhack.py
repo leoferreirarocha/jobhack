@@ -163,7 +163,7 @@ class ProgressTests(TestCase):
         self.s.action("reset", {})
         self.assertEqual(self.s.state()["progress"]["xp"], 0)
         self.assertEqual(self.s.state()["settings"]["theme"], "dark")
-        self.assertFalse(self.s.state()["settings"]["sound"])
+        self.assertTrue(self.s.state()["settings"]["sound"])
 
     def test_old_plan_remains_opt_in(self):
         self.s.action("settings", dict(avatar="fox", shake=True))

@@ -1,5 +1,6 @@
 """Local repository, search indexes and application cycles."""
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -10,7 +11,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.error import HTTPError
 
-from . import delivery, outreach, progress
+from . import delivery, outreach, progress, archive
 from .discovery import evidence
 from .onepage import tailor, TOO_LONG, MISSING, audit
 from .catalog import CATALOG, STARTER
@@ -85,6 +86,7 @@ class Service:
             CREATE TABLE IF NOT EXISTS report_index(id INTEGER PRIMARY KEY, data TEXT);
             CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, at TEXT, data TEXT);
             """)
+            db.executescript(archive.SCHEMA)
             if not self.get(db, "discovery_v1"):
                 db.execute("INSERT OR IGNORE INTO discovery SELECT id,'' FROM jobs")
                 self.put(db, "discovery_v1", True)
@@ -224,6 +226,31 @@ class Service:
         return find(jobs, {} if tracked else profile, self.get(db, "resume", ""))
 
     def action(self, cmd, data):
+        if cmd in ("versions", "version", "archivePdf", "forgetVersion", "saveVersion"):
+            with self.connection() as db:
+                if cmd == "versions":
+                    return archive.listing(db, data)
+                if cmd == "forgetVersion":
+                    db.execute("PRAGMA secure_delete=ON")
+                    db.execute("DELETE FROM versions WHERE num=?", (int(data["num"]),))
+                    return {}
+                if cmd == "saveVersion":
+                    job = self.job(db, data["id"])
+                    saved = archive.save(db, job, data, now())
+                    progress.award(db, "archive")
+                    return saved
+                return archive.lookup(db, data["num"], cmd == "archivePdf")
+        if cmd == "queue":
+            return self.cycle("queue")
+        if cmd == "dispatch":
+            picks = data.get("tickets")
+            if (
+                not data.get("confirm") is True
+                or not isinstance(picks, list)
+                or not 1 <= len(picks) <= 50
+            ):
+                raise ValueError("Review your selection.")
+            return self.cycle("selected", set(picks))
         if cmd == "practice":
             with self.connection() as db:
                 progress.award(db, "practice")
@@ -243,6 +270,8 @@ class Service:
                         settings["tint"], 1
                     ):
                         settings["tint"] = "pink"
+                    if settings["gear"] not in progress.inventory(db):
+                        settings["gear"] = "base"
                     self.put(db, "settings", settings)
                 return {"settings": settings, "progress": progress.status(db)}
         if cmd == "state":
@@ -518,6 +547,7 @@ class Service:
                     "reports",
                     "report_index",
                     "milestones",
+                    "versions",
                     "introductions",
                     "discovery",
                 ):
@@ -581,7 +611,7 @@ class Service:
                 ).fetchone()
                 yield item, job, fingerprint, previous
 
-    def cycle(self, mode):
+    def cycle(self, mode, tickets=None):
         with self.exclusive():
             with self.connection() as db:
                 plan = self.get(db, "plan", DEFAULT_PLAN)
@@ -594,7 +624,7 @@ class Service:
                     profile = self.get(db, "profile", DEFAULT_FILTERS)
                 secret = self.get(db, "secret")
                 resume = self.get(db, "resume", "")
-            errors = self.refresh()
+            errors = [] if mode == "queue" else self.refresh()
             with self.connection() as db:
                 result = self.search(db, profile)
                 scanned = db.execute(
@@ -604,9 +634,37 @@ class Service:
                     "SELECT count(*) FROM sent WHERE substr(at,1,10)=?", (now()[:10],)
                 ).fetchone()[0]
             report = dict(mode=mode, scanned=scanned, errors=errors, rows=[], sent=0)
-            enabled = mode in ("run", "scheduled") and plan["send"]
+            enabled = mode in ("run", "selected", "scheduled") and plan["send"]
+            if mode == "selected" and not enabled:
+                raise ValueError("Enable automatic applications by email")
+            context = hashlib.sha256(encode([plan, profile, resume]).encode()).digest()
             pdf = None
             for item, job, fingerprint, previous in self.review_jobs(result["items"]):
+                ticket = hashlib.sha256(
+                    context
+                    + encode(
+                        [
+                            job.get(k)
+                            for k in (
+                                "id",
+                                "location",
+                                "mode",
+                                "kind",
+                                "level",
+                                "pay",
+                                "date",
+                                "source",
+                                "company",
+                                "title",
+                                "url",
+                                "text",
+                                "recipient",
+                            )
+                        ]
+                    ).encode()
+                ).hexdigest()
+                if tickets is not None and ticket not in tickets:
+                    continue
                 reason = delivery.gate(job, plan)
                 if previous:
                     reason = "Já registrado · " + previous[0]
@@ -614,29 +672,56 @@ class Service:
                     reason = "Em acompanhamento"
                 elif count >= int(plan["cap"]):
                     reason = "Limite diário"
-                elif not reason and not enabled:
+                if mode == "queue":
+                    report["rows"].append(
+                        dict(
+                            id=job["id"],
+                            company=job["company"],
+                            title=job["title"],
+                            recipient=job["recipient"],
+                            url=job["url"],
+                            reason=reason,
+                            ticket=ticket if not reason else "",
+                            score=job["score"],
+                        )
+                    )
+                    continue
+                if not reason and not enabled:
                     reason = "Apto por e-mail · sem envio"
                 if not reason:
                     reserved = False
+                    version = None
 
                     def reserve(job=job, fingerprint=fingerprint):
-                        nonlocal reserved
+                        nonlocal reserved, version
                         with self.connection() as db:
                             db.execute(
                                 "INSERT INTO sent VALUES(?,?,?,?)",
                                 (job["id"], fingerprint, now(), "Verificar envio"),
                             )
+                            version = archive.record(
+                                db,
+                                job,
+                                attachment,
+                                plan.get("style"),
+                                pdf,
+                                now(),
+                                "pending",
+                            )
                         reserved = True
 
                     try:
+                        attachment = self.attachment(resume, job, plan)
                         if plan.get("reorder") or plan.get("tailored"):
-                            pdf = export_pdf(
-                                self.attachment(resume, job, plan), plan.get("style")
-                            )
+                            pdf = export_pdf(attachment, plan.get("style"))
                         else:
                             pdf = pdf or export_pdf(resume, plan.get("style"))
                         delivery.deliver(job, plan, secret, pdf, reserve)
                         with self.connection() as db:
+                            db.execute(
+                                "UPDATE versions SET origin='accepted' WHERE num=?",
+                                (version,),
+                            )
                             progress.award(db, "apply")
                             db.execute(
                                 "UPDATE sent SET status='Aceito pelo servidor' WHERE id=?",
@@ -651,6 +736,12 @@ class Service:
                         count += 1
                         report["sent"] += 1
                     except Exception as exc:
+                        if reserved:
+                            with self.connection() as db:
+                                db.execute(
+                                    "UPDATE versions SET origin='uncertain' WHERE num=?",
+                                    (version,),
+                                )
                         reason = (
                             "Envio incerto · verifique sua caixa de saída"
                             if reserved
@@ -672,6 +763,16 @@ class Service:
                         recipient=job["recipient"],
                     )
                 )
+            if mode == "queue":
+                return dict(
+                    rows=report["rows"],
+                    remaining=max(0, int(plan["cap"]) - count),
+                    enabled=bool(plan["send"]),
+                )
+            if tickets is not None and len(report["rows"]) != len(tickets):
+                errors.append(
+                    "Some selected listings changed or expired. Review the queue."
+                )
             report["rows"].sort(
                 key=lambda row: (
                     row["reason"] != "Aceito pelo servidor",
@@ -690,5 +791,5 @@ class Service:
                     "DELETE FROM report_index WHERE id NOT IN (SELECT id FROM reports)"
                 )
                 db.execute("""DELETE FROM jobs WHERE active=0 AND id NOT IN (SELECT id FROM track)
-                              AND id NOT IN (SELECT id FROM sent)""")
+                              AND id NOT IN (SELECT id FROM sent) AND id NOT IN (SELECT job FROM versions)""")
             return report

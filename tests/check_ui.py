@@ -9,7 +9,8 @@ from playwright.sync_api import sync_playwright
 
 os.chdir(Path(__file__).resolve().parents[1])
 with tempfile.TemporaryDirectory() as td, sync_playwright() as p:
-    work = Path(td)
+    work = Path(os.environ.get("JOBHACK_SHOTS", td)).resolve()
+    work.mkdir(exist_ok=True, parents=True)
     py = Path(os.environ.get("JOBHACK_PYTHON", sys.executable)).resolve()
     subprocess.run(
         [
@@ -64,7 +65,21 @@ with s.connection() as db:
         page = b.new_page(viewport={"width": 1400, "height": 915})
         errors = []
         page.on("pageerror", lambda ex: errors.append(str(ex)))
-        page.set_default_timeout(4500)
+        page.set_default_timeout(7500)
+        page.add_init_script("""
+        window.testFX={oscillators:0,shake:0,entry:0};
+        const animate=Element.prototype.animate;
+        Element.prototype.animate=function(frames,...args){
+            if(this.matches(".arena")&&frames.some(f=>f.translate))window.testFX.shake++;
+            if(this.matches(".card"))window.testFX.entry++;
+            return animate.call(this,frames,...args);
+        };
+        const start=OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start=function(...args){
+            window.testFX.oscillators++;
+            return start.apply(this,args);
+        }
+        """)
         page.goto(url)
 
         def click(css):
@@ -79,20 +94,71 @@ with s.connection() as db:
             click('#nav [data-id="' + v + '"]')
 
         def snap(name):
-            page.wait_for_timeout(220)
+            page.wait_for_timeout(460)
             page.screenshot(path=str(work / (name + ".png")))
 
         page.locator(".card").first.wait_for()
+        page.wait_for_timeout(620)
         snap("jobhack")
+        assert page.evaluate("testFX.entry>0")
+        page.locator(".card").first.hover()
+        assert page.locator(".card").first.evaluate(
+            "el=>el.style.getPropertyValue('--x').length>0"
+        )
+        assert page.evaluate(
+            "state.settings.motion && state.settings.sound && state.settings.shake && state.settings.game"
+        )
+        page.mouse.move(360, 210)
+        page.evaluate("window.scrollTo(0,160)")
+        page.wait_for_timeout(200)
+        assert page.evaluate(
+            'parseFloat(document.querySelector(".scene").style.getPropertyValue("--rise"))>0 && scrollY>0'
+        )
+        page.evaluate("window.scrollTo(0,0)")
+        action("city")
+        page.wait_for_selector("canvas[data-graphics]")
+        print(
+            "Graphics:",
+            page.locator("canvas").get_attribute("data-graphics"),
+            flush=True,
+        )
+        snap("city")
+        if page.locator("canvas").get_attribute("data-graphics") == "webgl":
+            page.mouse.move(340, 405)
+            page.mouse.down()
+            page.mouse.move(450, 350, steps=10)
+            page.mouse.up()
+            page.wait_for_selector("canvas[data-moved=true]")
+        if page.locator("canvas").get_attribute("data-graphics") == "webgl":
+            page.locator('[data-pin="1"]').focus()
+            page.keyboard.press("Enter")
+            page.wait_for_selector('.zoneTitle:has-text("02")')
+        click('[data-stop="2"]')
+        page.wait_for_selector('.zoneTitle:has-text("03")')
+        snap("district")
+        assert page.evaluate('context?.state==="running"')
+        action("close")
+        assert page.locator("dialog").is_hidden()
+        assert page.evaluate("testFX.oscillators>0")
+        print("City, audio and scroll checks passed", flush=True)
         action("player")
         click("dialog [data-id=practice]")
         for k in range(3):
             page.wait_for_selector(".answer")
+            if not k:
+                snap("arena")
             page.evaluate(
                 """()=>{const x=session.qs[session.n].q[1];[...document.querySelectorAll('.answer')].find(el=>el.innerText===x).click()}"""
             )
+            page.wait_for_selector(".arena.success")
+            if k == 0:
+                page.wait_for_timeout(390)
+                assert page.evaluate("testFX.shake>0")
+            assert page.locator(".scoreHud>b").inner_text().endswith("COMBO")
             click("#nextQ")
         page.wait_for_selector("text=Challenge complete")
+        page.wait_for_selector(".medal")
+        snap("win")
         action("close")
         action("player")
         page.wait_for_selector("#character")
@@ -100,6 +166,22 @@ with s.connection() as db:
         action("close")
         action("player")
         page.wait_for_selector("#character")
+        click("dialog [data-action=inventory]")
+        click("dialog [data-id=crown]")
+        page.wait_for_selector('.gearTile[data-id="crown"][aria-pressed="true"]')
+        snap("inventory")
+        click("dialog [data-action=player]")
+        click("dialog [data-action=practice]")
+        page.wait_for_selector(".answer")
+        page.evaluate(
+            """()=>{const wrong=session.qs[0].q[2];[...document.querySelectorAll('.answer')].find(el=>el.innerText===wrong).click()}"""
+        )
+        page.wait_for_selector(".arena.setback")
+        assert page.evaluate("session.combo===0")
+        action("close")
+        action("inventory")
+        page.wait_for_selector(".gearGrid")
+        click("dialog [data-action=player]")
         page.fill("[name=nickname]", "Pixel")
         click(".faces label:nth-child(2)")
         click("#character button")
@@ -133,12 +215,34 @@ with s.connection() as db:
         click("dialog [data-action=detail]")
         action("adapt")
         page.wait_for_selector("#draft")
+        page.wait_for_selector("#paper-draft[data-state=ok] img")
+        click("#paper-draft [data-action=zoomPaper]")
+        page.wait_for_selector("#paper-draft.zoomed")
+        click("#paper-draft [data-action=zoomPaper]")
+        snap("live")
+        field = page.locator("#draft")
+        cv = field.input_value()
+        field.fill(cv * 6)
+        page.wait_for_selector("#paper-draft[data-state=error]")
+        field.fill(cv.replace("Alex Example", "Alice Example"))
+        page.wait_for_selector("#paper-draft[data-state=ok]")
+        click("dialog [data-action=saveVersion]")
+        page.wait_for_selector("#savedNote:not(:empty)")
         click("dialog [data-action=audit]")
         page.wait_for_selector("#audit-draft .panel")
         print("audit", page.locator("#audit-draft").inner_text()[:100])
         with page.expect_download() as dl:
             action("pdf")
         dl.value.save_as(str(work / "demo.pdf"))
+        click("dialog [data-action=versions]")
+        page.wait_for_selector(".versionRow")
+        assert page.locator(".versionRow").count() == 1
+        with page.expect_download() as archived:
+            click("dialog [data-action=originalFile]")
+        assert archived.value.path().read_bytes() == (work / "demo.pdf").read_bytes()
+        click("dialog [data-action=restore]")
+        assert page.locator("#draft").input_value().startswith("Alice Example")
+        print("Live PDF, overflow, original file and edit copy passed", flush=True)
         action("close")
         nav("reports")
         action("report")
@@ -148,6 +252,7 @@ with s.connection() as db:
         page.select_option("[data-style=font]", "serif")
         page.wait_for_selector("text=PDF style saved")
         snap("cv")
+        page.wait_for_selector("#paper-cvText[data-state=ok]")
         action("fitCV")
         action("area")
         page.wait_for_selector("#draft")
@@ -177,7 +282,13 @@ with s.connection() as db:
         nav("outreach")
         page.wait_for_selector("[data-mail]")
         print(page.locator("#prospects").inner_text()[:180])
-        for v in ("auto", "reports", "privacy", "market", "track", "explore"):
+        nav("auto")
+        action("queue")
+        page.wait_for_selector("#queue")
+        assert not page.locator("[data-action=dispatch]").count()
+        snap("queue")
+        action("close")
+        for v in ("reports", "privacy", "market", "track", "explore"):
             nav(v)
         action("language")
         page.wait_for_selector("html[lang=pt-BR]")
@@ -185,7 +296,17 @@ with s.connection() as db:
         page.reload()
         page.wait_for_selector("html[lang=pt-BR]")
         page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(460)
         snap("mobile")
+        assert page.evaluate("state.settings.gear") == "crown"
+        action("city")
+        page.wait_for_selector(".chapters")
+        snap("mcity")
+        assert page.evaluate("dialog.scrollWidth<=dialog.clientWidth+1")
+        action("close")
+        page.emulate_media(reduced_motion="reduce")
+        assert page.evaluate("!motionOK()")
+        page.emulate_media(reduced_motion="no-preference")
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
         action("menu")
         click("#nav [data-id=reports]")
@@ -195,18 +316,36 @@ with s.connection() as db:
         page.wait_for_selector(".card")
         action("settings")
         page.uncheck("input[name=game]")
+        page.uncheck("input[name=sound]")
+        page.uncheck("input[name=motion]")
         click("#settings .primary")
         page.wait_for_selector("body.focusMode")
         assert not page.locator("#missions").count()
+        assert page.evaluate("!motionOK()&&!state.settings.sound")
+        assert not errors, errors
+        # The missions stay available on systems without WebGL.
+        page.evaluate("""()=>{HTMLCanvasElement.prototype.getContext=()=>null}""")
+        action("settings")
+        page.check("input[name=game]")
+        click("#settings .primary")
+        page.wait_for_selector("body:not(.focusMode)")
+        action("city")
+        page.wait_for_selector("canvas[data-graphics=poster]")
+        click('[data-stop="1"]')
+        page.wait_for_selector('.zoneTitle:has-text("02")')
+        action("close")
         assert not errors, errors
         print("Browser checks passed")
     except Exception as exc:
+        snap("failed")
         print(
             "Failed",
             errors,
             page.locator("body").inner_text()[:420],
             page.locator("dialog").text_content()[-230:],
-            str(exc)[:220],
+            type(exc).__name__,
+            str(exc)[:380],
+            __import__("traceback").format_exc()[-700:],
         )
         sys.exit(1)
     finally:

@@ -111,9 +111,11 @@ const rounds = () => [
 ];
 let session;
 function practice() {
+  playFX("duel");
   session = {
     n: 0,
     score: 0,
+    combo: 0,
     qs: rounds()
       .map((q) => ({ q, rand: Math.random() }))
       .sort((a, b) => a.rand - b.rand)
@@ -127,7 +129,7 @@ function showQuestion() {
   const choices = Math.random() < 0.5 ? [a, b] : [b, a];
   modal(
     L("Interview challenge", "Desafio de entrevista"),
-    `<div class="stack"><div class="duel">${avatar()}<strong>${score} / 3</strong>${avatar({ avatar: "bot", tint: "gold" })}</div>
+    `<div class="stack">${arena()}
  <div class="eyebrow">${L("ROUND", "RODADA")} 0${n + 1} / 03</div><h3>${esc(question)}</h3>
  <p>${L("Choose the stronger fictional answer. Use your own facts in an interview.", "Escolha a melhor resposta fictícia. Na entrevista, use seus próprios fatos.")}</p>
  ${choices.map((c, i) => `<button type="button" class="answer" data-option="${i}">${esc(c)}</button>`).join("")}<div id="explain" class="stack"></div></div>`,
@@ -140,9 +142,9 @@ function showQuestion() {
           if (choices[b.dataset.option] === a) b.classList.add("right");
         });
         const yes = choices[el.dataset.option] === a;
+        combat(yes);
         if (yes) {
           session.score++;
-          chime();
         }
         $("#explain").innerHTML =
           `<div class="info"><strong>${yes ? L("Good choice. ", "Boa escolha. ") : L("Try the highlighted option. ", "Veja a opção destacada. ")}</strong>${esc(why)}</div><button type="button" class="primary" id="nextQ">${n === 2 ? L("Finish", "Concluir") : L("Next round", "Próxima rodada")}</button>`;
@@ -159,8 +161,9 @@ function showQuestion() {
             }
             modal(
               L("Challenge complete", "Desafio concluído"),
-              `<div class="stack"><h2>${session.score} / 3</h2><p>${perfect ? L("Now rehearse a real example in your own words.", "Agora pratique um caso real com suas palavras.") : L("Try again to get all three right. There is no penalty.", "Tente acertar as três. Sem penalidade.")}</p>${btn("practice", L("Try again", "Tentar de novo"), "rotate-ccw")}${btn("player", L("Back to profile", "Voltar ao perfil"), "arrow-left")}</div>`,
+              `<div class="stack"><div class="medal">${avatar()}<div><span>${perfect ? L("VICTORY", "VITÓRIA") : L("PRACTICE REPORT", "RESULTADO DO TREINO")}</span><h2>${session.score} / 3</h2></div></div><p>${perfect ? L("Now rehearse a real example in your own words.", "Agora pratique um caso real com suas palavras.") : L("Try again to get all three right. There is no penalty.", "Tente acertar as três. Sem penalidade.")}</p>${btn("practice", L("Try again", "Tentar de novo"), "rotate-ccw")}${btn("player", L("Back to profile", "Voltar ao perfil"), "arrow-left")}</div>`,
             );
+            finale();
             progressFeedback();
           } catch (err) {
             fail(err);

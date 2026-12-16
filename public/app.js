@@ -108,7 +108,7 @@ async function api(cmd, data = {}, file = null) {
     headers,
     body: file || JSON.stringify(data),
   });
-  if (cmd === "pdf" && r.ok) return r.blob();
+  if (["pdf", "archivePdf"].includes(cmd) && r.ok) return r.blob();
   const value = await r.json();
   if (!r.ok)
     throw new Error(
@@ -209,9 +209,13 @@ function render() {
     privacy,
   }[view]();
   if (view === "explore") $("#heroSync").append($("#syncLine"));
-  if (view === "cv") showStyle(state.settings.style);
+  if (view === "cv") {
+    showStyle(state.settings.style);
+    refreshPaper("cvText", 0);
+  }
   if (view === "explore" || view === "track") list();
   if (view === "outreach") prospect().catch(fail);
+  afterRender();
 }
 function navigate(to) {
   if (
@@ -270,7 +274,7 @@ function explore() {
   return `<section class="scene"><div class="wrap"><div class="skycopy">
  <button class="sourceCount" data-action="nav" data-id="sources"><span></span>${state.boards.length} ${state.boards.length === 1 ? L("connected source", "fonte conectada") : L("connected sources", "fontes conectadas")} ${icon("chevron-right")}</button>
  <h1>${L("FIND YOUR NEXT", "SUA PRÓXIMA")} <em>${L("JOB", "VAGA")}.</em></h1>
- <div id="heroSync"></div>
+ <div class="skyActions"><div id="heroSync"></div>${state.settings.game ? btn("city", L("Explore city", "Explorar cidade"), "compass", "cityBtn") : ""}</div>
  </div></div></section><div class="wrap board">
  <form id="search" class="search"><label>${icon("search")}<input aria-label="${t("Job titles")}" name="roles" placeholder="${t("Job titles or keywords, comma-separated")}" value="${esc(p.roles)}"></label><label>${icon("map-pin")}<input aria-label="${t("Location")}" name="place" placeholder="${t("City or country")}" value="${esc(p.place)}"></label>
  ${btn("filters", t("Filters") + (count ? " (" + count + ")" : ""), "sliders-horizontal")}<button class="primary">${t("Search")}</button></form>
@@ -390,9 +394,9 @@ function track() {
   return `<div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
 }
 function cv() {
-  return `<div class="stack formpage">${resumePanel()}${resumeStyle()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>
+  return `<div class="stack formpage">${resumePanel()}<div class="heading"><h2>${L("My documents", "Meus documentos")}</h2>${btn("versions", L("Resume history", "Histórico de currículos"), "book-open")}</div>${resumeStyle()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>
  <div class="file"><label>${t("Import PDF, DOCX or TXT · up to 6 MB")}<input id="file" type="file" accept=".pdf,.docx,.txt"></label></div>
- <label>${t("Check the extracted text or paste your resume here")}<textarea id="cvText" maxlength="60000" rows="17" placeholder="${t("Name, contact, experience, projects, education and skills…")}">${esc(state.resume)}</textarea></label>
+ ${splitEditor(`<label>${t("Check the extracted text or paste your resume here")}<textarea id="cvText" maxlength="60000" rows="17" placeholder="${t("Name, contact, experience, projects, education and skills…")}">${esc(state.resume)}</textarea></label>`, "cvText")}
  <small>${t("Text stays on this PC. Check the order, name and contact details. Saving turns off automatic applications until you authorize them again.")}</small>
  ${auditPanel("cvText")}
  <div class="heading">${btn("saveCV", t("Save resume"), "check", "primary")}${btn("previewCV", t("Download PDF"), "download")}${state.resume ? btn("clearCV", t("Remove"), "trash-2", "danger") : ""}</div>
@@ -428,7 +432,7 @@ async function detail(id) {
  ${j.alternative ? info(L("Related title matched via ", "Cargo equivalente encontrado por ") + j.titleHit) : ""}
  ${j.stale || !j.active ? info(t("This listing may be outdated. Check that the role is still open.")) : ""}
  ${j.review ? info(t("Pay is unclear or on another time basis. Check the listing.")) : ""}
- <div class="actions" style="margin:0">${j.url ? link(j.url, t("View original")) : ""}${btn("adapt", t("Tailor resume"), "file-text", "primary")}${btn("follow", t("Track"), "bookmark")}</div>
+ <div class="actions" style="margin:0">${j.url ? link(j.url, t("View original")) : ""}${btn("adapt", t("Tailor resume"), "file-text", "primary")}${btn("follow", t("Track"), "bookmark")}${btn("versions", L("Resume history", "Histórico de currículos"), "book-open", "", j.id)}</div>
  <section class="panel"><h3>${j.score == null ? t("Keyword comparison") : j.score + t("% of terms in your resume")}</h3>
  <p>${j.score == null ? t("Add a resume to compare recognized terms.") : t("Your resume mentions ") + j.common.length + t(" of ") + (j.common.length + j.gaps.length) + t(" terms. This percentage does not predict hiring outcomes.")}</p>
  <div class="chips">${(j.common || []).map((t) => badge(t, "good")).join("")}${(j.gaps || []).map((t) => badge(t)).join("")}</div></section>
@@ -499,6 +503,7 @@ function auto() {
       .filter(Boolean)
       .join(" · ");
   return `<form class="stack formpage" id="plan" autocomplete="off">
+ ${dispatchCard()}
  <div class="panel stack"><div class="heading"><h2>${t("Recurring search")}</h2>${badge(p.cadence === "off" ? t("Schedule off") : t("Schedule on"), p.cadence === "off" ? "" : "good")}</div>
  <div>${t("Saved plan filters")}<p>${esc(summary(saved))}</p>${JSON.stringify(f) !== JSON.stringify(saved) ? info(t("Saving will replace the previous filters with these. ") + summary(f)) : ""}</div>
  <div class="grid"><label>${t("Frequency")}<select id="cadence" name="cadence">${Object.entries(
@@ -572,7 +577,7 @@ function showReport(r) {
     `<div class="stack">${info(r.scanned + t(" listings reviewed, ") + r.rows.length + t(" matched, ") + r.sent + t(" accepted by the mail server. This does not confirm that anyone read them."))}
  ${r.errors.map((x) => '<div class="error">' + esc(labelOf(x)) + "</div>").join("")}
  ${btn("export", t("Export report"), "download", "", r.id)}
- <div class="scroll"><table><thead><tr><th>${t("Job")}</th><th>${t("Terms")}</th><th>${t("Outcome")}</th></tr></thead><tbody>${r.rows.map((j) => `<tr><td>${j.url ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(j.url) + '">' + esc(j.title) + "</a>" : esc(j.title)}<br><small>${esc(j.company)}</small></td><td>${j.score === null ? "—" : j.score + "%"}</td><td>${esc(labelOf(j.reason))}<br><small>${esc(j.recipient)}</small>${state.resume ? "<br>" + btn("preview", t("Current preview"), "file-text", "text", j.id) : ""}</td></tr>`).join("")}</tbody></table></div></div>`,
+ <div class="scroll"><table><thead><tr><th>${t("Job")}</th><th>${t("Terms")}</th><th>${t("Outcome")}</th></tr></thead><tbody>${r.rows.map((j) => `<tr><td>${j.url ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(j.url) + '">' + esc(j.title) + "</a>" : esc(j.title)}<br><small>${esc(j.company)}</small></td><td>${j.score === null ? "—" : j.score + "%"}</td><td>${esc(labelOf(j.reason))}<br><small>${esc(j.recipient)}</small><br>${btn("versions", L("History", "Histórico"), "book-open", "text", j.id)}${state.resume ? "<br>" + btn("preview", t("Current preview"), "file-text", "text", j.id) : ""}</td></tr>`).join("")}</tbody></table></div></div>`,
   );
 }
 function privacy() {
@@ -583,6 +588,47 @@ function privacy() {
 }
 async function handle(action, id) {
   switch (action) {
+    case "city":
+      return cityPanel();
+    case "inventory":
+      return inventory();
+    case "equip":
+      await saveSettings({ gear: id });
+      playFX("gear");
+      inventory();
+      {
+        const target = $('.gearTile[aria-pressed="true"]');
+        sparks(target, target.clientWidth / 2, target.clientHeight / 2);
+      }
+      return;
+    case "queue":
+      return openQueue();
+    case "queueTab":
+      queueState.filter = id;
+      queueState.limit = 25;
+      return drawQueue();
+    case "queueMore":
+      queueState.limit += 25;
+      return drawQueue();
+    case "dispatch":
+      return dispatch();
+    case "saveVersion":
+      return snapshot();
+    case "versions":
+      return historyPanel(id);
+    case "older":
+      return historyPanel($("#versions").dataset.key, id);
+    case "forgetVersion":
+      return forgetVersion(id);
+    case "restore":
+      return restore(id);
+    case "originalFile":
+      return originalFile(id);
+    case "zoomPaper": {
+      const z = $("#paper-" + id).classList.toggle("zoomed");
+      $("#paper-" + id + " button").textContent = z ? "100%" : "125%";
+      return;
+    }
     case "practice":
       return practice();
     case "extra":
@@ -753,6 +799,7 @@ async function handle(action, id) {
     case "previewCV": {
       await saveStyle;
       const field = $(action === "pdf" ? "#draft" : "#cvText");
+      if (field.dataset.versionJob) return snapshot(true);
       const current = field.value;
       download(
         await api("pdf", {
@@ -799,7 +846,7 @@ async function handle(action, id) {
       const sample = await api("preview", { id });
       modal(
         t("Preview with current settings"),
-        `<div class="stack"><div class="info pre">${esc(sample.message)}</div><label>${t("Resume the plan would use")}<textarea id="draft" data-style="${esc(JSON.stringify(sample.style || {}))}" readonly rows="14">${esc(sample.text)}</textarea></label>${btn("pdf", t("Download PDF"), "download", "primary")}</div>`,
+        `<div class="stack"><div class="info pre">${esc(sample.message)}</div><label>${t("Resume the plan would use")}<textarea id="draft" data-version-job="${esc(id)}" data-style="${esc(JSON.stringify(sample.style || {}))}" readonly rows="14">${esc(sample.text)}</textarea></label>${btn("pdf", t("Download PDF"), "download", "primary")}</div>`,
       );
       break;
     }
@@ -906,6 +953,7 @@ document.addEventListener("change", async (e) => {
     const box = $("#cvText");
     try {
       box.value = (await api("upload", {}, file)).text;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
       toast(t("Review the text and save your resume."));
     } catch (err) {
       fail(err);

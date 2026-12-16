@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Thread
 from urllib.parse import unquote, urlsplit
 
+from jobpilot.archive import preview
 from jobpilot.documents import MAX_FILE, export_pdf, extract
 from jobpilot.service import Service, encode
 
@@ -31,14 +32,14 @@ class Page(BaseHTTPRequestHandler):
         self.send_header(
             "Cache-Control",
             "no-store"
-            if mime in ("application/json", "application/pdf", "text/html")
+            if mime in ("application/json", "application/pdf", "image/png", "text/html")
             else "private, max-age=3600",
         )
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
+            "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
         )
         self.end_headers()
         self.wfile.write(data)
@@ -84,6 +85,14 @@ class Page(BaseHTTPRequestHandler):
                     ) from None
                 return self.respond({"text": text})
             payload = json.loads(body)
+            if cmd == "raster":
+                return self.respond(
+                    preview(payload["text"], payload.get("style")), "image/png"
+                )
+            if cmd == "archivePdf":
+                return self.respond(
+                    self.server.service.action(cmd, payload), "application/pdf"
+                )
             if cmd == "pdf":
                 if not 0 < len(payload["text"].strip()) <= 65000:
                     raise ValueError("Confira o tamanho do currículo.")
@@ -91,6 +100,9 @@ class Page(BaseHTTPRequestHandler):
                     export_pdf(payload["text"], payload.get("style")), "application/pdf"
                 )
             self.respond(self.server.service.action(cmd, payload))
+        except ConnectionError:
+            # A newer editor input cancels the previous preview request.
+            return
         except ValueError as err:
             self.respond({"error": str(err)}, code=400)
         except Exception:

@@ -167,7 +167,7 @@ def export_pdf(text, style=None):
             raise ValueError("Add your resume first.")
         rows = layout(lines, style)
         output = BytesIO()
-        page = Canvas(output, pagesize=A4, pageCompression=1)
+        page = Canvas(output, pagesize=A4, pageCompression=1, invariant=1)
         page.setTitle("Resume")
         page.setAuthor("")
         for x, y, line, font, size, color, rule in rows:

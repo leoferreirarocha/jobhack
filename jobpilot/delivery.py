@@ -93,15 +93,26 @@ def recipient(job):
     if "@" not in job["text"]:
         return ""
     matches = set()
-    for line in job["text"].splitlines():
+    # Accept a wrapped address only when the next line contains that address alone.
+    lines = [line.strip() for line in job["text"].splitlines() if line.strip()]
+    for i, line in enumerate(lines):
+        if (
+            "@" not in line
+            and i + 1 < len(lines)
+            and EMAIL.fullmatch(lines[i + 1].rstrip("."))
+            and re.search(
+                r"(?:para|to|e-?mail|at|cv|resume|curriculo)\s*:?\s*$", fold(line)
+            )
+        ):
+            line += " " + lines[i + 1]
         normalized = fold(line)
         if re.search(
-            r"\b(nao|not|never|duvida|acessibilidade|privacy|denuncia|fraude|acomodacao)\b",
+            r"\b(nao|not|never|duvidas?|perguntas?|questions?|accommodations?|help|doubts?|acessibilidade|privacy|privacidade|denuncia|fraude|acomodacao)\b",
             normalized,
         ):
             continue
         if re.search(
-            r"\b(envie|enviar|encaminhe|mandar|mande|encaminhar|send|email|submit)\b.{0,80}\b(cv|curriculo|resume)\b",
+            r"\b(envie|enviar|encaminhe|mandar|mande|encaminhar|send|e-?mail|submit|forward)\b.{0,80}\b(cv|curriculo|resume)\b",
             normalized,
         ):
             matches.update(address.lower() for address in EMAIL.findall(line))
@@ -137,7 +148,7 @@ def gate(job, plan):
     if dest.split("@")[1] not in {v.lower() for v in terms(plan["domains"])}:
         return "Domínio fora da lista autorizada"
     if re.search(
-        r"pretensao|assunto|subject|portfolio|cover letter|salary expectation|teste tecnico|deposito|pagamento antecipado|taxa de inscricao|nao envie|do not send",
+        r"pretensao|assunto|subject|portfolio|cover letter|salary expectation|teste tecnico|deposito|pagamento antecipado|taxa de inscricao|nao envie|do not send|do not (?:e-?mail|submit)|exclusivamente (?:no|pelo) (?:site|portal)|apply (?:only|exclusively) (?:through|via|on)|nao aceitamos curriculos por e-?mail",
         fold(job["text"]),
     ):
         return "Requisitos de envio específicos"

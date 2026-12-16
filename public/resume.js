@@ -45,6 +45,7 @@ document.addEventListener("change", (e) => {
         $("#styleStatus").textContent = L("PDF style saved", "Estilo salvo");
     })
     .catch(fail);
+  refreshPaper("cvText", 0);
 });
 function activeStyle(id) {
   const style = id === "draft" ? $("#draft")?.dataset.style : null;

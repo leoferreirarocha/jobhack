@@ -120,7 +120,7 @@ function avatar(opts = state.settings) {
         p += `<rect x="${x + 2}" y="${y + 3}" width="1" height="1" fill="${{ a: c, h: "#fff6f2", d: "#7561aa", o: "#171226" }[ch]}"/>`;
     }),
   );
-  return `<svg aria-hidden="true" viewBox="0 0 20 20" shape-rendering="crispEdges" class="face">${p}</svg>`;
+  return `<svg aria-hidden="true" viewBox="0 0 20 20" shape-rendering="crispEdges" class="face">${p}${relic(opts.gear)}</svg>`;
 }
 const glyphs = {
   search:
@@ -182,8 +182,8 @@ function refreshHud() {
     : L("Enable sound", "Ativar som");
   $("#audio").setAttribute("aria-label", $("#audio").title);
   $("#localData").textContent = L(
-    "Local storage · JobHack 0.9.0 beta",
-    "Dados locais · JobHack 0.9.0 beta",
+    "Local storage · JobHack 0.10.0 beta",
+    "Dados locais · JobHack 0.10.0 beta",
   );
   if ($("#missions")) $("#missions").innerHTML = missionBody();
 }
@@ -245,6 +245,7 @@ function progressFeedback() {
   prevXP = p.xp;
 }
 const quests = () => ({
+  archive: [L("Save a job version", "Salve uma versão por vaga"), "cv"],
   practice: [
     L("Win the interview challenge", "Vença o desafio de entrevista"),
     "practice",
@@ -282,7 +283,7 @@ function missionBody() {
 }
 function missions() {
   if (!state.settings.game) return "";
-  return `<section class="panel missions"><button class="playerCard" data-action="player">${experienceBar()}</button><div class="rule"></div><div id="missions">${missionBody()}</div></section>`;
+  return `<section class="panel missions"><button class="playerCard" data-action="player">${experienceBar()}</button><div class="miniPlay">${btn("practice", L("Duel", "Duelo"), "trophy")}${btn("inventory", L("Inventory", "Inventário"), "star")}</div><div class="rule"></div><div id="missions">${missionBody()}</div></section>`;
 }
 function playerPanel() {
   const o = state.settings,
@@ -290,7 +291,7 @@ function playerPanel() {
   modal(
     L("Player profile", "Perfil de jogador"),
     `<div class="stack">${experienceBar()}
- <form id="character" class="stack">${input(L("Nickname · stays on this PC", "Apelido · fica apenas neste PC"), "nickname", o.nickname, L("Player One", "Jogador 1"), "text", 'maxlength="22"')}
+ <div class="actions playTools">${btn("inventory", L("Inventory", "Inventário"), "star")}${btn("city", L("Career city", "Cidade das carreiras"), "compass")}${btn("practice", L("Interview duel", "Duelo de entrevista"), "trophy", "primary")}</div><form id="character" class="stack">${input(L("Nickname · stays on this PC", "Apelido · fica apenas neste PC"), "nickname", o.nickname, L("Player One", "Jogador 1"), "text", 'maxlength="22"')}
  <div class="faces">${faceNames.map((x, i) => `<label><input name="avatar" type="radio" aria-label="${x}" value="${x}" ${o.avatar === x ? "checked" : ""}>${avatar({ ...o, avatar: x })}</label>`).join("")}</div>
  <div class="swatches">${Object.entries(tint)
    .map(
@@ -302,7 +303,7 @@ function playerPanel() {
  <h3>${L("Skills in practice", "Habilidades em prática")}</h3><small>${L("Completed quests by category. This is private progress, not a certification.", "Missões concluídas por categoria. Progresso privado, sem certificação.")}</small>
  <div>${[
    [L("Research", "Pesquisa"), ["save", "search"]],
-   [L("Writing", "Escrita"), ["audit", "draft"]],
+   [L("Writing", "Escrita"), ["audit", "draft", "archive"]],
    [L("Communication", "Comunicação"), ["message", "practice", "interview"]],
  ]
    .map(([label, keys]) => {
@@ -316,15 +317,13 @@ function playerPanel() {
   );
   $("#character").onchange = () => {
     const c = $("#character").elements.tint.value;
-    dialog
-      .querySelectorAll(".faces label")
-      .forEach(
-        (el, i) =>
-          (el.querySelector("svg").outerHTML = avatar({
-            tint: c,
-            avatar: faceNames[i],
-          })),
-      );
+    dialog.querySelectorAll(".faces label").forEach(
+      (el, i) =>
+        (el.querySelector("svg").outerHTML = avatar({
+          tint: c,
+          avatar: faceNames[i],
+        })),
+    );
   };
 }
 function settingsPanel() {
@@ -334,9 +333,9 @@ function settingsPanel() {
     `<form class="stack" id="settings">
  <label>${L("Appearance", "Aparência")}<select name="theme"><option value="dark">${L("Dark", "Escuro")}</option><option value="light" ${o.theme === "light" ? "selected" : ""}>${L("Light", "Claro")}</option></select></label>
  ${check("game", L("Show levels, avatar and quests", "Mostrar níveis, personagem e missões"), o.game)}
- ${check("sound", L("Play reward sounds", "Tocar sons de recompensa"), o.sound)}
+ ${check("sound", L("Interface and game sounds", "Sons da interface e do jogo"), o.sound)}
  ${check("motion", L("Interface animations", "Animações de interface"), o.motion)}
- ${check("shake", L("Brief shake on rewards", "Leve tremor ao receber recompensas"), o.shake)}
+ ${check("shake", L("Impact and reward shake", "Tremor em impactos e recompensas"), o.shake)}
  <small>${L("Reduced motion on your device takes priority.", "A opção do sistema de reduzir movimentos tem prioridade.")}</small>
  <button class="primary">${L("Save preferences", "Salvar preferências")}</button>
  ${btn("language", L("Mudar para português", "Switch to English"), "globe")}${btn("nav", t("Privacy"), "shield-check", "", "privacy")}${btn("exit", L("Quit JobHack", "Encerrar JobHack"), "log-out")}</form>`,
@@ -375,7 +374,8 @@ async function quest(k) {
       ),
     );
   }
-  if (k === "draft" && state.resume) return resumeOptions();
+  if ((k === "draft" || k === "archive") && state.resume)
+    return resumeOptions();
   if (k === "audit" && state.resume) return checkResume("cvText");
   if (dest === "track")
     toast(
