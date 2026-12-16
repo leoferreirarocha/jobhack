@@ -1,3 +1,104 @@
+/* Game discovery shortcuts */
+.queryTools button.gameJobs {
+  color: var(--pink);
+  background: var(--pinkbg);
+  border: 1px solid color-mix(in srgb, var(--hot), transparent 75%);
+  margin-left: 0;
+}
+.gameJobs[aria-expanded="true"] i {
+  transform: rotate(180deg);
+}
+.gameStrip {
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--panel), var(--hot) 6%),
+    var(--panel) 70%
+  );
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--hot);
+  border-radius: 12px;
+  margin: -9px 0 14px;
+  padding: 13px 18px;
+  display: grid;
+  gap: 11px;
+}
+.gameTop,
+.gameTop > div,
+.arcadeLabel,
+.gameScope,
+.gamePicks,
+.gameScope > span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gameTop {
+  justify-content: space-between;
+}
+.arcadeLabel {
+  color: var(--pink);
+  font-weight: 700;
+  font-size: 16px;
+  margin-right: 6px;
+}
+.gameStrip button {
+  font-size: 13px;
+  padding: 6px 12px;
+  min-height: 32px;
+}
+.gameTop button.text,
+.gameScope button {
+  padding: 4px 8px;
+  min-height: 28px;
+}
+.gameScope {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.gameScope button {
+  background: transparent;
+  color: var(--sub);
+  border-color: transparent;
+}
+.gameScope button.chosen,
+.gameScope button:hover {
+  color: var(--mint);
+  background: var(--green);
+}
+.gameStrip small {
+  font-size: 12px;
+}
+.gameStrip details {
+  color: var(--gold);
+  font-size: 14px;
+}
+@media (max-width: 650px) {
+  .gameStrip {
+    padding: 12px;
+    gap: 9px;
+  }
+  .gameTop > div {
+    gap: 5px;
+  }
+  .gamePicks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gameScope {
+    gap: 3px;
+  }
+  .gameScope button {
+    white-space: normal;
+    text-align: left;
+  }
+  .gamePicks button {
+    padding: 6px 5px;
+    min-height: 39px;
+  }
+}
 /* Search equipment and comparison */
 #loadout,
 .vaultEntry,

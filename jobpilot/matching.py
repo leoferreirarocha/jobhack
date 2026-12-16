@@ -7,6 +7,7 @@ from functools import lru_cache
 from hashlib import sha256
 from unicodedata import normalize
 from .discovery import age_days, title_hit
+from .games import classify, intent
 
 
 def fold(value):
@@ -31,8 +32,8 @@ def has(text, term):
 
 
 # Aliases describe mentions, not qualifications. Users can extend the vocabulary.
-VOCAB = """Python|Java|JavaScript,JS|TypeScript|C#|C++|.NET|PHP|Ruby|Golang|Rust|Swift|Kotlin|SQL|SQL Server|PostgreSQL|MySQL|SQLite|MongoDB|Redis|React,React.js,ReactJS|Node.js,NodeJS|Angular|Vue,Vue.js|Next.js|Django|Spring Boot|FastAPI|REST,RESTful|API,APIs|GraphQL|Git|GitHub|CI/CD|Docker|Kubernetes,K8s|Terraform|Linux|AWS|Azure|GCP,Google Cloud|DevOps|Unity|Godot|Unreal Engine|GDScript|Flutter|HTML,HTML5|CSS|Playwright|Selenium|Cypress|Postman|Appium|TDD|BDD|Testes manuais,manual testing|Automação de testes,test automation,automated tests|Jira|Scrum|Kanban|Excel|Power BI|Tableau|PowerPoint|Google Sheets|Looker|ETL|Spark|Machine Learning|IA generativa,generative AI|IA,AI|Figma|UX|UI|Photoshop|Illustrator|Inglês,English|Francês,French|Espanhol,Spanish|Alemão,German|Atendimento ao cliente,customer service,customer support|Suporte técnico,technical support|ServiceNow|Zendesk|Windows|Active Directory|ITIL|CRM|Salesforce|SAP|ERP|Marketing|SEO|Google Ads|Vendas,sales|Negociação,negotiation|Prospecção,prospecting|Gestão de projetos,project management|Gestão de pessoas,people management|Liderança,leadership|Comunicação,communication|Trabalho em equipe,teamwork|Logística,logistics|Estoque,inventory|Compras,procurement|Contabilidade,accounting|Faturamento,billing|Cobrança,collections|Fluxo de caixa|Folha de pagamento|Recrutamento,recruitment|Recepção,reception|Hotelaria,hospitality|Enfermagem|AutoCAD|SolidWorks|Manutenção|Pacote Office,Microsoft Office|Redação,copywriting|Atendimento telefônico|Organização|Planejamento|Auditoria|Segurança da informação,information security"""
-VOCAB += """|Game design,design de jogos,game designer,designer de jogos|Level design,design de níveis,level designer|Systems design|Game economy,economia de jogos|LiveOps,live ops|Playtesting,playtests,playtest|Game balance,balancing,balanceamento|Prototyping,prototipagem|Game mechanics,mecânicas de jogo|Gameplay|Narrative design|GDD,game design document|Blueprints|Unreal,UE5,UE4|Lua|Blender|Maya|FMod|Wwise|Mobile games|Multiplayer|Game development,desenvolvimento de jogos|Monetization,monetização|A/B testing,testes A/B|Analytics|Data analysis,análise de dados|Software development,desenvolvimento de software|Backend,back-end|Frontend,front-end|Full stack,full-stack|OOP,POO|Unit testing,unit tests,testes unitários|Integration testing,integration tests,testes de integração|Microservices,microsserviços|Distributed systems,sistemas distribuídos|Cloud computing|GraphQL|ASP.NET|CMake|Jenkins|GitHub Actions|Spring|Laravel|React Native|Android|iOS|Dart|TensorFlow|Pandas|PyTorch|Pipelines|Kafka|RabbitMQ|OAuth|WebGL|Three.js|Accessibility,acessibilidade|UX research|User research|Wireframes|Customer success|Product management|Sales operations|B2B|SaaS|Business development|Technical writing|Documentation,documentação"""
+VOCAB = """Python|Java|JavaScript,JS|TypeScript|C#|C++|.NET|PHP|Ruby|Golang|Rust|Swift|Kotlin|SQL|SQL Server|PostgreSQL|MySQL|SQLite|MongoDB|Redis|React,React.js,ReactJS|Node.js,NodeJS|Angular|Vue,Vue.js|Next.js|Django|Spring Boot|FastAPI|REST,RESTful|API,APIs|GraphQL|Git|GitHub|CI/CD|Docker|Kubernetes,K8s|Terraform|Linux|AWS|Azure|GCP,Google Cloud|DevOps|Unity,Unity3D,Unity 3D|Godot,Godot Engine|Unreal Engine,Unreal Engine 5,Unreal Engine 4,UE5,UE4,Unreal|GDScript|Flutter|HTML,HTML5|CSS|Playwright|Selenium|Cypress|Postman|Appium|TDD|BDD|Testes manuais,manual testing|Automação de testes,test automation,automated tests|Jira|Scrum|Kanban|Excel|Power BI|Tableau|PowerPoint|Google Sheets|Looker|ETL|Spark|Machine Learning|IA generativa,generative AI|IA,AI|Figma|UX|UI|Photoshop|Illustrator|Inglês,English|Francês,French|Espanhol,Spanish|Alemão,German|Atendimento ao cliente,customer service,customer support|Suporte técnico,technical support|ServiceNow|Zendesk|Windows|Active Directory|ITIL|CRM|Salesforce|SAP|ERP|Marketing|SEO|Google Ads|Vendas,sales|Negociação,negotiation|Prospecção,prospecting|Gestão de projetos,project management|Gestão de pessoas,people management|Liderança,leadership|Comunicação,communication|Trabalho em equipe,teamwork|Logística,logistics|Estoque,inventory|Compras,procurement|Contabilidade,accounting|Faturamento,billing|Cobrança,collections|Fluxo de caixa|Folha de pagamento|Recrutamento,recruitment|Recepção,reception|Hotelaria,hospitality|Enfermagem|AutoCAD|SolidWorks|Manutenção|Pacote Office,Microsoft Office|Redação,copywriting|Atendimento telefônico|Organização|Planejamento|Auditoria|Segurança da informação,information security"""
+VOCAB += """|Game design,design de jogos,game designer,designer de jogos|Level design,design de níveis,level designer|Systems design|Game economy,economia de jogos|LiveOps,live ops|Playtesting,playtests,playtest|Game balance,balancing,balanceamento|Prototyping,prototipagem|Game mechanics,mecânicas de jogo|Gameplay|Narrative design|GDD,game design document|Blueprints|Lua|Blender|Maya|FMod|Wwise|Mobile games|Multiplayer|Game development,desenvolvimento de jogos|Monetization,monetização|A/B testing,testes A/B|Analytics|Data analysis,análise de dados|Software development,desenvolvimento de software|Backend,back-end|Frontend,front-end|Full stack,full-stack|OOP,POO|Unit testing,unit tests,testes unitários|Integration testing,integration tests,testes de integração|Microservices,microsserviços|Distributed systems,sistemas distribuídos|Cloud computing|GraphQL|ASP.NET|CMake|Jenkins|GitHub Actions|Spring|Laravel|React Native|Android|iOS|Dart|TensorFlow|Pandas|PyTorch|Pipelines|Kafka|RabbitMQ|OAuth|WebGL|Three.js|Accessibility,acessibilidade|UX research|User research|Wireframes|Customer success|Product management|Sales operations|B2B|SaaS|Business development|Technical writing|Documentation,documentação"""
 ALIASES = [row.split(",") for row in VOCAB.split("|")]
 LOOKUP = {fold(word): group[0] for group in ALIASES for word in group}
 FINDER = re.compile(
@@ -114,6 +115,8 @@ def analyze(job):
             mode = "Remoto"
     kinds = set(re.findall(r"\b(clt|pj)\b", title + " " + body))
     pay, review = salary(job["title"] + "\n" + job["text"])
+    if job.get("pool"):
+        review = True
     level = "Não informado"
     for name, expression in [
         ("Estágio", r"estagio|estagiari[oa]|intern|internship|aprendiz"),
@@ -174,6 +177,14 @@ def matches_place(job, places, local_only):
                 r"\b(brasil|brazil|br|sao paulo|rio de janeiro|curitiba|porto alegre|belo horizonte|florianopolis|recife|brasilia|salvador|fortaleza|campinas|sao jose dos campos)\b",
                 loc,
             ):
+                return True
+        elif fold(place) in {"anywhere", "worldwide", "latin america", "latam"}:
+            if loc in {
+                fold(place),
+                "remote - " + fold(place),
+                fold(place) + " - remote",
+                "remote, " + fold(place),
+            }:
                 return True
         elif has(loc, place):
             return True
@@ -241,7 +252,7 @@ def suggestions(result):
     ]
 
 
-def find(jobs, profile, resume, *, known=None):
+def find(jobs, profile, resume, *, known=None, gaming=False):
     roles, omit, places, extra = [
         terms(profile.get(k, "")) for k in ("roles", "omit", "place", "extra")
     ]
@@ -259,10 +270,29 @@ def find(jobs, profile, resume, *, known=None):
     result = []
     frequency = Counter()
     seen = set()
+    direct_posts = set()
     limits = {k: float(profile.get(k) or 0) for k in ("CLT", "PJ")}
+
+    def source_order(job):
+        return (
+            bool(job.get("teaser")),
+            job.get("location") == "A confirmar",
+            job.get("source", ""),
+        )
+
+    if gaming:
+        jobs = sorted(jobs, key=source_order)
+    direct = [x for x in roles if not (gaming and intent(x))]
     for job in jobs:
         title = fold(job["title"])
-        hit = title_hit(title, roles, broaden)
+        hit = title_hit(title, direct, broaden) if direct or not roles else None
+        reason = None
+        if gaming and hit is None:
+            reason = classify(job, title, roles)
+            if reason:
+                if profile.get("directGames") and reason[1] in {"studio", "feed"}:
+                    continue
+                hit = reason[0]
         if hit is None:
             continue
         if untracked and (job.get("status") or job.get("delivery")):
@@ -298,7 +328,16 @@ def find(jobs, profile, resume, *, known=None):
             has(fold(job["text"] + " " + job["title"]), t) for t in required
         ):
             continue
-        key = job["url"] or job["id"]
+        key = job["id"] if job["source"] == "studio:67bits" else job["url"] or job["id"]
+        signature = (fold(job["company"]), title)
+        if gaming and job.get("teaser") and not job.get("status"):
+            if signature in direct_posts:
+                continue
+            if (
+                job.get("source", "").startswith("feed:")
+                and job["location"] == "A confirmar"
+            ):
+                key = ("feed", signature)
         if (
             job["source"].startswith("community:")
             and not job.get("status")
@@ -309,7 +348,6 @@ def find(jobs, profile, resume, *, known=None):
             ).hexdigest()
         if key in seen:
             continue
-        seen.add(key)
         info = {k: v for k, v in job.items() if k != "text"}
         mentioned = set(job["tags"])
         if extra:
@@ -317,16 +355,22 @@ def find(jobs, profile, resume, *, known=None):
         common = sorted(mentioned & mine)
         info.update(
             titleHit=hit,
-            alternative=bool(hit and hit not in roles),
+            alternative=bool(not reason and hit and hit not in roles),
+            gameMatch=reason,
             age=age,
             common=common,
             gaps=sorted(mentioned - mine),
             score=round(100 * len(common) / len(mentioned))
-            if mentioned and resume.strip()
+            if mentioned
+            and resume.strip()
+            and not (job.get("teaser") and not job["text"])
             else None,
         )
         if threshold and (info["score"] is None or info["score"] < threshold):
             continue
+        seen.add(key)
+        if not job.get("teaser") and not job.get("stale"):
+            direct_posts.add(signature)
         frequency.update(mentioned)
         result.append(info)
 
@@ -338,8 +382,13 @@ def find(jobs, profile, resume, *, known=None):
         decay = 1.0 if age is None else 1.0 + 0.12 / (1 + age / 7)
         return (
             not item.get("stale"),
+            not item.get("pool"),
+            {"title": 4, "description": 3, "studio": 2, "feed": 1}.get(
+                (item.get("gameMatch") or ("", ""))[1], 4
+            ),
+            not item.get("teaser"),
             coverage * decay,
-            item["date"] if age is not None else "",
+            item["date"] if age is not None else item.get("updatedAt", ""),
             item["pay"] or 0,
         )
 
@@ -347,6 +396,7 @@ def find(jobs, profile, resume, *, known=None):
     market = sorted(frequency.items(), key=lambda p: (-p[1], p[0]))
     return dict(
         items=result,
+        gaming=gaming,
         market=market,
         mine=sorted(mine),
         today=str(date.today()),

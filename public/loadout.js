@@ -67,6 +67,7 @@ function roundedCoverage(n, total) {
   return q % 1 === 0.5 ? Math.floor(q) + (Math.floor(q) % 2) : Math.round(q);
 }
 function comparisons(j) {
+  if (j.teaser && !j.score && j.score !== 0) return [];
   const keys = [
     ...new Set([...(j.common || []), ...(j.gaps || []), ...(j.tags || [])]),
   ];

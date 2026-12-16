@@ -47,6 +47,9 @@ Skills
 Unity, C#, Blender, SQL, Game design, Excel'''})
 s.action("filters",{"profile":DEFAULT_FILTERS|dict(roles="Designer",place="")})
 with s.connection() as db:
+ from jobpilot.service import now
+ s.put(db,"gameUpdate",{"at":now(),"total":42,"errors":[]})
+ s.save_jobs(db,[analyze(listing("lever:example","Orbit Studio","Gameplay Programmer","Brazil","Build co-op encounters in Godot using GDScript.","https://example.org/demo-a","Remoto")),analyze(listing("lever:example","Star Studio","Unity Developer","Worldwide","Unity, C#, multiplayer","https://example.org/demo-b","Remoto"))],visibility=2)
  db.execute("DELETE FROM boards")
  db.execute("INSERT INTO boards(id,name) VALUES('lever:example','Example')")
  db.execute("INSERT INTO reports(at,data) VALUES('2026-01-01',?)",('{"rows":[],"errors":[],"mode":"sync","scanned":3,"sent":0}',))
@@ -369,6 +372,26 @@ with s.connection() as db:
         action("close")
         for v in ("reports", "privacy", "market", "track", "explore"):
             nav(v)
+        action("gameJobs")
+        page.wait_for_selector(".gameStrip")
+        click(".gamePicks button:has-text('Godot')")
+        page.wait_for_selector(".gamePicks .primary:has-text('Godot')")
+        assert page.locator(".card").count() == 1
+        assert "Gameplay Programmer" in page.locator(".card").inner_text()
+        action("gameDirect")
+        page.wait_for_selector("[data-action=gameDirect][aria-pressed=true]")
+        assert page.locator(".card").count() == 1
+        action("gameList")
+        page.wait_for_selector("dialog .badge:has-text('67 Bits')")
+        action("close")
+        click(".gamePicks button:has-text('Programming')")
+        page.wait_for_selector(".gamePicks .primary:has-text('Programming')")
+        click(".gameScope button:has-text('Brazil +')")
+        page.wait_for_selector(".gameScope .chosen:has-text('Brazil +')")
+        snap("games")
+        assert page.locator(".card").count() == 2
+        action("backSearch")
+        page.wait_for_selector(".gameStrip", state="detached")
         action("language")
         page.wait_for_selector("html[lang=pt-BR]")
         print("lang", page.locator("html").get_attribute("lang"))
@@ -377,6 +400,16 @@ with s.connection() as db:
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(460)
         snap("mobile")
+        action("gameJobs")
+        page.wait_for_selector(".gameStrip")
+        click("button[data-id='Desenvolvedor Godot']")
+        page.wait_for_selector(".gamePicks .primary:has-text('Godot')")
+        assert page.locator(".card").count() == 1
+        page.locator(".gameStrip").scroll_into_view_if_needed()
+        snap("mobileGames")
+        assert page.evaluate("document.documentElement.scrollWidth") <= 390
+        action("backSearch")
+        page.wait_for_selector(".gameStrip", state="detached")
         assert page.evaluate("state.settings.gear") == "crown"
         action("city")
         page.wait_for_selector(".chapters")

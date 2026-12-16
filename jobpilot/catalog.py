@@ -1,5 +1,33 @@
 """Curated boards with public listings. New profiles subscribe to a smaller set."""
 
+from .gamefeeds import FEEDS
+
+STUDIOS = {
+    "studio:67bits": "67 Bits",
+    "studio:datal": "DATAL Projects",
+    "lever:fanatee": "Fanatee",
+    "lever:larian": "Larian Studios",
+    "lever:kabam": "Kabam",
+    "lever:easybrain": "Easybrain",
+    "lever:jamcity": "Jam City",
+    "lever:amanotes": "Amanotes",
+    "lever:sandboxvr": "Sandbox VR",
+    "ashby:thatgamecompany": "thatgamecompany",
+    "ashby:gardens": "Gardens Interactive",
+    "ashby:voodoo": "Voodoo",
+    "workable:testronic": "Testronic",
+    "workable:zeptolab": "ZeptoLab",
+    "workable:sperasoft": "Sperasoft",
+    "workable:homa-games": "Homa Games",
+    "workable:rebellion": "Rebellion",
+    "greenhouse:crystaldynamics": "Crystal Dynamics",
+    "greenhouse:sonyinteractiveentertainmentglobal": "Sony Interactive Entertainment",
+    "greenhouse:31stunion": "31st Union",
+    "greenhouse:hangar13": "Hangar 13",
+    "greenhouse:visualconcepts": "Visual Concepts",
+    "greenhouse:nintendo": "Nintendo",
+    "greenhouse:krafton": "KRAFTON",
+}
 CATALOG = {
     "greenhouse:inter": "Inter",
     "greenhouse:brex": "Brex",
@@ -82,6 +110,17 @@ CATALOG = {
     "greenhouse:adyen": "Adyen",
     "greenhouse:blockchain": "Blockchain",
 }
+CATALOG.update(STUDIOS)
+CATALOG.update({"feed:" + slug: spec[0] for slug, spec in FEEDS.items()})
+GAME_BOARDS = {
+    k: v
+    for k, v in CATALOG.items()
+    if k in STUDIOS
+    or k.startswith("feed:")
+    or k.split(":")[1]
+    in "bungie epicgames 2k riotgames roblox scopely naughtyDog rockstargames dreamgames".split()
+}
+GAME_BOARDS["greenhouse:wildlifestudios"] = "Wildlife Studios"
 STARTER = {
     k: v
     for k, v in CATALOG.items()

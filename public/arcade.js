@@ -182,8 +182,8 @@ function refreshHud() {
     : L("Enable sound", "Ativar som");
   $("#audio").setAttribute("aria-label", $("#audio").title);
   $("#localData").textContent = L(
-    "Local storage · JobHack 0.11.0 beta",
-    "Dados locais · JobHack 0.11.0 beta",
+    "Local storage · JobHack 0.12.0 beta",
+    "Dados locais · JobHack 0.12.0 beta",
   );
   if ($("#missions")) $("#missions").innerHTML = missionBody();
   if ($(".missions .playerCard"))

@@ -86,7 +86,7 @@ function catalogPanel() {
   <p>${L("Pick individual companies or add a group. Connecting sources pauses automatic applications until reauthorized.", "Escolha empresas ou adicione um grupo. Conectar fontes pausa as candidaturas até nova autorização.")}</p>
   ${btn("catalog", L("Browse sources", "Ver catálogo"), "database", "primary")}</div>`;
 }
-function catalog() {
+function catalog(initial = "all") {
   const current = new Set(state.boards.map((b) => b.id));
   const entries = Object.entries(state.catalog)
     .filter(([k]) => !current.has(k))
@@ -101,7 +101,7 @@ function catalog() {
   modal(
     L("Connect more sources", "Conectar mais fontes"),
     `<form id="connect" class="stack">
- <div class="row"><select id="pack"><option value="all">${L("All sources", "Todas as fontes")}</option><option value="games">Games</option><option value="br">${L("Brazil", "Brasil")}</option><option value="ashby">Ashby</option><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option></select>
+ <div class="row"><select id="pack"><option value="all">${L("All sources", "Todas as fontes")}</option><option value="games">Games</option><option value="br">${L("Brazil", "Brasil")}</option><option value="feed">RSS / Atom</option><option value="workable">Workable</option><option value="ashby">Ashby</option><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option></select>
  <input id="boardQuery" placeholder="${t("Company")}"></div>
  <div class="row"><button type="button" id="visible">${L("Select visible", "Marcar visíveis")}</button><button type="button" id="clearBoards">${L("Clear", "Limpar")}</button>
  <button class="primary" id="applyBoards"></button></div>
@@ -109,9 +109,8 @@ function catalog() {
   );
   const picks = [...dialog.querySelectorAll('[name="ids"]')];
   const packs = {
-    games:
-      /scopely|epicgames|wildlife|riotgames|:2k|roblox|bungie|dreamgames|naughtydog|rockstar|discord|crunchyroll/i,
-    br: /community:|ciandt|quintoandar|gympass|vtex|stone|inter$|wildlife|xpinc|jusbrasil|c6bank|bees|agibank|ebanx|bancopan|ifoodcarreiras|doordashinternational|sumup|brex/i,
+    games: { test: (key) => Object.hasOwn(state.studios, key) },
+    br: /studio:67bits|feed:brazil|lever:fanatee|community:|ciandt|quintoandar|gympass|vtex|stone|inter$|wildlife|xpinc|jusbrasil|c6bank|bees|agibank|ebanx|bancopan|ifoodcarreiras|doordashinternational|sumup|brex/i,
   };
   function update() {
     const pack = $("#pack").value,
@@ -128,6 +127,7 @@ function catalog() {
     $("#applyBoards").disabled = !n;
     $("#applyBoards").textContent = L("Connect", "Conectar") + " (" + n + ")";
   }
+  $("#pack").value = initial;
   $("#pack").onchange = update;
   $("#boardQuery").oninput = update;
   $("#catalog").onchange = update;

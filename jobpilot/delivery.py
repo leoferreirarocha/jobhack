@@ -90,7 +90,7 @@ def schedule(plan):
 
 
 def recipient(job):
-    if "@" not in job["text"]:
+    if job.get("teaser") or "@" not in job["text"]:
         return ""
     matches = set()
     # Accept a wrapped address only when the next line contains that address alone.
@@ -120,7 +120,7 @@ def recipient(job):
 
 
 def gate(job, plan):
-    if job.get("stale") or job["source"] == "manual":
+    if job.get("teaser") or job.get("stale") or job["source"] == "manual":
         return "Confira a vigência do anúncio"
     if (
         job["mode"] == "A confirmar"

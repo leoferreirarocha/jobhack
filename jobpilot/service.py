@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing, contextmanager
 from datetime import datetime
@@ -14,7 +15,8 @@ from urllib.error import HTTPError
 from . import delivery, outreach, progress, archive, career
 from .discovery import evidence
 from .onepage import tailor, TOO_LONG, MISSING, audit
-from .catalog import CATALOG, STARTER
+from .catalog import CATALOG, STARTER, GAME_BOARDS
+from .games import game_search
 from .documents import MAX_TEXT, draft, export_pdf
 from .matching import analyze, channels, find, terms
 from .sources import DEFAULT_BOARDS, listing, read_board
@@ -35,6 +37,7 @@ DEFAULT_FILTERS = dict(
     equivalent=False,
     newOnly=False,
     untracked=False,
+    directGames=False,
     days="",
     minMatch="",
     companies="",
@@ -75,6 +78,7 @@ class Service:
         with self.connection() as db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS game_sources(id TEXT PRIMARY KEY,updated TEXT DEFAULT '',error TEXT DEFAULT '');
             CREATE TABLE IF NOT EXISTS boards(id TEXT PRIMARY KEY, name TEXT, updated TEXT DEFAULT '', error TEXT DEFAULT '');
             CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,source TEXT,body TEXT, active INTEGER);
             CREATE TABLE IF NOT EXISTS discovery(id TEXT PRIMARY KEY, first_seen TEXT NOT NULL);
@@ -162,6 +166,8 @@ class Service:
                 settings=progress.options(self.get(db, "settings", {})),
                 progress=progress.status(db),
                 catalog=DEFAULT_BOARDS | CATALOG,
+                studios=GAME_BOARDS,
+                gameUpdate=self.get(db, "gameUpdate", {}),
                 introductions=[
                     dict(r)
                     for r in db.execute(
@@ -188,7 +194,7 @@ class Service:
             contacts.insert(0, recipient)
         return job | dict(contacts=contacts, active=bool(row[1]), recipient=recipient)
 
-    def save_jobs(self, db, jobs):
+    def save_jobs(self, db, jobs, visibility=1):
         jobs = list(jobs)
         stamp = now()[:10]
         db.executemany(
@@ -196,19 +202,25 @@ class Service:
             [(j["id"], stamp) for j in jobs],
         )
         db.executemany(
-            "INSERT OR REPLACE INTO jobs VALUES(?,?,?,1)",
-            [(j["id"], j["source"], encode(j)) for j in jobs],
+            "INSERT OR REPLACE INTO jobs VALUES(?,?,?,?)",
+            [(j["id"], j["source"], encode(j), visibility) for j in jobs],
         )
 
     def search(self, db, profile, tracked=False, version=None):
-        where = (
-            "t.id IS NOT NULL OR s.id IS NOT NULL"
-            if tracked
-            else "j.active=1 AND COALESCE(t.status,'')!='Oculta'"
+        gaming = (
+            version is not None
+            and not tracked
+            and game_search(terms(profile.get("roles", "")))
         )
+        # 0 = inactive, 1 = connected, 2 = game discovery only.
+        if tracked:
+            where = "t.id IS NOT NULL OR s.id IS NOT NULL"
+        else:
+            active = "j.active IN (1,2)" if gaming else "j.active=1"
+            where = active + " AND COALESCE(t.status,'')!='Oculta'"
         rows = db.execute(
-            """SELECT j.body,j.active,t.status,t.note,t.follow,b.error,s.status AS delivery,d.first_seen
-                           FROM jobs j LEFT JOIN discovery d ON j.id=d.id LEFT JOIN boards b ON j.source=b.id
+            """SELECT j.body,j.active,t.status,t.note,t.follow,coalesce(b.error,g.error),s.status AS delivery,d.first_seen
+                           FROM jobs j LEFT JOIN discovery d ON j.id=d.id LEFT JOIN boards b ON j.source=b.id LEFT JOIN game_sources g ON g.id=j.source
                            LEFT JOIN track t ON j.id=t.id LEFT JOIN sent s ON s.id=j.id WHERE """
             + where
         )
@@ -238,6 +250,7 @@ class Service:
             filters,
             body,
             known=career.positive(body, terms(profile.get("extra", ""))),
+            gaming=gaming,
         )
 
     def action(self, cmd, data):
@@ -347,6 +360,9 @@ class Service:
         if cmd == "introduce":
             with self.exclusive():
                 return outreach.send(self, data, now())
+        if cmd == "syncGames":
+            with self.exclusive():
+                return self.refresh_games()
         if cmd in ("sync", "simulate", "run"):
             return self.cycle(cmd)
         if cmd in ("plan", "catalog", "board", "remove", "reset", "resume"):
@@ -416,7 +432,9 @@ class Service:
                     target = job["title"]
                 else:
                     target = profile["roles"]
-                    result = self.search(db, profile)
+                    result = self.search(
+                        db, profile, version=self.get(db, "equipped", 0)
+                    )
                 if not result["items"]:
                     raise ValueError("No matching jobs. Adjust your filters.")
                 if not data.get("id"):
@@ -616,6 +634,7 @@ class Service:
                 for table in (
                     "kv",
                     "boards",
+                    "game_sources",
                     "jobs",
                     "track",
                     "sent",
@@ -636,13 +655,47 @@ class Service:
                 self.put(db, "ready", True)
         return {}
 
-    def refresh(self):
+    def refresh_games(self):
+        errors = self.refresh(games=True)
         with self.connection() as db:
-            sources = list(db.execute("SELECT id,name FROM boards"))
+            report = dict(at=now(), total=len(GAME_BOARDS), errors=errors)
+            self.put(db, "gameUpdate", report)
+        return report
+
+    def refresh(self, games=False, other_only=False):
+        with self.connection() as db:
+            sources = (
+                list(GAME_BOARDS.items())
+                if games
+                else list(db.execute("SELECT id,name FROM boards"))
+            )
+            if other_only:
+                sources = [s for s in sources if s[0] not in GAME_BOARDS]
+            connected = {r[0] for r in db.execute("SELECT id FROM boards")}
+            if games:
+                db.executemany(
+                    "INSERT OR IGNORE INTO game_sources(id) VALUES(?)",
+                    [(key,) for key in GAME_BOARDS],
+                )
+
+        def fetch_board(source, name):
+            try:
+                return read_board(source, name)
+            except HTTPError as exc:
+                if (
+                    not games
+                    or exc.code not in {502, 503, 504}
+                    or (exc.headers and exc.headers.get("Retry-After"))
+                ):
+                    raise
+                exc.close()
+                time.sleep(1)
+                return read_board(source, name)
+
         errors = []
         with ThreadPoolExecutor(max_workers=5) as pool:
             tasks = {
-                pool.submit(read_board, source, name): (source, name)
+                pool.submit(fetch_board, source, name): (source, name)
                 for source, name in sources
             }
             for future in as_completed(tasks):
@@ -650,6 +703,8 @@ class Service:
                 try:
                     rows = [analyze(j) for j in future.result()]
                 except Exception as err:
+                    if isinstance(err, HTTPError):
+                        err.close()
                     reason = (
                         f"HTTP {err.code}"
                         if isinstance(err, HTTPError)
@@ -660,10 +715,20 @@ class Service:
                         db.execute(
                             "UPDATE boards SET error=? WHERE id=?", (reason, source)
                         )
+                        db.execute(
+                            "UPDATE game_sources SET error=? WHERE id=?",
+                            (reason, source),
+                        )
                     continue
                 with self.connection() as db:
                     db.execute("UPDATE jobs SET active=0 WHERE source=?", (source,))
-                    self.save_jobs(db, rows)
+                    self.save_jobs(
+                        db, rows, 2 if games and source not in connected else 1
+                    )
+                    db.execute(
+                        "UPDATE game_sources SET error='',updated=? WHERE id=?",
+                        (now(), source),
+                    )
                     db.execute(
                         "UPDATE boards SET error='',updated=? WHERE id=?",
                         (now(), source),
@@ -701,11 +766,23 @@ class Service:
                     profile = self.get(db, "profile", DEFAULT_FILTERS)
                 secret = self.get(db, "secret")
                 resume = self.get(db, "resume", "")
-            errors = [] if mode == "queue" else self.refresh()
+            explore_games = mode == "sync" and game_search(
+                terms(profile.get("roles", ""))
+            )
+            if explore_games:
+                errors = self.refresh_games()["errors"] + self.refresh(other_only=True)
+            else:
+                errors = [] if mode == "queue" else self.refresh()
             with self.connection() as db:
-                result = self.search(db, profile)
+                result = self.search(
+                    db,
+                    profile,
+                    version=self.get(db, "equipped", 0) if mode == "sync" else None,
+                )
                 scanned = db.execute(
-                    "SELECT count(*) FROM jobs WHERE active=1"
+                    "SELECT count(*) FROM jobs WHERE active IN (1,2)"
+                    if explore_games
+                    else "SELECT count(*) FROM jobs WHERE active=1"
                 ).fetchone()[0]
                 count = db.execute(
                     "SELECT count(*) FROM sent WHERE substr(at,1,10)=?", (now()[:10],)
