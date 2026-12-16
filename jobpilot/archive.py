@@ -46,7 +46,12 @@ def record(db, job, text, style, pdf, stamp, origin):
             "SELECT num,body,style,origin FROM versions WHERE job=? ORDER BY num DESC LIMIT 1",
             (job["id"],),
         ).fetchone()
-        if row and row[1] == text and row[2] == fmt and row[3] in ("save", "download"):
+        if (
+            row
+            and row[1] == text
+            and row[2] == fmt
+            and row[3] in ("save", "download", "crafted")
+        ):
             return row[0]
     return db.execute(
         """INSERT INTO versions

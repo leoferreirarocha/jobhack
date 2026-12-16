@@ -125,12 +125,13 @@ function practice() {
 }
 function showQuestion() {
   const { qs, n, score } = session;
-  const [question, a, b, why] = qs[n].q;
-  const choices = Math.random() < 0.5 ? [a, b] : [b, a];
+  const [question, a] = qs[n].q,
+    why = qs[n].q.at(-1);
+  const choices = randomOrder(qs[n].q.slice(1, -1));
   modal(
     L("Interview challenge", "Desafio de entrevista"),
     `<div class="stack">${arena()}
- <div class="eyebrow">${L("ROUND", "RODADA")} 0${n + 1} / 03</div><h3>${esc(question)}</h3>
+ <div class="duelLine"><div class="eyebrow">${L("ROUND", "RODADA")} 0${n + 1} / 03 · ${session.tier ? tierNames()[session.tier - 1] : L("Quick play", "Partida rápida")}</div>${session.boss ? badge(session.boss.company) : btn("levels", L("Levels", "Níveis"), "trophy", "text")}</div><h3>${esc(question)}</h3>
  <p>${L("Choose the stronger fictional answer. Use your own facts in an interview.", "Escolha a melhor resposta fictícia. Na entrevista, use seus próprios fatos.")}</p>
  ${choices.map((c, i) => `<button type="button" class="answer" data-option="${i}">${esc(c)}</button>`).join("")}<div id="explain" class="stack"></div></div>`,
   );
@@ -155,13 +156,16 @@ function showQuestion() {
           try {
             const perfect = session.score === 3;
             if (perfect) {
-              const data = await api("practice");
+              const data = await api("practice", {
+                tier: session.tier || 1,
+                job: session.boss?.id,
+              });
               state.progress = data.progress;
               refreshHud();
             }
             modal(
               L("Challenge complete", "Desafio concluído"),
-              `<div class="stack"><div class="medal">${avatar()}<div><span>${perfect ? L("VICTORY", "VITÓRIA") : L("PRACTICE REPORT", "RESULTADO DO TREINO")}</span><h2>${session.score} / 3</h2></div></div><p>${perfect ? L("Now rehearse a real example in your own words.", "Agora pratique um caso real com suas palavras.") : L("Try again to get all three right. There is no penalty.", "Tente acertar as três. Sem penalidade.")}</p>${btn("practice", L("Try again", "Tentar de novo"), "rotate-ccw")}${btn("player", L("Back to profile", "Voltar ao perfil"), "arrow-left")}</div>`,
+              `<div class="stack"><div class="medal">${avatar()}<div><span>${perfect ? L("VICTORY", "VITÓRIA") : L("PRACTICE REPORT", "RESULTADO DO TREINO")}</span><h2>${session.score} / 3</h2></div></div><p>${perfect ? L("Now rehearse a real example in your own words.", "Agora pratique um caso real com suas palavras.") : L("Try again to get all three right. There is no penalty.", "Tente acertar as três. Sem penalidade.")}</p>${btn(session.tier ? "tier" : "practice", L("Try again", "Tentar de novo"), "rotate-ccw", "", session.tier || 1)}${btn(session.boss ? "boss" : "levels", L("All levels", "Todos os níveis"), "trophy")}${btn("player", L("Back to profile", "Voltar ao perfil"), "arrow-left")}</div>`,
             );
             finale();
             progressFeedback();

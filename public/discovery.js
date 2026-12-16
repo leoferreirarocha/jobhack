@@ -80,7 +80,7 @@ async function saveCurrent() {
   );
 }
 async function showEvidence(id) {
-  const { pairs } = await api("evidence", { id });
+  const { pairs } = await api("evidence", { id, version: equipped });
   modal(
     L("Compare the evidence", "Conferir as evidências"),
     `<div class="stack">

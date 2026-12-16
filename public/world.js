@@ -49,7 +49,7 @@ function cityPanel() {
     L("Career city", "Cidade das carreiras"),
     `<div class="atlas">
  <div class="theatre">
- <div class="heading"><span class="zoneTitle"></span><span>LV ${p.level}</span></div>
+ <div class="heading"><span class="zoneTitle"></span><span>${L("City", "Cidade")} ${growth() + 1}/5 · LV ${p.level}</span></div>
  <canvas id="city3d" tabindex="0" aria-label="${L("3D city. Drag or use arrow keys to rotate.", "Cidade 3D. Arraste ou use as setas para girar.")}"></canvas>
  <div class="mapNodes">${chapters.map(([name, , , ,], i) => `<button data-pin="${i}" title="${esc(name)}" aria-label="${esc(name)}">0${i + 1}</button>`).join("")}</div>
  <div class="mapFoot"><small id="mapTip">${L("Drag to rotate · Scroll to explore", "Arraste para girar · Role para explorar")}</small>
@@ -152,6 +152,8 @@ function makeCity(canvas) {
         vertices.push(...pts[i], ...rgb.map((v) => v * k), zone, hover);
     });
   }
+  const stage = growth();
+  canvas.dataset.stage = String(stage + 1);
   const lights = ["#58f2ed", "#ff4eac", "#efb858"];
   let seed = 338;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -166,7 +168,15 @@ function makeCity(canvas) {
       }
       const district = x < 0 ? 0 : z > 0 ? 1 : 2;
       const peak = (x === -2 && z === -2) || (x === 2 && Math.abs(z) === 2);
-      const height = peak ? 3.25 : rand() * 1.18 + 0.24;
+      const scaleHeight = rand();
+      if (!peak && Math.abs(x * 5 + z * 7) % 5 > stage + 1) {
+        block(x, 0.095, z, 0.8, 0.08, 0.8, "#264563");
+        block(x, 0.22, z, 0.23, 0.25, 0.23, "#41a58f");
+        continue;
+      }
+      const height = peak
+        ? 3.25
+        : scaleHeight * (0.78 + stage * 0.27) + 0.2 + stage * 0.06;
       const c = lights[district];
       block(
         x,
@@ -206,6 +216,48 @@ function makeCity(canvas) {
         );
       }
     }
+  if (stage >= 1) {
+    for (let i = -3; i <= 3; i++) {
+      block(0, 0.39, i, 0.24, 0.09, 0.99, "#62ffff");
+      block(0, 0.24, i, 0.12, 0.42, 0.12, "#a376da");
+    }
+  }
+  if (stage >= 2) {
+    for (const v of [-3.6, 3.6]) {
+      block(v, 1.85, 0, 0.28, 3.7, 0.28, "#ff7ad9");
+      block(v, 3.78, 0, 0.58, 0.2, 0.58, "#fffca3");
+    }
+    block(0, 1.23, 0, 7.3, 0.11, 0.27, "#fea5ff");
+  }
+  if (stage >= 3) {
+    for (let h = 0; h < 6; h++)
+      block(
+        0,
+        1.46 + h * 0.36,
+        0,
+        1.1 - h * 0.12,
+        0.31,
+        1.1 - h * 0.12,
+        "#a083ee",
+      );
+    block(0, 3.75, 0, 0.39, 0.39, 0.39, "#ffe077", -1, 1);
+  }
+  if (stage >= 4) {
+    for (let i = 0; i < 32; i++) {
+      const a = (i * Math.PI) / 16;
+      block(
+        2.7 * Math.cos(a),
+        4.45,
+        2.7 * Math.sin(a),
+        0.16,
+        0.1,
+        0.16,
+        i % 2 ? "#ffd973" : "#ff96df",
+        -1,
+        1,
+      );
+    }
+  }
   for (let i = 0; i < 114; i++)
     block(
       rand() * 12 - 6,

@@ -11,7 +11,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.error import HTTPError
 
-from . import delivery, outreach, progress, archive
+from . import delivery, outreach, progress, archive, career
 from .discovery import evidence
 from .onepage import tailor, TOO_LONG, MISSING, audit
 from .catalog import CATALOG, STARTER
@@ -86,7 +86,7 @@ class Service:
             CREATE TABLE IF NOT EXISTS report_index(id INTEGER PRIMARY KEY, data TEXT);
             CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, at TEXT, data TEXT);
             """)
-            db.executescript(archive.SCHEMA)
+            db.executescript(archive.SCHEMA + career.SCHEMA)
             if not self.get(db, "discovery_v1"):
                 db.execute("INSERT OR IGNORE INTO discovery SELECT id,'' FROM jobs")
                 self.put(db, "discovery_v1", True)
@@ -156,6 +156,7 @@ class Service:
             ]
             return dict(
                 profile=DEFAULT_FILTERS | self.get(db, "profile", {}),
+                equipped=self.get(db, "equipped", 0),
                 searches=self.get(db, "searches", {}),
                 language=self.get(db, "language", "en"),
                 settings=progress.options(self.get(db, "settings", {})),
@@ -199,7 +200,7 @@ class Service:
             [(j["id"], j["source"], encode(j)) for j in jobs],
         )
 
-    def search(self, db, profile, tracked=False):
+    def search(self, db, profile, tracked=False, version=None):
         where = (
             "t.id IS NOT NULL OR s.id IS NOT NULL"
             if tracked
@@ -223,9 +224,52 @@ class Service:
             )
             for r in rows
         ]
-        return find(jobs, {} if tracked else profile, self.get(db, "resume", ""))
+        filters = {} if tracked else profile
+        base = self.get(db, "resume", "")
+        if version is None:
+            return find(jobs, filters, base)
+        if version:
+            v = archive.lookup(db, version)
+            body = career.facts(v["body"], v["title"])
+        else:
+            body = career.facts(base)
+        return find(
+            jobs,
+            filters,
+            body,
+            known=career.positive(body, terms(profile.get("extra", ""))),
+        )
 
     def action(self, cmd, data):
+        if cmd in ("deck", "equipResume", "skill", "week", "notes"):
+            with self.connection() as db:
+                if cmd == "skill":
+                    return career.unlock(db, data.get("branch"), int(data["index"]))
+                if cmd == "week":
+                    return career.weekly(self, db, data)
+                if cmd == "notes":
+                    return {
+                        "items": [
+                            dict(r) | {"term": json.loads(r["targets"])[r["slot"]][0]}
+                            for r in db.execute(
+                                "SELECT n.*, w.targets FROM learning_notes n JOIN practice_week w ON w.monday=n.monday ORDER BY n.monday DESC, n.slot"
+                            )
+                        ]
+                    }
+                if cmd == "equipResume":
+                    number = int(data["num"])
+                    if number:
+                        archive.lookup(db, number)
+                    self.put(db, "equipped", number)
+                    return {}
+                return {
+                    "cards": career.deck(
+                        db,
+                        self.get(db, "resume", ""),
+                        terms(self.get(db, "profile", {}).get("extra", "")),
+                    )
+                }
+
         if cmd in ("versions", "version", "archivePdf", "forgetVersion", "saveVersion"):
             with self.connection() as db:
                 if cmd == "versions":
@@ -233,9 +277,20 @@ class Service:
                 if cmd == "forgetVersion":
                     db.execute("PRAGMA secure_delete=ON")
                     db.execute("DELETE FROM versions WHERE num=?", (int(data["num"]),))
+                    if self.get(db, "equipped", 0) == int(data["num"]):
+                        self.put(db, "equipped", 0)
                     return {}
                 if cmd == "saveVersion":
-                    job = self.job(db, data["id"])
+                    if data["id"].startswith("role:"):
+                        src = db.execute(
+                            "SELECT title FROM versions WHERE job=? LIMIT 1",
+                            (data["id"],),
+                        ).fetchone()
+                        if not src:
+                            raise ValueError("This version no longer exists.")
+                        job = dict(id=data["id"], company="", title=src[0])
+                    else:
+                        job = self.job(db, data["id"])
                     saved = archive.save(db, job, data, now())
                     progress.award(db, "archive")
                     return saved
@@ -254,6 +309,12 @@ class Service:
         if cmd == "practice":
             with self.connection() as db:
                 progress.award(db, "practice")
+                tier = data.get("tier", 1)
+                if tier in (2, 3, 4):
+                    career.once(db, "duel_" + str(tier), 10 * tier)
+                if data.get("job"):
+                    self.job(db, data["job"])
+                    career.once(db, "boss_" + data["job"], 30)
                 return {"progress": progress.status(db)}
         if cmd == "audit":
             result = audit(data["text"], data.get("style"))
@@ -293,7 +354,9 @@ class Service:
                 return self.change(cmd, data)
         with self.connection() as db:
             if cmd == "search":
-                return self.search(db, data["profile"], data.get("tracked"))
+                return self.search(
+                    db, data["profile"], data.get("tracked"), data.get("version")
+                )
             if cmd == "report":
                 row = db.execute(
                     "SELECT id,at,data FROM reports WHERE id=?", (int(data["id"]),)
@@ -319,7 +382,12 @@ class Service:
             if cmd == "evidence":
                 j = self.job(db, data["id"])
                 extra = terms(self.get(db, "profile", {}).get("extra", ""))
-                return {"pairs": evidence(self.get(db, "resume", ""), j, extra)}
+                text = (
+                    archive.lookup(db, data["version"])["body"]
+                    if data.get("version")
+                    else self.get(db, "resume", "")
+                )
+                return {"pairs": evidence(text, j, extra)}
             if cmd == "filters":
                 self.put(db, "profile", data["profile"])
             elif cmd == "job":
@@ -362,7 +430,14 @@ class Service:
                     style,
                 )
                 progress.award(db, "draft")
-                return out | {"sample": len(result["items"]), "style": style}
+                source = job if data.get("id") else career.role_job(target)
+                number = career.craft(db, source, out, style, now())
+                return out | {
+                    "sample": len(result["items"]),
+                    "style": style,
+                    "job": source["id"],
+                    "version": number,
+                }
             elif cmd == "track":
                 self.job(db, data["id"])
                 if data["status"] in TRACK:
@@ -548,6 +623,8 @@ class Service:
                     "report_index",
                     "milestones",
                     "versions",
+                    "learning_notes",
+                    "practice_week",
                     "introductions",
                     "discovery",
                 ):

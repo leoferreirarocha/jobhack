@@ -224,7 +224,7 @@ with s.connection() as db:
         cv = field.input_value()
         field.fill(cv * 6)
         page.wait_for_selector("#paper-draft[data-state=error]")
-        field.fill(cv.replace("Alex Example", "Alice Example"))
+        field.fill(cv.replace("Alex Example", "Alice Example") + "\nUnreal Engine")
         page.wait_for_selector("#paper-draft[data-state=ok]")
         click("dialog [data-action=saveVersion]")
         page.wait_for_selector("#savedNote:not(:empty)")
@@ -236,7 +236,7 @@ with s.connection() as db:
         dl.value.save_as(str(work / "demo.pdf"))
         click("dialog [data-action=versions]")
         page.wait_for_selector(".versionRow")
-        assert page.locator(".versionRow").count() == 1
+        assert page.locator(".versionRow").count() == 2
         with page.expect_download() as archived:
             click("dialog [data-action=originalFile]")
         assert archived.value.path().read_bytes() == (work / "demo.pdf").read_bytes()
@@ -244,6 +244,85 @@ with s.connection() as db:
         assert page.locator("#draft").input_value().startswith("Alice Example")
         print("Live PDF, overflow, original file and edit copy passed", flush=True)
         action("close")
+        action("library")
+        page.wait_for_selector(".documentCard.featured")
+        assert page.locator(".documentCard").count() == 3
+        snap("collection")
+        action("close")
+        action("compare")
+        page.wait_for_selector(".ranked")
+        assert "+17 pp" in page.locator("dialog").inner_text()
+        snap("comparison")
+        click("dialog [data-action=switchJob]")
+        page.wait_for_selector("dialog .bossBtn")
+        assert page.evaluate("equipped>0 && state.resume.startsWith('Alex Example')")
+        click("dialog [data-action=boss]")
+        page.wait_for_selector(".tierList")
+        snap("levels")
+        click("dialog [data-id='4']")
+        page.wait_for_selector(".arena")
+        assert page.locator(".answer").count() == 5
+        assert page.evaluate("""()=>["Data Analyst","QA","Game Designer","Developer","Help desk","Designer"].every(title=>
+            [1,2,3,4].every(tier=>interview(tier,{title,company:"Sample"}).every(q=>
+                q.length===tier+3 && new Set(q.slice(1,-1)).size===tier+1)))""")
+        assert "Sample Games" in page.locator("dialog").inner_text()
+        snap("boss")
+        for k in range(3):
+            page.evaluate(
+                """()=>{const x=session.qs[session.n].q[1];[...document.querySelectorAll('.answer')].find(el=>el.innerText===x).click()}"""
+            )
+            click("#nextQ")
+        page.wait_for_selector(".medal")
+        action("close")
+        page.select_option("#docChoice", "0")
+        page.wait_for_selector("#loadout")
+        page.wait_for_timeout(430)
+        assert page.evaluate("equipped===0")
+        action("tree")
+        click('dialog [data-id="games"]')
+        page.wait_for_selector(".course")
+        snap("tree")
+        click('dialog [data-id="games:0"]')
+        page.wait_for_selector("[data-node]")
+        page.evaluate(
+            """()=>[...document.querySelectorAll('[data-node]')].find(el=>el.innerText===branchData().games[2][0][2]).click()"""
+        )
+        page.wait_for_selector("#nodeResult .primary")
+        click("#nodeResult .primary")
+        page.wait_for_selector(".skillNode.lit")
+        assert page.locator('dialog [data-id="games:1"]').is_enabled()
+        action("close")
+        action("week")
+        page.wait_for_selector(".weekly")
+        page.locator(".weekly textarea").nth(0).fill(
+            "Build a small exercise for the top skill"
+        )
+        page.locator(".weekly textarea").nth(1).fill(
+            "Verify the expected output in three test cases"
+        )
+        click("[data-plan]")
+        page.wait_for_selector(".weekly .badge:has-text('✓')")
+        snap("week")
+        click("dialog [data-action=notes]")
+        page.wait_for_selector("dialog h2:has-text('Practice notebook')")
+        assert "small exercise" in page.locator("dialog").inner_text()
+        action("close")
+        action("city")
+        page.wait_for_selector("canvas[data-stage]")
+        assert int(page.locator("canvas").get_attribute("data-stage")) >= 2
+        snap("city2")
+        action("close")
+        action("assistant")
+        page.wait_for_selector("#transferFields")
+        assert (
+            page.locator("#transferFields input[name=full]").input_value()
+            == "Alex Example"
+        )
+        action("close")
+        print(
+            "Deck, skill tree, city growth, interview boss and weekly checks passed",
+            flush=True,
+        )
         nav("reports")
         action("report")
         page.wait_for_selector("dialog table")

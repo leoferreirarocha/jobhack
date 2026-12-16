@@ -1,5 +1,9 @@
 let lang = "en";
 const ptLabels = {
+  "Finish the previous node first.": "Conclua a etapa anterior primeiro.",
+  "Reopen this week's missions.": "Abra novamente as missões desta semana.",
+  "Write 12 to 500 characters in each field.":
+    "Escreva de 12 a 500 caracteres por campo.",
   "Some selected listings changed or expired. Review the queue.":
     "Algumas vagas mudaram ou expiraram. Confira a fila.",
   "Review your selection.": "Revise as vagas selecionadas.",

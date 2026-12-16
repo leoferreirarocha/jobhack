@@ -150,9 +150,10 @@ async function load() {
   refreshHud();
   progressFeedback();
   const profile = state.profile;
+  await refreshDeck();
   [result, tracked] = await Promise.all([
-    api("search", { profile }),
-    api("search", { profile, tracked: true }),
+    api("search", { profile, version: equipped }),
+    api("search", { profile, tracked: true, version: equipped }),
   ]);
   const latest = state.boards
     .map((b) => b.updated)
@@ -279,6 +280,7 @@ function explore() {
  <form id="search" class="search"><label>${icon("search")}<input aria-label="${t("Job titles")}" name="roles" placeholder="${t("Job titles or keywords, comma-separated")}" value="${esc(p.roles)}"></label><label>${icon("map-pin")}<input aria-label="${t("Location")}" name="place" placeholder="${t("City or country")}" value="${esc(p.place)}"></label>
  ${btn("filters", t("Filters") + (count ? " (" + count + ")" : ""), "sliders-horizontal")}<button class="primary">${t("Search")}</button></form>
  ${searchTools()}
+ ${quickDeck()}
  ${result.suggestions.length ? '<div class="actions" style="margin:-6px 0 22px"><small>' + L("Suggested fields", "Áreas com termos em comum") + "</small>" + result.suggestions.map((s) => btn("suggest", labelOf(s.name) + " · " + s.count, "", "", s.roles)).join("") + "</div>" : ""}
  ${state.boards.some((b) => b.error) ? "<p>" + L("Some sources failed. ", "Algumas fontes falharam. ") + btn("nav", t("Show details"), "", "text", "sources") + "</p>" : ""}
  <div class="layout"><section><div class="heading"><h2>${L("Job matches", "Vagas encontradas")} <span class="total">${result.items.length}</span></h2><select id="sort" class="sort" aria-label="${t("Sort")}">${options(["Relevância", "Mais recentes", "Maior salário"], sort)}</select></div>
@@ -327,7 +329,7 @@ function card(j) {
    .slice(0, 3)
    .map((t) => badge(t, j.common.includes(t) ? "good" : ""))
    .join("")}</div>
- </div>${view === "track" && j.follow ? " <p>" + L("Follow up ", "Retorno em ") + esc(j.follow.split("-").reverse().join("/")) + "</p>" : ""}</article>`;
+ </div>${fitTip(j)}${view === "track" && j.follow ? " <p>" + L("Follow up ", "Retorno em ") + esc(j.follow.split("-").reverse().join("/")) + "</p>" : ""}</article>`;
 }
 function list() {
   let items = [...(view === "track" ? tracked : result).items];
@@ -394,7 +396,7 @@ function track() {
   return `<div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
 }
 function cv() {
-  return `<div class="stack formpage">${resumePanel()}<div class="heading"><h2>${L("My documents", "Meus documentos")}</h2>${btn("versions", L("Resume history", "Histórico de currículos"), "book-open")}</div>${resumeStyle()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>
+  return `<div class="stack formpage">${resumePanel()}${collectionSummary()}<div class="heading"><h2>${L("My documents", "Meus documentos")}</h2>${btn("versions", L("Resume history", "Histórico de currículos"), "book-open")}</div>${resumeStyle()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>
  <div class="file"><label>${t("Import PDF, DOCX or TXT · up to 6 MB")}<input id="file" type="file" accept=".pdf,.docx,.txt"></label></div>
  ${splitEditor(`<label>${t("Check the extracted text or paste your resume here")}<textarea id="cvText" maxlength="60000" rows="17" placeholder="${t("Name, contact, experience, projects, education and skills…")}">${esc(state.resume)}</textarea></label>`, "cvText")}
  <small>${t("Text stays on this PC. Check the order, name and contact details. Saving turns off automatic applications until you authorize them again.")}</small>
@@ -432,7 +434,9 @@ async function detail(id) {
  ${j.alternative ? info(L("Related title matched via ", "Cargo equivalente encontrado por ") + j.titleHit) : ""}
  ${j.stale || !j.active ? info(t("This listing may be outdated. Check that the role is still open.")) : ""}
  ${j.review ? info(t("Pay is unclear or on another time basis. Check the listing.")) : ""}
- <div class="actions" style="margin:0">${j.url ? link(j.url, t("View original")) : ""}${btn("adapt", t("Tailor resume"), "file-text", "primary")}${btn("follow", t("Track"), "bookmark")}${btn("versions", L("Resume history", "Histórico de currículos"), "book-open", "", j.id)}</div>
+ <div class="actions" style="margin:0">${j.url ? link(j.url, t("View original")) : ""}${btn("adapt", t("Tailor resume"), "file-text", "primary")}${equipped ? btn("originalFile", L("Equipped PDF", "PDF equipado"), "download", "", equipped) : ""}${btn("follow", t("Track"), "bookmark")}${btn("versions", L("Resume history", "Histórico de currículos"), "book-open", "", j.id)}</div>
+ ${state.settings.game ? btn("boss", L("Train for this interview", "Treinar para esta entrevista"), "trophy", "bossBtn", j.id) : ""}
+ ${cards.length > 1 ? comparisonUI(j) : ""}
  <section class="panel"><h3>${j.score == null ? t("Keyword comparison") : j.score + t("% of terms in your resume")}</h3>
  <p>${j.score == null ? t("Add a resume to compare recognized terms.") : t("Your resume mentions ") + j.common.length + t(" of ") + (j.common.length + j.gaps.length) + t(" terms. This percentage does not predict hiring outcomes.")}</p>
  <div class="chips">${(j.common || []).map((t) => badge(t, "good")).join("")}${(j.gaps || []).map((t) => badge(t)).join("")}</div></section>
@@ -629,6 +633,32 @@ async function handle(action, id) {
       $("#paper-" + id + " button").textContent = z ? "100%" : "125%";
       return;
     }
+    case "library":
+      return library();
+    case "equipCV":
+      return equipCV(id);
+    case "switchJob":
+      return equipCV(id, activeJob.id);
+    case "compare":
+      return comparePanel(id);
+    case "tree":
+      return skillTree();
+    case "specialize":
+      return skillTree(id);
+    case "node":
+      return challengeNode(id);
+    case "week":
+      return weeklyPanel();
+    case "notes":
+      return notebook();
+    case "assistant":
+      return assistantPanel();
+    case "boss":
+      return levelsPanel(activeJob);
+    case "levels":
+      return levelsPanel();
+    case "tier":
+      return startTier(Number(id));
     case "practice":
       return practice();
     case "extra":

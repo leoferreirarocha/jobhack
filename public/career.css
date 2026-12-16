@@ -1,0 +1,444 @@
+/* Search equipment and comparison */
+#loadout,
+.vaultEntry,
+.pathHeader,
+.fitTip,
+.duelLine,
+.treeTabs,
+.dojoBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#loadout {
+  margin: 0 0 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 13px;
+  flex-wrap: wrap;
+  background: linear-gradient(100deg, var(--panel), var(--well));
+}
+#loadout label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  min-width: 215px;
+  gap: 12px;
+  white-space: nowrap;
+  color: var(--sub);
+  font-size: 13px;
+}
+#loadout select {
+  min-width: 0;
+  max-width: 370px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  padding: 7px 12px;
+  min-height: 35px;
+  font-size: 14px;
+}
+#loadout button,
+.dojoBar button {
+  min-height: 34px;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+#loadout .openKit {
+  color: var(--pink);
+  border-color: var(--pinkbg);
+  background: var(--pinkbg);
+}
+.kitLogo,
+.vaultEntry > .glyph {
+  color: var(--pink);
+  width: 22px;
+  flex-shrink: 0;
+}
+.fitTip {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.fitTip:empty {
+  display: none;
+}
+.fitTip .text {
+  min-height: 26px;
+  font-size: 12px;
+}
+.fitTip button:first-child:not(:only-child) {
+  color: var(--mint);
+}
+.rankScore,
+.ranked b {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.ranked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 77px;
+  gap: 12px;
+  align-items: center;
+}
+.rankScore {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+  color: var(--mint);
+  font-weight: 800;
+  font-size: 18px;
+}
+.rankScore small {
+  font: 12px var(--mono);
+  white-space: nowrap;
+}
+.fitRail {
+  height: 5px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--soft);
+  margin-top: 5px;
+}
+.fitRail i {
+  display: block;
+  background: linear-gradient(90deg, var(--hot), #ad7aff, var(--mint));
+  height: 100%;
+  transform-origin: left;
+  animation: meter 0.45s;
+}
+.vaultEntry {
+  width: 100%;
+  background: linear-gradient(120deg, var(--pinkbg), var(--well));
+  border: 1px solid var(--line);
+  text-align: left;
+  padding: 13px 16px;
+  gap: 13px;
+}
+.vaultEntry span {
+  display: grid;
+  gap: 4px;
+  flex: auto;
+}
+.vaultEntry b {
+  font: italic 900 30px Barlow;
+  color: var(--pink);
+}
+.libraryGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.documentCard {
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: linear-gradient(140deg, var(--panel), var(--well));
+}
+.documentCard.featured {
+  grid-column: 1/-1;
+  background:
+    linear-gradient(95deg, #180c2b 15%, #240f35ce 60%, #140c2a44),
+    url(/city.png) 76% 55% / cover;
+  color: white;
+}
+.documentCard.featured small {
+  color: #e9dfef;
+}
+.documentCard .heading {
+  font: 700 12px var(--mono);
+  color: var(--pink);
+  letter-spacing: 1px;
+  margin: 0;
+}
+.documentCard.featured .heading {
+  color: #ffd272;
+}
+.documentCard.picked {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 1px var(--mint) inset;
+}
+.documentCard .actions {
+  margin: auto 0 0;
+  gap: 6px;
+}
+.documentCard .actions button {
+  font-size: 13px;
+  padding: 7px;
+  min-height: 35px;
+}
+.documentCard h3 {
+  overflow-wrap: anywhere;
+}
+.dojoBar {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.dojoBar button {
+  flex: 1 0 auto;
+}
+.dojoBar button:first-child {
+  background: var(--pinkbg);
+  color: var(--pink);
+}
+.bossBtn {
+  background: var(--pinkbg);
+  color: var(--pink);
+}
+.pathHeader {
+  padding: 20px 22px;
+  gap: 16px;
+  color: white;
+  min-height: 111px;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, #160829f2, #110928a1 70%, #16112744),
+    url(/city.png) 75% 51% / cover;
+  border-radius: 14px;
+}
+.pathHeader .face,
+.pathHeader > .glyph {
+  width: 61px;
+  height: 61px;
+  flex-shrink: 0;
+  animation: idleSprite 2.2s ease-in-out infinite;
+  color: #ffb8de;
+}
+.pathHeader span,
+.pathHeader b {
+  font: 700 12px var(--mono);
+  color: #ffc4ed;
+  letter-spacing: 1px;
+}
+.pathHeader b {
+  margin-left: auto;
+  background: #120826bd;
+  border: 1px solid #f4bdf273;
+  padding: 7px 10px;
+  border-radius: 7px;
+}
+.pathHeader h2 {
+  font: italic 900 clamp(29px, 3vw, 40px)/1 Barlow;
+  text-transform: uppercase;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.pathHeader small {
+  color: #fff;
+}
+.treeTabs {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.treeTabs button {
+  flex: 1 auto;
+  font-size: 13px;
+  padding: 8px;
+}
+.course {
+  display: grid;
+  gap: 31px;
+  grid-template-columns: repeat(3, 1fr);
+  position: relative;
+  background: radial-gradient(var(--line) 1px, transparent 1.5px) 0 0/13px 13px;
+  padding: 22px 8px;
+}
+.skillNode {
+  position: relative;
+  padding: 20px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  white-space: normal;
+  border: 1px solid var(--pink);
+  box-shadow: 0 0 20px var(--pinkbg);
+  background: linear-gradient(var(--pinkbg), var(--panel));
+}
+.skillNode span {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--pink);
+  color: var(--pink);
+  font: italic 900 24px Barlow;
+  border-radius: 50%;
+  background: var(--bg);
+}
+.skillNode.lit,
+.skillNode.lit span {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.skillNode:disabled {
+  border-color: var(--line);
+  box-shadow: none;
+  background: var(--panel);
+}
+.skillNode:disabled span {
+  border-color: var(--sub);
+  color: var(--sub);
+}
+.skillNode:not(:last-child):after {
+  position: absolute;
+  right: -31px;
+  top: 50%;
+  content: "";
+  width: 30px;
+  height: 3px;
+  background: var(--line);
+}
+.skillNode.lit:after {
+  background: var(--mint);
+  box-shadow: 0 0 12px var(--mint);
+}
+.skillNode:not(:disabled):hover span {
+  animation: jump 0.48s ease-out;
+}
+.weekly {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.weekly summary {
+  color: var(--ink);
+  font-size: 16px;
+}
+.weekly summary .badge {
+  float: right;
+}
+.weekly .stack {
+  margin-top: 13px;
+}
+.tierList {
+  display: grid;
+  gap: 10px;
+}
+.tier {
+  display: flex;
+  gap: 16px;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 14px 18px;
+}
+.tier > strong {
+  font: italic 900 32px Barlow;
+  color: var(--pink);
+}
+.tier > span {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.tier .glyph {
+  color: var(--gold);
+}
+.duelLine {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.duelLine .text {
+  min-height: 28px;
+}
+dialog:has(.arena) .answer {
+  padding: 11px 14px;
+}
+dialog:has(.arena) .stack {
+  gap: 11px;
+}
+.fillSteps {
+  margin: 0;
+  padding-left: 26px;
+  line-height: 1.55;
+}
+.fillSteps li + li {
+  margin-top: 10px;
+}
+@media (max-width: 900px) {
+  #loadout label {
+    flex-basis: calc(100% - 42px);
+  }
+  #loadout select {
+    max-width: none;
+  }
+  #loadout button {
+    flex: auto;
+  }
+}
+@media (max-width: 580px) {
+  #loadout {
+    padding: 10px;
+    gap: 6px;
+  }
+  #loadout label {
+    gap: 8px;
+    font-size: 12px;
+  }
+  #loadout select {
+    font-size: 12px;
+    padding: 7px;
+  }
+  #loadout button {
+    font-size: 12px;
+  }
+  #loadout .kitLogo {
+    display: none;
+  }
+  .libraryGrid,
+  .course {
+    grid-template-columns: 1fr;
+  }
+  .skillNode {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 10px;
+  }
+  .skillNode:after {
+    display: none;
+  }
+  .skillNode small {
+    margin-left: auto;
+  }
+  .course {
+    gap: 10px;
+    padding: 6px;
+  }
+  .ranked {
+    grid-template-columns: 1fr 56px 65px;
+    gap: 6px;
+  }
+  .ranked b {
+    font-size: 13px;
+  }
+  .ranked .badge {
+    white-space: normal;
+  }
+  .pathHeader {
+    padding: 13px;
+    gap: 9px;
+  }
+  .pathHeader h2 {
+    font-size: 25px;
+  }
+  .pathHeader .face,
+  .pathHeader > .glyph {
+    width: 42px;
+    height: 42px;
+  }
+  .vaultEntry {
+    white-space: normal;
+  }
+  .fitTip {
+    justify-content: flex-start;
+  }
+  .ranked button {
+    font-size: 12px;
+    padding: 6px;
+  }
+}

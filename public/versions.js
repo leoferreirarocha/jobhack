@@ -87,6 +87,7 @@ async function snapshot(exporting = false) {
     download: exporting,
   });
   if (exporting) await originalFile(out.num);
+  await refreshDeck();
   if (!field.isConnected) return;
   field.defaultValue = text;
   if ($("#savedNote") && field.value === text)
@@ -104,6 +105,7 @@ function originLabel(v) {
     pending: L("Check delivery", "Verifique o envio"),
     uncertain: L("Uncertain · check email", "Incerto · confira o e-mail"),
     accepted: L("Mail server accepted", "Aceito pelo servidor"),
+    crafted: L("Crafted", "Criado"),
     save: L("Saved", "Salvo"),
     download: L("Exported", "Exportado"),
   }[v];
@@ -157,5 +159,7 @@ async function forgetVersion(num) {
   )
     return;
   await api("forgetVersion", { num });
+  await load();
+  if (view === "explore" || view === "track") render();
   await historyPanel($("#versions").dataset.key);
 }

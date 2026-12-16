@@ -241,13 +241,13 @@ def suggestions(result):
     ]
 
 
-def find(jobs, profile, resume):
+def find(jobs, profile, resume, *, known=None):
     roles, omit, places, extra = [
         terms(profile.get(k, "")) for k in ("roles", "omit", "place", "extra")
     ]
     from .onepage import positive
 
-    mine = set(positive(resume, extra))
+    mine = set(positive(resume, extra) if known is None else known)
     today = date.today()
     days = max(0, int(profile.get("days") or 0))
     threshold = max(0, int(profile.get("minMatch") or 0))

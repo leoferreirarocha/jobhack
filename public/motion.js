@@ -194,7 +194,7 @@ function inventory() {
     L("Inventory", "Inventário"),
     `<div class="stack">${experienceBar()}
  <div class="heading"><h3>${L("Pilot accessories", "Acessórios do piloto")}</h3>${badge(p.inventory.length + " / " + items.length)}</div>
- <div class="gearGrid">${items
+ ${collectionSummary()}<div class="gearGrid">${items
    .map(([key, name, hint]) => {
      const ok = p.inventory.includes(key);
      return `<button data-action="equip" data-id="${key}" class="gearTile" aria-pressed="${o.gear === key}" ${ok ? "" : "disabled"}>${avatar({ ...o, gear: key })}<strong>${name}</strong><small>${ok ? (o.gear === key ? L("Equipped", "Equipado") : L("Equip", "Equipar")) : hint}</small></button>`;
@@ -205,12 +205,14 @@ function inventory() {
 }
 function arena() {
   const p = session,
-    enemy = ["bot", "owl", "ghost"][p.n],
+    enemy = p.boss
+      ? ["fox", "owl", "ghost", "bot"][p.tier - 1]
+      : ["bot", "owl", "ghost"][p.n],
     done = p.combo;
   return `<div class="duel arena"><div class="scoreHud">
  <div>${esc(state.settings.nickname || L("Pilot", "Piloto"))}<div class="power"><b style="width:${((3 - (p.n - p.score)) * 100) / 3}%"></b></div></div>
  <b>${done ? "×" + done + " COMBO" : "VS"}</b>
- <div>${["BYTE", "ECHO", "NOVA"][p.n]}<div class="power"><b style="width:${((3 - p.score) * 100) / 3}%"></b></div></div></div>
+ <div>${p.boss ? "BOSS " + p.tier : ["BYTE", "ECHO", "NOVA"][p.n]}<div class="power"><b style="width:${((3 - p.score) * 100) / 3}%"></b></div></div></div>
  <div class="fighters"><div class="heroSprite">${avatar()}</div><strong>0${p.n + 1}<small>/03</small></strong><div class="rival">${avatar({ avatar: enemy, tint: ["cyan", "gold", "violet"][p.n] })}</div></div><div class="strike"></div></div>`;
 }
 function combat(yes) {

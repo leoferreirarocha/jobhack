@@ -182,10 +182,14 @@ function refreshHud() {
     : L("Enable sound", "Ativar som");
   $("#audio").setAttribute("aria-label", $("#audio").title);
   $("#localData").textContent = L(
-    "Local storage · JobHack 0.10.0 beta",
-    "Dados locais · JobHack 0.10.0 beta",
+    "Local storage · JobHack 0.11.0 beta",
+    "Dados locais · JobHack 0.11.0 beta",
   );
   if ($("#missions")) $("#missions").innerHTML = missionBody();
+  if ($(".missions .playerCard"))
+    $(".missions .playerCard").innerHTML = experienceBar();
+  if ($(".missions .dojoBar"))
+    $(".missions .dojoBar").outerHTML = trainingBar();
 }
 let context, prevXP, rewardTimer;
 function chime(big = false) {
@@ -283,7 +287,7 @@ function missionBody() {
 }
 function missions() {
   if (!state.settings.game) return "";
-  return `<section class="panel missions"><button class="playerCard" data-action="player">${experienceBar()}</button><div class="miniPlay">${btn("practice", L("Duel", "Duelo"), "trophy")}${btn("inventory", L("Inventory", "Inventário"), "star")}</div><div class="rule"></div><div id="missions">${missionBody()}</div></section>`;
+  return `<section class="panel missions"><button class="playerCard" data-action="player">${experienceBar()}</button><div class="miniPlay">${btn("practice", L("Duel", "Duelo"), "trophy")}${btn("inventory", L("Inventory", "Inventário"), "star")}</div>${trainingBar()}<div class="rule"></div><div id="missions">${missionBody()}</div></section>`;
 }
 function playerPanel() {
   const o = state.settings,
@@ -291,7 +295,7 @@ function playerPanel() {
   modal(
     L("Player profile", "Perfil de jogador"),
     `<div class="stack">${experienceBar()}
- <div class="actions playTools">${btn("inventory", L("Inventory", "Inventário"), "star")}${btn("city", L("Career city", "Cidade das carreiras"), "compass")}${btn("practice", L("Interview duel", "Duelo de entrevista"), "trophy", "primary")}</div><form id="character" class="stack">${input(L("Nickname · stays on this PC", "Apelido · fica apenas neste PC"), "nickname", o.nickname, L("Player One", "Jogador 1"), "text", 'maxlength="22"')}
+ ${collectionSummary()}${trainingBar()}<div class="actions playTools">${btn("inventory", L("Inventory", "Inventário"), "star")}${btn("city", L("Career city", "Cidade das carreiras"), "compass")}${btn("practice", L("Interview duel", "Duelo de entrevista"), "trophy", "primary")}</div><form id="character" class="stack">${input(L("Nickname · stays on this PC", "Apelido · fica apenas neste PC"), "nickname", o.nickname, L("Player One", "Jogador 1"), "text", 'maxlength="22"')}
  <div class="faces">${faceNames.map((x, i) => `<label><input name="avatar" type="radio" aria-label="${x}" value="${x}" ${o.avatar === x ? "checked" : ""}>${avatar({ ...o, avatar: x })}</label>`).join("")}</div>
  <div class="swatches">${Object.entries(tint)
    .map(

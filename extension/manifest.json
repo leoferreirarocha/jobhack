@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "JobHack Fill",
+  "description": "Review and fill blank job application fields on the current tab. Never submits the form.",
+  "version": "0.11.0",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_popup": "popup.html", "default_title": "JobHack Fill" }
+}

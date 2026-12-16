@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>JobHack Fill</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <b>JOB<i>HACK</i> / FILL</b><button id="language">PT</button>
+    </header>
+    <h2 id="title"></h2>
+    <p id="intro"></p>
+    <details id="profile">
+      <summary id="summary"></summary>
+      <div id="values"></div>
+      <details>
+        <summary id="importLabel"></summary>
+        <textarea id="transfer" rows="3" spellcheck="false"></textarea
+        ><button id="import"></button>
+      </details>
+      <div class="row">
+        <button id="save"></button><button id="erase"></button>
+      </div>
+      <p id="privacy"></p>
+    </details>
+    <button id="scan" class="primary"></button>
+    <div id="notice" role="status"></div>
+    <section id="preview" hidden>
+      <strong id="site"></strong>
+      <div id="rows"></div>
+      <button class="primary" id="fill"></button>
+    </section>
+    <script src="form.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

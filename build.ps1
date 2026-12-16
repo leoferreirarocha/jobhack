@@ -5,3 +5,8 @@ Set-Location $PSScriptRoot
 if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
 & $Python -m PyInstaller --noconfirm --clean --collect-all pypdfium2_raw --collect-all pypdfium2 --onefile --windowed --name JobHack --icon public/app.ico --add-data "public:public" --distpath $Output --workpath $Work --specpath $PSScriptRoot --log-level WARN app.py
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+$extensionFolder = Join-Path $Output "extension"
+New-Item -ItemType Directory -Path $extensionFolder -Force | Out-Null
+foreach ($asset in "manifest.json","popup.html","popup.css","popup.js","form.js") {
+    Copy-Item -LiteralPath (Join-Path "extension" $asset) -Destination $extensionFolder -Force
+}
