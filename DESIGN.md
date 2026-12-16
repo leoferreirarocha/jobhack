@@ -1,4 +1,4 @@
-# Design decisions for JobHack 0.9
+# Design decisions for JobHack 0.10
 
 ## Start with a job
 
@@ -15,7 +15,7 @@ Barlow Condensed in heavy italic is reserved for short display text. Space Grote
 
 ## Let people set the pace
 
-The game is optional. Selecting a quest leads to the relevant tool. A short practice session uses fictional interview answers with explanations. Users can repeat it without losing points. The activity log stores the day, action type and points. No employer, job title, email address or resume text is needed in that log. Cosmetic rewards unlock at levels 2 and 3. Job search features remain accessible at every level.
+The game is optional. Selecting a quest leads to the relevant tool. A short practice session uses fictional interview answers with explanations. Users can repeat it without losing points. The activity log stores the day, action type and points. No employer, job title, email address or resume text is needed in that log. Color choices unlock at levels 2 and 3. Completing actions and multi-step missions unlocks accessories. The city uses generated geometry, with one WebGL draw call per frame, and a fallback illustration. Job search features remain accessible at every level.
 
 A [meta-analysis of gamification in education](https://link.springer.com/article/10.1007/s11423-023-10337-7) found gains in perceived autonomy and motivation with limited effects on competency. Its population and measures differ from a job search. This informed the decision to make practice optional and keep scores private. Anecdotes in a [community discussion about habit trackers](https://www.reddit.com/r/getdisciplined/comments/1xyhiax/gamified_habit_trackers_what_made_you_quit_the/) suggested testing fatigue from streaks and logging overhead. Each activity pays once per day, with no lost streak and no pressure to send more messages.
 
@@ -23,7 +23,7 @@ The [University of Michigan interview guide](https://careercenter.umich.edu/cont
 
 ## Make feedback useful
 
-The interface pairs visual changes with text. Sound and reward shake require opt-in. The shake applies only to feedback. A reduced-motion preference takes precedence. The light palette and hidden game panels are separate preferences. The draft editor warns before losing an unexported edit. See [Nielsen Norman Group on user control and feedback](https://www.nngroup.com/articles/ten-usability-heuristics/), [W3C on motion from interactions](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions) and [W3C on text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). A complete accessibility audit remains on the [roadmap](ROADMAP.md).
+The interface pairs visual changes with text. New profiles enable interaction sounds and brief shake by default. Both can be disabled. Browser audio starts on interaction. The shake applies only to feedback. A reduced-motion preference takes precedence. The light palette and hidden game panels are separate preferences. The draft editor warns before losing an unexported edit. See [Nielsen Norman Group on user control and feedback](https://www.nngroup.com/articles/ten-usability-heuristics/), [W3C on motion from interactions](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions) and [W3C on text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). A complete accessibility audit remains on the [roadmap](ROADMAP.md).
 
 ## Decide what belongs on the page
 

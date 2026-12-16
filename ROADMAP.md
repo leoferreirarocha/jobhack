@@ -2,6 +2,8 @@
 
 **Success means more relevant conversations and interviews for the time a person spends searching.** These are proposals for a solo developer. Only features described in the [user guide](README.md) are shipped. Keep the core local, free and usable offline with previously downloaded listings. Start with one problem at a time.
 
+**0.10 beta update** · Items 02 and 03 are now available for new job-specific documents. The editor detects page overflow. Identifying the exact paragraph that triggered it is still on the roadmap. Item 29 now includes accessories and daily missions. Backup and restore remain the highest-priority reliability improvement.
+
 ## How to choose the next task
 
 Ask five volunteers to find one plausible role, decide why it is a match, prepare a one-page PDF and track a follow-up. Watch where they hesitate. Ask them to bring a fictional resume. Count completed tasks and record short, anonymous notes with permission. Keep the actual resumes off the issue tracker. Repeat after every two or three changes.
@@ -23,7 +25,7 @@ Effort estimates are planning aids. S means a small change in an existing module
 | 09 | Run browser and unit checks on changes to packaging or shared UI | S | A broken build fails before a public upload. |
 | 10 | Show what changed when a saved search or schedule is edited | S | A user can explain exactly which filters and PDF settings will run. |
 
-**Start with 01, 02 and 03.** A safe backup makes version history less risky. A reliable version history gives the preview a natural save destination.
+**Next up** · Start with 01. New versions contain private PDFs, so recovery and data retention controls are especially useful.
 
 ## Make results worth opening
 

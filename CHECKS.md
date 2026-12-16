@@ -1,0 +1,35 @@
+# 0.10.0 beta · Release checks
+
+Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Documents and delivery
+
+| Feature | What to check |
+| --- | --- |
+| History by job | Save twice, edit, replace the base resume and reopen the first version. The original bytes and style survive. |
+| Archive integrity | A changed file fails verification. Deleting an attachment leaves the duplicate guard in place. Full reset also clears versions. |
+| Live preview | A valid draft renders as a PNG of the generated PDF. Check zoom, rapid edits, overflow and recovery. Check the base editor and individual job editor. |
+| One page | Read the PDF back in order and inspect a rendered sample separately. The check cannot certify third-party hiring systems. |
+| Email queue | Show saved-plan results by eligibility. A selection needs approval and a fresh check. Changed text or location invalidates the old selection. |
+| Scheduled delivery | Check the daily cap, archived attachment bytes, status transitions and duplicate prevention with simulated mail. A timeout after reservation stays uncertain. |
+| Portal handoff | Portal results stay manual. Users can tailor a PDF and follow the original employer link. No hidden submission occurs. |
+
+## Interactions and play
+
+| Feature | Exercise |
+| --- | --- |
+| Defaults | In a new profile, verify dark theme, game panels, motion, sound and shake. Explicit saved preferences persist. |
+| Motion | Check listing entrances, hover lighting, button feedback, the skyline parallax offset and animated progress. |
+| Scrolling story | Switch among three districts. Scrolling a chapter updates the district label, active tab and camera target. |
+| 3D | Use WebGL to render the city, rotate it by dragging, choose a tower via keyboard, then exercise the fallback with WebGL unavailable. |
+| Sound | Check that the audio context runs after an interaction and synthesized oscillators start. Mute controls future cues. System volume is unchanged. |
+| Interview duel | Exercise both a correct and an incorrect answer. Check combo gain and reset, impact motion, explanations and the final result. |
+| Unlocks | Win a crown, equip it, reload, then verify the selected item. A locked item cannot be selected through the settings endpoint. |
+| Multi-step missions | Verify the daily writing bonus and unlocked accessories. Refreshing an action does not multiply its daily reward. |
+| Accessibility | Check light mode, game visibility, disabling sound and animation, OS reduced motion, English and Portuguese, and navigation at 390 px. This is a targeted check, not a full accessibility audit. |
+
+![Fictional interview challenge with original pixel characters](arena.png)
+
+## Distribution
+
+Check clean-profile startup, public source and archive contents, a matching SHA-256 for the public ZIP, launch of the extracted executable and the local HTTP response. No user profiles, test outputs, mail credentials or personal resumes belong in the repository or release assets. Only fictional sample screenshots are used here.
