@@ -1,6 +1,19 @@
-# 0.11.0 beta · Release checks
+# 0.12.0 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Game roles and interview difficulty
+
+Run `node tests/questions.cjs` from the project root. The check loads the same questions as the browser. It compares shortest and longest picks by characters and words against uniform guessing at each answer count. Ties split credit equally. It also checks answer uniqueness and the progression from two through five options.
+
+| Test | Expected result |
+| --- | --- |
+| Four levels | Each level has three rounds. Technical cases differ by seniority and role. Both English and Portuguese have 49 bank entries. |
+| Game queries | Type Portuguese and English role names. Verify description-only engine matches, role boundaries, geography, exclusions and pay constraints. |
+| Source quality | Check studio cards with shared links, incomplete previews, dates, active indie links, duplicates and contractor pools. |
+| Source failures | Retry a transient gateway error once. Honor rate limits and retain stale records after failure. |
+| Mail isolation | A discovery-only job cannot appear in the saved queue. Verify that a game search leaves the plan and source subscriptions unchanged. |
+| Browser | Switch between engine and location shortcuts. Test the evidence filter, source list, return to the earlier search and 390 px layout in Portuguese. |
 
 ## Collection, progress and browser assistant
 

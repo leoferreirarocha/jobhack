@@ -1,4 +1,4 @@
-# JobHack · 0.11.0 beta
+# JobHack · 0.12.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -46,7 +46,7 @@ Open **Inventory** to equip unlocked accessories. A perfect practice match earns
 - Select **Skill tree** and choose development, game design, QA, data or IT support. Each path has three linked questions with an explanation after each attempt. Solving a node for the first time earns 15, 25 or 40 XP. Practicing never adds a skill to your resume.
 - **Career City** grows through five stages. Every 175 XP and every three completed nodes contribute a stage, up to the maximum. Return to the map to see new buildings and infrastructure.
 - **Weekly** counts the most frequent skills in fresh results matching your current filters. On the first visit with usable results each local week, it keeps up to three targets until Monday. Plan an exercise and describe how to check it. Each saved exercise earns 35 XP once. You can revise notes during the week and read earlier entries in the **Practice notebook**.
-- Select **Train for this interview** on a listing to face a boss. Pick one of four difficulties and work through three rounds with two to five choices each. The simulation uses the employer name, role and recognized terms. Five job families have dedicated technical cases. Other roles use general work scenarios. The questions are fictional. A perfect score earns a first-win bonus per job, with additional first-win rewards for higher tiers.
+- Select **Train for this interview** on a listing to face a boss. Pick one of four difficulties and work through three rounds with two to five choices each. The simulation uses the employer name, role and recognized terms. Five job families have dedicated technical cases. Unity and Godot development interviews add engine-specific questions at levels two through four. The 49-question bilingual practice bank covers quick play, skill paths and interview practice. Move from identifying a principle to diagnosing a failure and selecting a controlled experiment. Wrong answers reflect common mistakes, and the order is shuffled. Other roles use general work scenarios. The questions are fictional. A perfect score earns a first-win bonus per job, with additional first-win rewards for higher tiers.
 
 ![Three sequential challenges in the game design path](tree.png)
 
@@ -93,9 +93,23 @@ Use **Equipped PDF** inside the job to download a chosen version. Equipping a do
 
 The extension uses [temporary access to the current tab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It recognizes common Portuguese and English labels for basic contact details, profile links and a professional summary in visible, empty text fields. Embedded frames, unusual controls, file attachments, declarations and submission remain manual.
 
+## Find game jobs
+
+1. Select **Game jobs** under the search box. Choose programming, Unity, Godot, Unreal, design, QA or art and audio. You can also type a role such as `Desenvolvedor Unity`, `Programador de jogos` or `Godot Developer`. The first search checks the game sources if the last check was more than six hours ago. **Refresh studios** checks them on demand.
+2. Keep your current location or select **Brazil**, **Brazil + LATAM + worldwide remote** or **All countries**. A worldwide search can include local roles abroad. Confirm location, employment terms and permission to work with the employer. Existing pay, seniority and work-mode filters still apply.
+3. Check the reason for each result. A match may come from a title, description, related studio role or filtered feed. Select **Title or description only** to hide the last two groups. Use **Previous search** to restore the search you started from.
+
+![Game job shortcuts with fictional sample listings](games.png)
+
+The game index covers 34 employer boards and eight feeds, including five keyword or location queries on [GameJobs.co](https://gamejobs.co/faq). Other sources include [67 Bits](https://www.67bits.com/careers), [Work With Indies](https://www.workwithindies.com/), [Remote Game Jobs](https://remotegamejobs.com/) and [Remote First Jobs](https://remotefirstjobs.com/jobs/game-development). The catalog counts feeds separately. Multiple feeds may point to the same role. JobHack groups duplicate previews and checks the Work With Indies feed against the current board.
+
+**Preview** indicates a partial record. A feed keyword alone contributes no evidence to the match score. Records with a title and no description have no percentage. **Freelance pool** marks an open application for potential projects. Check the original posting before acting, especially for older entries and missing dates. The date a feed was updated may differ from the posting date.
+
+The game search stores additional listings on this device without changing the connected boards or the approved mail plan. Those extra results stay out of automatic email delivery. Connecting a board separately in **Job sources** pauses automatic delivery for review. Feed previews are excluded from application and outreach emails.
+
 ## Search and track
 
-**Job sources → Browse sources** offers 90 boards across Greenhouse, Lever, Ashby and public GitHub communities. Filter by name, region, games or provider. You can also add individual boards using Greenhouse, Lever, Ashby and Workable identifiers. For example, use `linear` for jobs.ashbyhq.com/linear. Connect only sources you need. Public feeds can change, rate-limit or close. Failed refreshes flag cached listings as stale. Existing profiles can add new boards from this catalog.
+**Job sources → Browse sources** offers 122 sources across Greenhouse, Lever, Ashby, Workable, public GitHub communities, studio sites and RSS/Atom feeds. Filter by name, region, games or provider. You can also add individual boards using Greenhouse, Lever, Ashby and Workable identifiers. For example, use `linear` for jobs.ashbyhq.com/linear. Connect only sources you need. Public feeds can change, rate-limit or close. Failed refreshes flag cached listings as stale. Existing profiles can add new boards from this catalog.
 
 Search titles are alternatives separated by commas. **Require all** applies to the full posting. City searches can include remote work in Brazil unless restricted. Salary filters are designed for monthly fixed pay quoted in Brazilian reais. Unclear periods, currencies and contracts require verification. **My jobs** tracks stage, notes and follow-up dates. **Reports** retains the last 50 runs. Use the original posting to confirm requirements and availability.
 
@@ -148,5 +162,7 @@ py -3.14 -m venv .venv
 The build creates `dist\JobHack.exe` and `dist\extension`. Tests use temporary profiles and simulated mail delivery.
 
 Optional browser test on Windows with Microsoft Edge installed. Install Playwright in the same development environment and run `python tests/check_ui.py` from the repository root. It uses a disposable database with fictional jobs, exercises both languages and checks the download flow. Use `python -m playwright install chromium` and `python tests/check_fill.py` for the extension fixture. Playwright is not required by the app.
+
+Run `node tests/questions.cjs` to check both language versions for answer-length bias. Node is only needed for that development check.
 
 Read the [release checklist](CHECKS.md), [visual design and evidence](DESIGN.md), [solo development roadmap](ROADMAP.md), [product research](RESEARCH.md), [original research notes in Portuguese](RESEARCH.pt-BR.md) and [third-party notices](THIRD_PARTY_NOTICES.txt).
