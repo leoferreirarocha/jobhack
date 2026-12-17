@@ -1591,6 +1591,9 @@ body.quiet *::after,
 body.quiet *::before {
   animation: none !important;
   transition: none !important;
+}
+/* Keep structural transforms (map coordinates, icons, centered controls). */
+body.quiet :is(button:active,.card:hover):not(.district) {
   transform: none;
 }
 body.quiet #toast {

@@ -4,7 +4,13 @@ import re
 from datetime import date
 from .matching import fold
 
-STYLE = {"font": "sans", "accent": "navy", "order": "auto", "title": True}
+STYLE = {
+    "font": "sans",
+    "accent": "navy",
+    "order": "auto",
+    "title": True,
+    "layout": "editorial",
+}
 
 
 def preferences(raw):
@@ -12,6 +18,7 @@ def preferences(raw):
     choices = {
         "font": ("sans", "serif", "humanist"),
         "accent": ("navy", "ink", "teal", "berry"),
+        "layout": ("editorial", "classic", "minimal"),
         "order": ("auto", "experience", "education"),
     }
     return {

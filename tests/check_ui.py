@@ -228,6 +228,7 @@ with s.connection() as db:
         click("#paper-draft [data-action=zoomPaper]")
         page.wait_for_selector("#paper-draft.zoomed")
         click("#paper-draft [data-action=zoomPaper]")
+        page.wait_for_selector("#fitResult .dial")
         snap("live")
         field = page.locator("#draft")
         cv = field.input_value()
@@ -375,6 +376,10 @@ with s.connection() as db:
         page.wait_for_selector("#queue")
         assert not page.locator("[data-action=dispatch]").count()
         snap("queue")
+        action("lab-batch")
+        page.locator("[name=batchEntry]").first.check()
+        action("lab-craft")
+        page.wait_for_selector("#batchDone [data-action=originalFile]")
         action("close")
         for v in ("reports", "privacy", "market", "track", "explore"):
             nav(v)
@@ -612,6 +617,75 @@ with s.connection() as db:
         action("close")
         assert not errors, errors
         print("Local packs, studio links, contacts, alerts and duel checks passed")
+        action("map-open")
+        page.wait_for_selector(".traveler")
+        click('dialog [data-action=map-zone][data-id="studio"]')
+        page.wait_for_timeout(650)
+        assert page.evaluate("""() => {
+          const pins = Array.from(document.querySelectorAll(".regionLandmarks > g[transform]"));
+          return pins.length === 6 && new Set(pins.map(p => Math.round(p.getBoundingClientRect().left))).size === 6;
+        }""")
+        snap("map")
+        click('dialog [data-action="map-zone"][data-id="campus"]')
+        assert page.evaluate(
+            "document.querySelector('#station').textContent.includes(activePack('education').name)"
+        )
+        page.set_viewport_size({"width": 390, "height": 850})
+        snap("mobile-map")
+        assert page.locator("dialog").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        action("close")
+        page.set_viewport_size({"width": 1400, "height": 915})
+        action("lab-kit")
+        click('dialog [data-action="lab-add"][data-id="certificate"]')
+        page.fill("[name=itemName]", "Blender design")
+        page.fill("#itemDetail", "Example certification board, 2025")
+        page.check("[name=itemConfirm]")
+        action("lab-create")
+        page.wait_for_selector(".gearRecord")
+        action("lab-toggle")
+        page.wait_for_selector(".gearRecord.active")
+        action("lab-edit")
+        page.fill("#itemDetail", "Example certification board, 2026")
+        page.check("[name=itemConfirm]")
+        action("lab-create")
+        page.wait_for_selector(".gearRecord.active:has-text('2026')")
+        snap("gear-room")
+        action("close")
+        action("detail")
+        action("contact")
+        page.wait_for_selector("#workSample")
+        assert page.locator("#msg").input_value()
+        page.select_option("#purpose", index=1)
+        if page.locator("#workSample option").count() > 1:
+            page.select_option("#workSample", index=1)
+            assert (
+                page.locator("#workSample option").nth(1).inner_text()
+                in page.locator("#msg").input_value()
+            )
+        snap("network")
+        action("close")
+        action("player")
+        action("vault-open")
+        page.fill("[name=savePass]", "synthetic passphrase 14")
+        page.fill("[name=confirmPass]", "synthetic passphrase 14")
+        with page.expect_download() as package:
+            action("vault-save")
+        raw = package.value.path().read_bytes()
+        assert raw.startswith(b"JOBHACK") and b"Example certification" not in raw
+        page.fill("[name=savePass]", "synthetic passphrase 14")
+        page.set_input_files("#saveFile", str(package.value.path()))
+        action("vault-check")
+        page.wait_for_selector("[data-action=vault-apply]")
+        snap("vault")
+        action("vault-apply")
+        page.wait_for_selector('dialog .info:has-text("before-restore-")')
+        assert page.evaluate("state.kit[0].on && !state.plan.send")
+        action("close")
+        print(
+            "Interactive map, equipment, outreach and vault roundtrip passed",
+            flush=True,
+        )
+        assert not errors, errors
         print("Browser checks passed")
     except Exception as exc:
         snap("failed")

@@ -25,7 +25,7 @@ def restricted(job):
 
 
 def contacts(job):
-    if job.get("teaser") or restricted(job):
+    if job.get("portal") or job.get("teaser") or restricted(job):
         return
     for line in job["text"].splitlines():
         if "@" not in line or IGNORE.search(fold(line)):

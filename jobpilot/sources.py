@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from .gamefeeds import read_feed, studio
+from .brazil import board as gupy_board
 
 DEFAULT_BOARDS = {
     "lever:ciandt": "CI&T",
@@ -86,7 +87,7 @@ def listing(source, company, title, location, text, url="", mode="", date="", ke
 
 def fetch(url):
     req = Request(
-        url, headers={"User-Agent": "JobHack/0.13.0", "Accept": "application/json"}
+        url, headers={"User-Agent": "JobHack/0.14.0", "Accept": "application/json"}
     )
     with urlopen(req, timeout=18) as response:
         raw = response.read(20_000_001)
@@ -234,6 +235,7 @@ def workable(slug, name):
 
 
 ADAPTERS = {
+    "gupy": gupy_board,
     "feed": read_feed,
     "studio": studio,
     "workable": workable,

@@ -9,6 +9,7 @@ function resumeStyle() {
       .join("")}</select></label>`;
   return `<section class="panel stack" id="design"><div class="heading"><h3>${L("PDF appearance", "Estilo do PDF")}</h3>${badge("A4 · 1 " + L("page", "página"))}</div>
  <div class="grid">${field("font", L("Typeface", "Fonte"), { sans: "Arial", serif: "Georgia", humanist: "Segoe UI" })}${field("accent", L("Section color", "Cor dos títulos"), { navy: L("Navy", "Azul-marinho"), ink: L("Black", "Preto"), teal: L("Teal", "Verde-petróleo"), berry: L("Burgundy", "Vinho") })}
+ ${field("layout", L("PDF layout", "Modelo do PDF"), { editorial: L("Editorial", "Editorial"), classic: L("Classic", "Clássico"), minimal: L("Minimal", "Minimalista") })}
  ${field("order", L("Section order in drafts", "Ordem nas versões"), { auto: L("Auto · graduation date", "Automática · conclusão do curso"), education: L("Education first", "Formação primeiro"), experience: L("Experience first", "Experiência primeiro") })}
  <label class="check"><input type="checkbox" data-style="title" ${s.title ? "checked" : ""}>${L("Include a short role title in drafts", "Incluir cargo curto nas versões")}</label></div>
  <div id="swatch"></div><small>${L("Saved locally. Auto puts recent education before work experience. Save your plan again to use the new style for scheduled applications.", "Salvo neste PC. Formação recente vem antes da experiência no modo automático. Salve a rotina novamente para aplicar o estilo aos envios agendados.")}</small><span role="status" id="styleStatus"></span></section>`;

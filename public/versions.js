@@ -69,6 +69,7 @@ function editorDraft(d, job, title, notes = "") {
     title,
     `<div class="stack workbench">
  ${notes}
+ ${d.analysis ? `<section id="fitResult">${fitDisplay(d.analysis)}</section>` : ""}
  ${splitEditor(`<label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-version-job="${esc(job)}" data-style="${esc(JSON.stringify(d.style))}" rows="18" maxlength="65000">${esc(d.text)}</textarea></label>`, "draft")}
  <div class="actions mainTools">${job ? btn("saveVersion", L("Save version", "Salvar versão"), "bookmark", "primary") : ""}${btn("pdf", t("Download PDF"), "download", job ? "" : "primary")}${btn("txt", L("Download TXT", "Baixar TXT"), "file-text")}${job ? btn("versions", L("History", "Histórico"), "book-open", "", job) : ""}${btn("original", L("Compare base", "Ver currículo base"), "book-open")}</div>
  <small>${job ? L("PDF downloads also save a private copy for this job. Autopilot follows its saved plan.", "Baixar o PDF também guarda uma cópia privada para esta vaga. A rotina usa o plano salvo.") : ""}</small>
@@ -76,6 +77,10 @@ function editorDraft(d, job, title, notes = "") {
  </div>`,
   );
   refreshPaper("draft", 0);
+  if (d.analysis) {
+    liveFit(d);
+    playFX("book");
+  }
 }
 async function snapshot(exporting = false) {
   const field = $("#draft"),

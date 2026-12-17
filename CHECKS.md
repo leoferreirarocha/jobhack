@@ -1,6 +1,10 @@
-# 0.13.0 beta · Release checks
+# 0.14.0 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Career map, resumes and delivery
+
+Run `python -m unittest tests.test_station` for encrypted cross-profile restores, wrong passwords, tampering, invalid links, duplicate protection, career gear, one-page templates, area filters, job details and an approved snapshot tested with a fake mail transport. The browser test also checks that each map landmark stays in its own position with motion disabled. Read the simulated message, inspect one private batch and test the backup restore in a disposable profile. Check geometry on 390 px and desktop widths.
 
 ## Career packs and local tools
 

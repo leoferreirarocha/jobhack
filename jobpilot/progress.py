@@ -71,6 +71,7 @@ def award(db, key):
         )
     }
     for name, needed, bonus in [
+        ("route", {"save", "draft", "audit", "practice"}, 35),
         ("craft", {"draft", "archive", "audit"}, 30),
         ("scout", {"save", "search"}, 15),
         ("ready", {"practice", "follow"}, 25),

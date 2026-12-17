@@ -1,0 +1,540 @@
+.scene .mapCTA {
+  border-color: #83eaff88;
+}
+.mapCTA i {
+  color: #84f7ff;
+}
+.skyActions {
+  gap: 9px;
+}
+.routeStrip {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  flex-wrap: wrap;
+  padding: 10px;
+  background: linear-gradient(100deg, var(--pinkbg), var(--panel) 30%);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.board > .routeStrip {
+  margin: -10px 0 22px;
+}
+.routeStrip > div {
+  display: grid;
+  align-content: center;
+  padding: 0 12px;
+  gap: 4px;
+}
+.routeStrip > div span,
+.fitCopy > small,
+.stationInfo small {
+  font: 700 11px var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--pink);
+}
+.routeStrip > div b {
+  font: 700 13px var(--mono);
+}
+.routeStrip button {
+  position: relative;
+  flex: 1;
+  font-size: 13px;
+  min-height: 40px;
+  padding: 6px;
+  gap: 10px;
+  background: var(--well);
+  white-space: normal;
+}
+.routeStrip button span {
+  color: var(--sub);
+  font: 700 12px var(--mono);
+}
+.routeStrip button.passed {
+  background: var(--green);
+  color: var(--mint);
+  border-color: transparent;
+}
+.routeStrip .passed span {
+  color: var(--mint);
+}
+.routeStrip button:hover {
+  border-color: var(--pink);
+  background: var(--pinkbg);
+  color: var(--ink);
+}
+dialog:has(.atlasView) {
+  width: min(1050px, 96vw);
+  max-height: 95dvh;
+}
+.atlasView {
+  gap: 12px;
+}
+.overworld {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 5/2;
+  border-radius: 16px;
+  border: 1px solid #635591;
+  background: #161336;
+  overflow: hidden;
+}
+.regionLandmarks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.overworld .district {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 24%;
+  width: 17%;
+  border: none;
+  background: none;
+  padding: 0;
+  min-width: 0;
+}
+.district span {
+  position: absolute;
+  top: 78%;
+  background: #161233f2;
+  color: #eeeaff;
+  border: 1px solid var(--tone);
+  border-radius: 6px;
+  padding: 5px 9px;
+  white-space: nowrap;
+  box-shadow: 0 4px 15px #0d0b2c9e;
+  font:
+    700 14px Space,
+    sans-serif;
+}
+.district[aria-pressed="true"] span,
+.district:hover span,
+.district:focus-visible span {
+  background: var(--tone);
+  color: #0c0920;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+.traveler {
+  position: absolute;
+  transform: translate(-50%, -140%);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px #110a29);
+  width: clamp(26px, 4vw, 43px);
+  height: auto;
+}
+.traveler .face {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #110e29;
+  border: 2px solid #ffe8fc;
+  box-shadow: 0 0 15px #ff55aa80;
+  border-radius: 10px;
+}
+.traveler:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #fff3fa;
+}
+.stationBox {
+  display: grid;
+  gap: 12px;
+}
+.stationTabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.stationTabs button {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: normal;
+}
+.stationTabs button.selected {
+  background: var(--tone);
+  color: #130f21;
+  border-color: transparent;
+}
+.stationInfo {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 20px;
+  align-items: center;
+  padding: 14px;
+  background: var(--well);
+  border-radius: 12px;
+}
+.stationInfo h3 {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+  margin: 6px 0 0;
+}
+.stationInfo .mapSkills small {
+  letter-spacing: 0;
+  color: var(--ink);
+  font:
+    600 13px Space,
+    sans-serif;
+}
+.mapSkills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.mapSkills > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.mapSkills > div > div {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+.mapSkills span,
+.radarBar span {
+  background: var(--line);
+  flex: 1;
+  height: 7px;
+  border-radius: 3px;
+}
+.mapSkills .earned {
+  background: var(--tone);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--tone) 30%, transparent);
+}
+.stationBox .actions,
+.atlasView .actions {
+  margin: 0;
+}
+.gearCells {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 7px;
+}
+.gearCells span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1/1;
+  background: var(--panel);
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--sub);
+  font: 600 13px var(--mono);
+}
+.gearCells span.filled {
+  background: var(--pinkbg);
+  border: 1px solid var(--pink);
+  color: var(--pink);
+  box-shadow: inset 0 0 15px #ff55aa24;
+}
+.gearRecord,
+.pilotOption,
+.pilotHud {
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: var(--well);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.gearRecord.active {
+  border-color: var(--pink);
+}
+.gearRecord .actions,
+.gearRecord p {
+  margin: 6px 0 0;
+}
+.gearRecord b {
+  display: block;
+  margin-top: 3px;
+}
+.pilotOption:has(:checked) {
+  border-color: var(--pink);
+}
+.pilotOption p {
+  font-size: 14px;
+  margin: 10px 0;
+}
+.pilotOption .chips {
+  margin-bottom: 6px;
+}
+.radarBar {
+  display: flex;
+  gap: 4px;
+  margin: 14px 0;
+}
+.radarBar span {
+  height: 10px;
+  background: var(--mint);
+}
+.radarBar span:nth-child(2) {
+  background: var(--pink);
+}
+.radarBar span:last-child {
+  background: var(--gold);
+}
+.pilotHud > button {
+  margin-top: 10px;
+}
+#batchSelect {
+  display: grid;
+  gap: 10px;
+  max-height: 35vh;
+  overflow: auto;
+  padding: 10px;
+}
+#batchSelect .check {
+  align-items: flex-start;
+}
+#fetchBatch progress {
+  width: 100%;
+  accent-color: var(--pink);
+}
+.indexBar {
+  margin-bottom: 20px;
+}
+.fitMeter {
+  display: flex;
+  gap: 17px;
+  align-items: center;
+  padding: 14px 19px;
+  border-radius: 16px;
+  background: linear-gradient(115deg, var(--pinkbg), var(--well) 65%);
+  border: 1px solid var(--line);
+}
+.dial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 76px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--pink) var(--amount), var(--line) 0);
+  box-shadow: 0 0 16px #ff55aa15;
+}
+.dial strong {
+  background: var(--well);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 83%;
+  aspect-ratio: 1;
+  font: 700 19px var(--mono);
+}
+.fitCopy {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.fitCopy b {
+  font-size: 20px;
+}
+.fitCopy.nextMove {
+  padding-left: 18px;
+  margin-left: auto;
+  border-left: 1px solid var(--line);
+  max-width: 42%;
+}
+.fitCopy > span {
+  font-size: 13px;
+  color: var(--sub);
+}
+.readout {
+  margin-top: 7px;
+  font-size: 13px;
+}
+.readout summary {
+  cursor: pointer;
+  color: var(--sub);
+  font-weight: 600;
+}
+.readout p {
+  font-size: 14px;
+}
+.proofRow {
+  display: grid;
+  grid-template-columns: minmax(105px, 24%) 1fr;
+  gap: 9px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.proofRow .badge {
+  white-space: normal;
+  justify-self: start;
+}
+.pendingFit {
+  opacity: 0.6;
+}
+#workSample {
+  max-width: 100%;
+  min-width: 0;
+}
+dialog .grid:has(#workSample) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 850px) {
+  .routeStrip button {
+    flex: 1 0 35%;
+  }
+  .routeStrip > div {
+    flex-basis: 100%;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .stationInfo {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .overworld {
+    min-height: 240px;
+  }
+  .district span {
+    font-size: 12px;
+  }
+  .traveler {
+    transform: translate(-50%, -128%);
+  }
+}
+@media (max-width: 620px) {
+  .skyActions {
+    gap: 6px;
+  }
+  .skyActions .cityBtn {
+    padding: 6px;
+    gap: 5px;
+  }
+  .skyActions .cityBtn i {
+    display: none;
+  }
+  .fitMeter {
+    padding: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .fitCopy.nextMove {
+    margin: 0;
+    max-width: none;
+    border-left: none;
+    padding: 6px 0 0;
+  }
+  .fitCopy b {
+    font-size: 15px;
+  }
+  .dial {
+    width: 56px;
+  }
+  .dial strong {
+    font-size: 15px;
+  }
+  dialog:has(.atlasView) .inside {
+    padding: 10px;
+  }
+  .atlasView {
+    gap: 10px;
+  }
+  .overworld {
+    min-height: 200px;
+  }
+  .district span {
+    font-size: 11px;
+    padding: 4px 5px;
+  }
+  .stationTabs button {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .stationInfo {
+    padding: 9px;
+  }
+  .mapSkills {
+    gap: 8px;
+  }
+  .stationInfo .mapSkills small {
+    font-size: 12px;
+  }
+  dialog .grid:has(#workSample) {
+    grid-template-columns: 1fr;
+  }
+  .routeStrip button {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.quiet) .travel {
+    animation: travelLine 4s linear infinite;
+  }
+  body:not(.quiet) .traveler {
+    transition:
+      top 0.55s cubic-bezier(0.22, 0.61, 0.36, 1),
+      left 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  body:not(.quiet) .traveler .face {
+    animation: floatPin 2s ease-in-out infinite;
+  }
+  body:not(.quiet) .district span {
+    transition:
+      transform 0.25s,
+      box-shadow 0.25s;
+  }
+  body:not(.quiet) .district:hover span {
+    transform: translateY(-4px);
+  }
+  body:not(.quiet) :is(.stationInfo, .gearRecord.active, .fitMeter, .pilotHud) {
+    animation: appearPanel 0.36s ease both;
+  }
+  body:not(.quiet)
+    :is(.radarBar, .mapSkills > div > div, .routeStrip .passed span) {
+    animation: scanBar 0.55s ease both;
+    transform-origin: left;
+  }
+  body:not(.quiet) .dial {
+    animation: popRing 0.5s cubic-bezier(0.25, 0.95, 0.38, 1.25);
+  }
+  body:not(.quiet) .mapCTA {
+    animation: lightUp 3s ease-in-out infinite;
+  }
+}
+@keyframes travelLine {
+  to {
+    stroke-dashoffset: -68;
+  }
+}
+@keyframes lightUp {
+  50% {
+    box-shadow:
+      inset 0 0 12px #62eeff30,
+      0 0 16px #79defd35;
+  }
+}
+@keyframes floatPin {
+  50% {
+    translate: 0 -4px;
+  }
+}
+@keyframes appearPanel {
+  from {
+    opacity: 0.2;
+    translate: 0 8px;
+  }
+}
+@keyframes scanBar {
+  from {
+    scale: 0.15 1;
+  }
+}
+@keyframes popRing {
+  from {
+    rotate: -30deg;
+    scale: 0.8;
+  }
+}

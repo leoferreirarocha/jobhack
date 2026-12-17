@@ -31,7 +31,7 @@ async function switchLanguage() {
 function resumePanel() {
   return `<section class="studio panel"><div><span class="eyebrow">${L("RESUME STUDIO", "ESTÚDIO DE CURRÍCULO")} · A4</span><h2>${L("One page, tailored to your next role", "Uma página para o seu próximo cargo")}</h2>
   <p>${L("Choose a posting or use the most frequent requirements in your search. Review the edits before exporting.", "Escolha uma vaga ou use os requisitos mais frequentes da busca. Revise as alterações antes de exportar.")}</p>
-  <div class="actions">${state.resume ? btn("fitCV", L("Create a version", "Criar versão"), "sparkles", "primary") : info(L("Start by saving your resume below.", "Comece salvando o currículo abaixo."))}${btn("manual", t("Paste listing"), "plus")}</div></div>
+  <div class="actions">${state.resume ? btn("fitCV", L("Create a version", "Criar versão"), "sparkles", "primary") : info(L("Start by saving your resume below.", "Comece salvando o currículo abaixo."))}${btn("manual", t("Paste listing"), "plus")}${btn("lab-kit", L("Equipment", "Equipamento"), "star")}</div></div>
   <div aria-hidden="true" class="paper"><b></b><i></i><i></i><b></b><i></i><i></i><i></i><b></b><i></i><i></i></div></section>`;
 }
 function resumeOptions() {
@@ -101,7 +101,13 @@ function catalog(initial = "all") {
   modal(
     L("Connect more sources", "Conectar mais fontes"),
     `<form id="connect" class="stack">
- <div class="row"><select id="pack"><option value="all">${L("All sources", "Todas as fontes")}</option><option value="games">Games</option><option value="br">${L("Brazil", "Brasil")}</option><option value="feed">RSS / Atom</option><option value="workable">Workable</option><option value="ashby">Ashby</option><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option></select>
+ <div class="row"><select id="pack"><option value="all">${L("All sources", "Todas as fontes")}</option><option value="gupy">Gupy · Brasil</option>${Object.keys(
+   state.brazil,
+ )
+   .map((k) => `<option value="${k}">${sectorName(k)}</option>`)
+   .join(
+     "",
+   )}<option value="games">Games</option><option value="br">${L("Brazil", "Brasil")}</option><option value="feed">RSS / Atom</option><option value="workable">Workable</option><option value="ashby">Ashby</option><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option></select>
  <input id="boardQuery" placeholder="${t("Company")}"></div>
  <div class="row"><button type="button" id="visible">${L("Select visible", "Marcar visíveis")}</button><button type="button" id="clearBoards">${L("Clear", "Limpar")}</button>
  <button class="primary" id="applyBoards"></button></div>
@@ -110,7 +116,7 @@ function catalog(initial = "all") {
   const picks = [...dialog.querySelectorAll('[name="ids"]')];
   const packs = {
     games: { test: (key) => Object.hasOwn(state.studios, key) },
-    br: /studio:67bits|feed:brazil|lever:fanatee|community:|ciandt|quintoandar|gympass|vtex|stone|inter$|wildlife|xpinc|jusbrasil|c6bank|bees|agibank|ebanx|bancopan|ifoodcarreiras|doordashinternational|sumup|brex/i,
+    br: /gupy:|studio:67bits|feed:brazil|lever:fanatee|community:|ciandt|quintoandar|gympass|vtex|stone|inter$|wildlife|xpinc|jusbrasil|c6bank|bees|agibank|ebanx|bancopan|ifoodcarreiras|doordashinternational|sumup|brex/i,
   };
   function update() {
     const pack = $("#pack").value,
@@ -118,9 +124,11 @@ function catalog(initial = "all") {
     for (const box of picks)
       box.parentElement.hidden = !(
         (pack === "all" ||
-          (packs[pack]
-            ? packs[pack].test(box.value)
-            : box.value.startsWith(pack + ":"))) &&
+          (state.brazil[pack]
+            ? state.brazil[pack].includes(box.value)
+            : packs[pack]
+              ? packs[pack].test(box.value)
+              : box.value.startsWith(pack + ":"))) &&
         box.parentElement.textContent.toLowerCase().includes(q)
       );
     const n = picks.filter((x) => x.checked).length;
@@ -154,13 +162,6 @@ function introduction(j) {
     subject: L("Question about ", "Uma pergunta sobre ") + j.title,
     body,
   };
-}
-function contact() {
-  const j = activeJob;
-  modal(
-    t("First contact"),
-    `<div class="stack"><p>${L("Add a real achievement before reaching out.", "Mencione uma entrega real antes de escrever.")}</p><textarea id="msg" rows="8">${esc(introduction(j).body)}</textarea><div class="actions">${btn("copy", L("Copy message", "Copiar mensagem"), "copy", "primary")}${btn("nav", L("Outreach", "Contatos"), "mail", "", "outreach")}${btn("detail", L("Back", "Voltar"), "", "", j.id)}</div></div>`,
-  );
 }
 function outreach() {
   return `<div class="stack formpage"><section class="panel"><h2>${L("Reach hiring teams", "Fale com as equipes de recrutamento")}</h2>

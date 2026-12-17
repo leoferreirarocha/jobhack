@@ -16,17 +16,18 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 from .matching import ALIASES, fold, skills
+from .proof import ACTION, SPECIFIC
 from .structure import clean_title, parse, preferences, section_name
 
 HEADINGS = {
     "summary": "summary|professional summary|professional profile|resumo de qualificações|síntese profissional|apresentação|profile|about|about me|career summary|resumo|resumo profissional|perfil|perfil profissional|sobre mim|sobre",
     "target": "objective|career objective|target role|objetivo|objetivo profissional|cargo desejado",
-    "experience": "experience|professional experience|work experience|relevant experience|employment|employment history|work history|experiência|experiências|experiência profissional|experiências profissionais|experiencia de trabalho|experiencia profissional relevante|experiencia relevante|historico de trabalho|histórico profissional",
-    "skills": "technical skills|skills|key skills|skills and tools|technologies|core competencies|tools|competências|competências técnicas|tecnologias|habilidades|habilidades técnicas|conhecimentos|ferramentas|destaques do currículo",
+    "experience": "experience|professional experience|work experience|relevant experience|employment|employment history|work history|career history|work background|professional background|trajetória profissional|atuação profissional|experiência|experiências|experiência profissional|experiências profissionais|experiencia de trabalho|experiencia profissional relevante|experiencia relevante|historico de trabalho|histórico profissional",
+    "skills": "technical skills|skills|key skills|skills and tools|technologies|core competencies|tools|competências|competências técnicas|tecnologias|habilidades|habilidades técnicas|conhecimentos|ferramentas|habilidades e competências|conhecimentos técnicos|principais competências|core skills|expertise|technical expertise|areas of expertise|destaques do currículo",
     "projects": "projects|selected projects|personal projects|portfolio|projetos|projetos pessoais|projetos em destaque|projetos selecionados|projetos profissionais|projetos relevantes|relevant projects|portfólio",
-    "education": "education|academic background|education and training|formação e cursos|qualifications|formação|formação acadêmica|educação|escolaridade",
-    "languages": "languages|language skills|idiomas|línguas",
-    "other": "certificates|certifications|awards|courses|certificações|certificados|cursos|cursos complementares|volunteering|voluntariado|publications|additional information|informações adicionais",
+    "education": "education|academic background|education and training|academic qualifications|academic history|formação superior|formação e cursos|qualifications|formação|formação acadêmica|educação|escolaridade",
+    "languages": "languages|language skills|idiomas|línguas|foreign languages|línguas estrangeiras",
+    "other": "certificates|certifications|awards|courses|certificações|certificados|cursos|licenças e certificados|licenças e certificações|licenses & certifications|licenses and certifications|professional development|cursos complementares|volunteering|voluntariado|publications|additional information|informações adicionais",
 }
 SECTIONS = {fold(t): k for k, names in HEADINGS.items() for t in names.split("|")}
 BULLET = re.compile(r"^(?:[•●▪·◦‣]|[-*–]\s)\s*")
@@ -126,6 +127,16 @@ def measure(lines, size, gap, style=None):
             font, pt, color = normal, size, "#252935"
         width = WIDTH - 2 * MARGIN - indent
         chunks = simpleSplit(line, font, pt, width)
+        # Keep the last two or three words together on a short final line.
+        if len(chunks) > 1 and len(chunks[-1]) < 15:
+            words = chunks[-2].split()
+            while len(words) > 3 and len(chunks[-1]) < 18:
+                candidate = words[-1] + " " + chunks[-1]
+                if pdfmetrics.stringWidth(candidate, font, pt) > width:
+                    break
+                chunks[-1] = candidate
+                words.pop()
+                chunks[-2] = " ".join(words)
         for n, chunk in enumerate(chunks):
             if pdfmetrics.stringWidth(chunk, font, pt) > width + 0.1:
                 return None
@@ -170,11 +181,29 @@ def export_pdf(text, style=None):
         page = Canvas(output, pagesize=A4, pageCompression=1, invariant=1)
         page.setTitle("Resume")
         page.setAuthor("")
+        design = preferences(style)
+        if design["layout"] == "editorial":
+            page.setFillColor(
+                {
+                    "navy": "#174475",
+                    "ink": "#212121",
+                    "teal": "#006859",
+                    "berry": "#85205a",
+                }[design["accent"]]
+            )
+            page.rect(MARGIN, HEIGHT - 27, 48, 3, fill=1, stroke=0)
         for x, y, line, font, size, color, rule in rows:
-            if rule:
+            if rule and design["layout"] != "minimal":
                 page.setStrokeColor("#c1c6ce")
                 page.setLineWidth(0.6)
-                page.line(MARGIN, y + size + 3, WIDTH - MARGIN, y + size + 3)
+                if design["layout"] == "editorial":
+                    edge = x + pdfmetrics.stringWidth(line, font, size) + 12
+                    if edge < WIDTH - MARGIN:
+                        page.line(
+                            edge, y + size * 0.36, WIDTH - MARGIN, y + size * 0.36
+                        )
+                else:
+                    page.line(MARGIN, y + size + 3, WIDTH - MARGIN, y + size + 3)
             page.setFillColor(color)
             page.setFont(font, size)
             page.drawString(x, y, line)
@@ -274,7 +303,7 @@ def _tailor(resume, target, market, lang, style):
                 or re.search(
                     r"\b(developer|designer|engineer|analyst|manager|programmer|"
                     r"desenvolvedora?|engenheir[oa]|analista|programadora?|gerente|"
-                    r"specialist|especialista|diretora?|coordenadora?)\b",
+                    r"specialist|especialista|diretora?|coordenadora?|professora?|docente|teacher|artist|artista|advogad[oa]|lawyer|enfermeir[oa]|nurse|recepcionista|vendedora?|consultora?|pesquisadora?|cientista|assistente|auxiliar)\b",
                     fold(row),
                 )
             )
@@ -300,7 +329,31 @@ def _tailor(resume, target, market, lang, style):
         ranked = order + sorted(
             extra, key=lambda k: (fold(inventory).find(fold(extra[k])), k)
         )
-        labels = [pool[k] for k in dict.fromkeys(ranked) if k not in language_keys][:14]
+        # Preserve level qualifiers such as basic SQL as well as niche tools.
+        labels = []
+        phrases = [p.strip(" -") for p in re.split(r"[,|;•\n]", inventory)]
+        fragments = {p: set(positive(p, weights)) for p in phrases if 1 < len(p) <= 42}
+        for k in dict.fromkeys(ranked):
+            if k in language_keys:
+                continue
+            original = next(
+                (p for p, keys in fragments.items() if keys == {k}), pool[k]
+            )
+            if fold(original) not in {fold(v) for v in labels}:
+                labels.append(original)
+            if len(labels) == 14:
+                break
+        for phrase in fragments:
+            if len(labels) >= 14:
+                break
+            if (
+                len(phrase) <= 30
+                and len(phrase.split()) <= 4
+                and not skills(fold(phrase))
+                and positive(phrase, [phrase])
+                and fold(phrase) not in {fold(v) for v in labels}
+            ):
+                labels.append(phrase)
         if labels:
             labels[0] = labels[0][0].upper() + labels[0][1:]
             sections = [section for section in sections if section[1] != "skills"]
@@ -372,10 +425,18 @@ def _tailor(resume, target, market, lang, style):
             if isbullet:
                 group["bullets"].append(line)
 
+    @lru_cache(maxsize=1024)
+    def terms_on_line(line):
+        return frozenset(positive(line, weights)).intersection(weights)
+
+    @lru_cache(maxsize=512)
     def score(line):
-        found = positive(line, weights)
-        return sum(weights[k] for k in matches if k in found) + (
-            0.3 if re.search(r"\d[%+]|\b\d+\s+\w+", line) else 0
+        found = terms_on_line(line)
+        relevance = sum(weights[k] ** 0.75 for k in matches if k in found)
+        return (
+            relevance
+            + 0.42 * bool(SPECIFIC.search(line))
+            + 0.22 * bool(ACTION.search(fold(line)))
         )
 
     candidates = []
@@ -392,12 +453,13 @@ def _tailor(resume, target, market, lang, style):
         }.get(g["kind"], 1)
         # Reserve space for a first entry in each section before filling by relevance.
         for n, line in enumerate(g["bullets"] or g["head"]):
+            context = score(" ".join(g["head"])) if g["bullets"] and n == 0 else 0
             first = not n and (not idx or groups[idx - 1]["index"] != g["index"])
             rank = (
                 2
                 if first and g["kind"] in ("education", "experience", "skills")
                 else int(first),
-                score(line) + priority + (0.5 if not n else 0),
+                score(line) + context + priority + (1.5 if not n else 0),
                 -idx,
                 -n,
             )
@@ -419,12 +481,32 @@ def _tailor(resume, target, market, lang, style):
     chosen = defaultdict(list)
     if not measure(intro, 10, 2.6, style):
         raise ValueError(TOO_LONG)
-    for _, idx, n in sorted(candidates, reverse=True)[:280]:
+    # Cover more distinct requirements before repeating similar examples.
+    # This affects selection only. Role dates and project ownership stay in source order.
+    covered = set()
+    pending = sorted(candidates, reverse=True)[:280]
+
+    def value(candidate):
+        (tier, points, role, bullet), index, slot = candidate
+        group = groups[index]
+        if group["kind"] in ("experience", "projects") and group["bullets"]:
+            fresh = terms_on_line(group["bullets"][slot]) - covered
+            points += sum(weights[key] ** 0.75 for key in sorted(fresh))
+        return tier, points, role, bullet
+
+    while pending:
+        winner = max(pending, key=value)
+        pending.remove(winner)
+        _, idx, n = winner
         chosen[idx].append(n)
         if not measure(compose(chosen), 10, 2.6, style):
             chosen[idx].pop()
             if not chosen[idx]:
                 del chosen[idx]
+        elif (
+            groups[idx]["kind"] in ("experience", "projects") and groups[idx]["bullets"]
+        ):
+            covered.update(terms_on_line(groups[idx]["bullets"][n]))
     final = compose(chosen)
     if candidates and not chosen:
         raise ValueError(TOO_LONG)

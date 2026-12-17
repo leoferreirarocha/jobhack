@@ -1,5 +1,20 @@
 # Extending JobHack
 
+## Pick the smallest module to change
+
+| Change | Files and contracts |
+| --- | --- |
+| Map art or paths | Edit `public/regions.js`. Each district has a stable ID, coordinates in percent, a color, career keys and an SVG landmark. New careers fall back to Crossroads. `public/expedition.js` draws the scene and connects stations to real tools. The 3D city lives separately in `world.js`. |
+| Art direction | `public/station.css` owns the map, item slots, progress and evidence gauges. Preserve the SVG coordinates in reduced motion. Replace local images under `public/` at the same relative URL. Keep artwork and currentColor icons local. Avoid external fonts or trackers. |
+| Daily route | Keep the four action IDs in `journey` aligned with the award rule in `jobpilot/progress.py`. Completing actions outside the map counts. Duplicate actions cannot grant the bonus twice on the same day. |
+| Equipment | `public/equipment.js` edits confirmed entries. `jobpilot/workkit.py` owns career scoping, deduplication, relevance checks and source version selection. A plan gets its own copy. Never derive resume claims from XP or a job description. |
+| Job-specific PDF | `jobpilot/fit.py` defines weights and returns matched source excerpts. `proof.py` contains the action and number patterns. `structure.py` parses sections, `onepage.py` chooses achievements and renders a single page. The score excludes the generated headline. Edit `public/studio-lab.js` to change the live explanation. |
+| Pilot and outreach | `public/pilot.js` handles previews and local draft batches. `dispatch.js` handles the queue. `jobpilot/service.py` rechecks the approved snapshot in the delivery cycle. `delivery.py` retains the final eligibility rules. `public/network.js` builds company searches and editable messages. Keep address discovery and delivery separate. |
+| Brazil | Add a public employer subdomain and display name to `GROUPS` in `jobpilot/brazil.py`. Add a label to `sectorName` for a new group. The catalog is generated automatically. The adapter reads the public index and then a selected posting, reusing unchanged details up to 12 hours on refresh. Changes to the public HTML may require updating `page`. Keep the portal flag and add an offline fixture. |
+| Portable saves | `public/vault.js` owns export, preview and confirmation. `jobpilot/vault.py` exports only listed tables and keys. A schema change requires a migration and compatibility tests for prior saves. Use disposable databases only. |
+
+The .jhs v1 format authenticates the magic number, random 16-byte salt and 12-byte nonce as associated data. Each save uses a new salt and nonce. The app derives a 32-byte key with [Argon2id](https://cryptography.io/en/latest/hazmat/primitives/key-derivation-functions/) using 64 MiB, three iterations and four lanes. It encrypts compressed JSON with [AES-GCM](https://cryptography.io/en/latest/hazmat/primitives/aead/). Decryption checks authentication before bounded decompression. Import validates data and stored PDF checksums, binds confirmation to the selected file and replaces character tables in a transaction. There is no password recovery. Treat backups as private even when encrypted. This mechanism does not encrypt the active SQLite database.
+
 ## Add a career without editing the scoring engine
 
 A career is a bilingual pack registered in one of the `public/fields-*.js` files. Copy a block such as `education`, change its permanent lowercase ID and author three units. To use a separate file, load it after `professions.js` and before `paths.js` in `public/index.html`. Include the file name in the form `fields-name.js` so the catalog test discovers it automatically. All public assets are bundled by the Windows build.

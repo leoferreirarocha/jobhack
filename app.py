@@ -12,6 +12,7 @@ from threading import Thread
 from urllib.parse import unquote, urlsplit
 
 from jobpilot.archive import preview
+from jobpilot import vault
 from jobpilot.documents import MAX_FILE, export_pdf, extract
 from jobpilot.service import Service, encode
 
@@ -32,7 +33,14 @@ class Page(BaseHTTPRequestHandler):
         self.send_header(
             "Cache-Control",
             "no-store"
-            if mime in ("application/json", "application/pdf", "image/png", "text/html")
+            if mime
+            in (
+                "application/json",
+                "application/pdf",
+                "image/png",
+                "text/html",
+                "application/octet-stream",
+            )
             else "private, max-age=3600",
         )
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -68,9 +76,28 @@ class Page(BaseHTTPRequestHandler):
         cmd = self.path.removeprefix("/api/")
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 <= length <= MAX_FILE:
+            if (
+                not 0
+                <= length
+                <= (vault.LIMIT + 4097 if cmd == "restoreVault" else MAX_FILE)
+            ):
                 raise ValueError("Use um arquivo de até 6 MB.")
             body = self.rfile.read(length)
+            if cmd == "backupVault":
+                return self.respond(
+                    vault.export(self.server.service, json.loads(body)["password"]),
+                    "application/octet-stream",
+                )
+            if cmd == "restoreVault":
+                packet, blob = vault.unpack(body)
+                return self.respond(
+                    vault.import_file(
+                        self.server.service,
+                        blob,
+                        packet["password"],
+                        packet.get("confirm", ""),
+                    )
+                )
             if cmd == "ping":
                 return self.respond({})
             if cmd == "exit":

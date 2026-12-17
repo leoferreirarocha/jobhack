@@ -1,6 +1,7 @@
 """Curated boards with public listings. New profiles subscribe to a smaller set."""
 
 from .gamefeeds import FEEDS
+from .brazil import BOARDS as BRAZIL
 
 STUDIOS = {
     "studio:67bits": "67 Bits",
@@ -116,6 +117,7 @@ CATALOG = {
     "greenhouse:blockchain": "Blockchain",
 }
 CATALOG.update(STUDIOS)
+CATALOG.update(BRAZIL)
 CATALOG.update({"feed:" + slug: spec[0] for slug, spec in FEEDS.items()})
 GAME_BOARDS = {
     k: v
@@ -130,5 +132,5 @@ STARTER = {
     k: v
     for k, v in CATALOG.items()
     if k.split(":")[1]
-    in "arcoeducacao khanacademy teachinglab givewell everlaw inter xpinc jusbrasil epicgames riotgames roblox 2k gitlab ebanx c6bank ifoodcarreiras bees agibank supabase docker".split()
+    in "positivo pucpr grupomarista mattosfilho tozzinifreire hospitaloswaldocruz cimed weg jsl cea arcoeducacao khanacademy teachinglab givewell everlaw inter xpinc jusbrasil epicgames riotgames roblox 2k gitlab ebanx c6bank ifoodcarreiras bees agibank supabase docker".split()
 }

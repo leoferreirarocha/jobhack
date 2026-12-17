@@ -1,0 +1,71 @@
+// Map coordinates are percentages. Add new profession keys here, or they appear in Crossroads.
+const districts = () => [
+  {
+    id: "campus",
+    name: L("Campus", "Campus"),
+    x: 17,
+    y: 39,
+    tint: "#69e4ff",
+    fields: ["education", "science", "care"],
+    sector: "teaching",
+    landmark: "dome",
+  },
+  {
+    id: "forum",
+    name: L("Forum", "Fórum"),
+    x: 42,
+    y: 23,
+    tint: "#ffcf6b",
+    fields: ["law", "people", "business"],
+    sector: "law",
+    landmark: "forum",
+  },
+  {
+    id: "studio",
+    name: L("Studio", "Ateliê"),
+    x: 75,
+    y: 29,
+    tint: "#ff73b8",
+    fields: ["art", "media", "games"],
+    landmark: "tower",
+  },
+  {
+    id: "grid",
+    name: L("Circuit", "Circuito"),
+    x: 84,
+    y: 69,
+    tint: "#a6a2ff",
+    fields: ["code", "support", "qa", "data"],
+    sector: "industry",
+    landmark: "grid",
+  },
+  {
+    id: "harbor",
+    name: L("Harbor", "Porto"),
+    x: 53,
+    y: 72,
+    tint: "#77ffbf",
+    fields: ["operations", "service"],
+    sector: "services",
+    landmark: "port",
+  },
+  {
+    id: "home",
+    name: L("Crossroads", "Encontro"),
+    x: 24,
+    y: 79,
+    tint: "#ff9865",
+    fields: ["general"],
+    landmark: "pine",
+  },
+];
+const landmarks = {
+  dome: '<path fill="#323178" d="M-30 1a30 30 0 0 1 60 0v10h-60z"/><path fill="none" stroke="currentColor" stroke-width="3" d="M-30 1a30 30 0 0 1 60 0M-12 1q9-41 19-28M-30 0H30M-25-15H25"/><path d="M3-23L26-43" stroke="currentColor" stroke-width="10"/><path fill="#fff" d="M19-43l8 9 6-6-8-9z"/>',
+  forum:
+    '<path fill="#36254d" d="M-35-24H35V10H-35z"/><path stroke="currentColor" stroke-width="6" d="M-27-18V6M-10-18V6M10-18V6M27-18V6M-40 9H40M-32-22H32"/><path fill="currentColor" d="M0-43L39-26H-39z"/><path fill="#fff" d="M0-43L39-26 0-36z"/>',
+  tower:
+    '<path fill="#222453" stroke="currentColor" stroke-width="2" d="M-22 8V-32L0-41 22-32V8Z"/><path stroke="currentColor" stroke-width="2" d="M0-41V-65M-5-51H5"/><path fill="currentColor" d="M0 9V-40L22-31V4zM-29-22L-2-32V-10L-29 0z"/><path fill="#8f1767" d="M0-26L27-17V2L0-7z"/><path fill="#fff" d="M-17-21L-9-19-17-12zM-2-66h5v5h-5z"/>',
+  grid: '<path fill="#252957" d="M-30 8V-24H-12V-53H7V-31H14V-19H28V8Z"/><path fill="currentColor" d="M-30 8V-24H-24V8ZM-12 8V-53H-7V8ZM9 8V-31H14V8ZM24 8V-19H29V8Z"/><path stroke="#f9edff" stroke-width="4" stroke-dasharray="3 5" d="M1-50V4M-18-22V5M19-15V4"/>',
+  port: '<path fill="#31366b" d="M-41-4H41L28 10H-27Z"/><path fill="currentColor" d="M-28-17H-4V-5H-28ZM0-17H23V-5H0ZM-24-40H32V-36H-24ZM-17-36H-11V-17H-17Z"/><path fill="none" stroke="#fff" stroke-width="2" d="M-22-38L-13-52 20-38M18-36V-23H14M-32 4H30"/>',
+  pine: '<path fill="#21254a" d="M-30-24H12V9H-30Z"/><path fill="currentColor" d="M-36-20L-10-43 18-20ZM17 5L26-20H31L39 5ZM14-8L28-34 40-8Z"/><path fill="#fff4bd" d="M-15 9V-10H-3V9ZM-25-12H-20V-6H-25Z"/>',
+};

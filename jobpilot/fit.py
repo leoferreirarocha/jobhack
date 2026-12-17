@@ -1,0 +1,175 @@
+"""Transparent job-specific priorities and evidence checks shared by drafts and mail."""
+
+import re
+from . import workkit
+from .proof import ACTION, SPECIFIC
+from .matching import skills, fold
+from .onepage import heading, positive, lines_of, tailor, CONTACT
+from .structure import clean_title
+
+REQUIRED = re.compile(
+    r"\b(required|must have|must know|requirement[s]?|mandatory|essential|obrigatori[oa]s?|essencia[l]|necessari[oa]s?|indispensavel|requisitos|precisa ter|imprescindivel)\b"
+)
+OPTIONAL = re.compile(
+    r"\b(preferred|desirable|bonus|optional|plus|nice to have|desejavel|diferencia(?:l|is)|desejaveis|opcional)\b"
+)
+OTHER = re.compile(
+    r"^(?:benefits|perks|beneficios|what we offer|about us|sobre nos|our company|quem somos|responsabilid|your role)"
+)
+
+
+def priorities(job, extra=()):
+    """A term gets its strongest signal only. Repetition does not multiply points."""
+    title = skills(fold(clean_title(job["title"])), extra)
+    tags = set(job.get("tags", [])) | title
+    scores = {k: 5 for k in title}
+    mode = 2
+    for line in job["text"].splitlines():
+        line = fold(line)
+        if not line:
+            continue
+        if OTHER.search(line):
+            mode = 2
+        signal = 1 if OPTIONAL.search(line) else 4 if REQUIRED.search(line) else None
+        if (
+            signal
+            and len(line) < 65
+            and (line.endswith(":") or not skills(line, extra))
+        ):
+            mode = signal
+        terms = skills(line, extra)
+        tags.update(terms)
+        for k in terms:
+            scores[k] = max(scores.get(k, 0), signal or mode)
+    return sorted(
+        ((k, scores.get(k, 2)) for k in tags), key=lambda it: (-it[1], it[0])
+    )[:80]
+
+
+def evidence(text, extra=(), title=""):
+    lines = lines_of(text)
+    rows = []
+    section = None
+    certified = False
+    for n, line in enumerate(lines):
+        if not n:
+            continue
+        if heading(line):
+            section = heading(line)
+            certified = section == "other" and bool(
+                re.search(r"certific|licen", fold(line))
+            )
+            continue
+        if section == "target" or (
+            n == 1 and title and fold(line) == fold(clean_title(title))
+        ):
+            continue
+        if CONTACT.search(line) and ("@" in line or section is None):
+            continue
+        words = set(positive(line, extra))
+        if not words:
+            continue
+        action = bool(ACTION.search(fold(line)))
+        detailed = section in ("experience", "projects") and (
+            line.startswith("- ") or action or len(line) > 88
+        )
+        documented = (section == "languages" and len(line.split()) >= 2) or (
+            certified and len(line) > 8
+        )
+        rows.append(
+            (words, line, detailed or documented, action, bool(SPECIFIC.search(line)))
+        )
+    return rows
+
+
+def measure(rows, market):
+    total = sum(w for _, w in market)
+    supported = weighted = 0
+    reasons = []
+    for k, w in market:
+        hits = [row for row in rows if k in row[0]]
+        best = max(hits, key=lambda row: row[2:], default=None)
+        if best:
+            weighted += w
+            if best[2]:
+                supported += w
+        reasons.append(
+            dict(
+                skill=k,
+                weight=w,
+                evidence=best[1][:450] if best else "",
+                proof=bool(best and best[2]),
+            )
+        )
+    return dict(
+        score=round(100 * (0.8 * weighted + 0.2 * supported) / total)
+        if total
+        else None,
+        count=sum(bool(row["evidence"]) for row in reasons),
+        total=len(market),
+        reasons=reasons,
+    )
+
+
+def inspect(text, market, extra=(), title=""):
+    return measure(evidence(text, extra, title), market)
+
+
+def grade(source, market, lang, extra):
+    original = source["text"]
+    full, added = workkit.append(original, source["items"], lang, dict(market), extra)
+    return full, added, inspect(original, market, extra)
+
+
+def generate(source, target, market, lang, style, extra=()):
+    market = list(market)[:80]
+    full, added, before = grade(source, market, lang, extra)
+    result = tailor(full, target, market, lang, style)
+    after = inspect(result["text"], market, extra, target)
+    result["analysis"] = dict(
+        before=before["score"],
+        after=after,
+        version=source["version"],
+        items=[i for i in added if fold(i) in fold(result["text"])],
+        market=market,
+        title=target,
+        extra=extra,
+    )
+    return result
+
+
+def prepare(job, plan, source, extra):
+    weights = priorities(job, extra)
+    lang = plan.get("language", "en")
+    draft = generate(source, job["title"], weights, lang, plan.get("style"), extra)
+    data = draft["analysis"]["after"]
+    hits = [r["skill"] for r in data["reasons"] if r["evidence"]]
+    return draft, job | dict(
+        focused=True,
+        score=data["score"],
+        common=hits,
+        proofCount=sum(r["proof"] for r in data["reasons"]),
+    )
+
+
+def brief(draft):
+    if not draft:
+        return None
+    data = draft["analysis"]
+    return dict(
+        before=data["before"],
+        proof=sum(r["proof"] for r in data["after"]["reasons"]),
+        count=data["after"]["count"],
+        total=data["after"]["total"],
+    )
+
+
+def why(job, lang):
+    terms = ", ".join(job.get("common", [])[:3])
+    if not terms or not job.get("focused"):
+        return ""
+    return (
+        f" No currículo, destaco {terms}."
+        if lang == "pt"
+        else f" My resume includes details on {terms}."
+    )

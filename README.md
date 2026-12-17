@@ -1,4 +1,4 @@
-# JobHack · 0.13.0 beta
+# JobHack · 0.14.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,12 +8,21 @@ Find jobs, build a one-page resume for a role or a single posting, and review in
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
+## What's new in 0.14
+
+- **Career map** connects six regions to the 16 built-in career paths and custom characters. Pick a region, preview a specialty, then enter the career to switch workspaces. Finish a daily route for 35 bonus XP. No email or application is required.
+- **Equipment** lets you add a project, credential or language to one career. Confirm each entry, equip up to eight and choose a source resume from your collection. On job cards, the gear badge shows the gain in percentage points from the equipped entries alone.
+- **Resume studio** highlights the text behind each requirement, updates the comparison as you edit and suggests a next step. **Autopilot** can use this same analysis for eligible applications.
+- **Brazilian employers** groups 38 public Gupy boards by sector. **First contact** helps you research the team and write a short message. **Backup & restore** moves characters between PCs.
+
+![Six regions and a career preview in the interactive map](map.png)
+
 ## Download for Windows x64
 
 1. Open **Releases** on this repository. Under the latest release, download **JobHack-Windows-x64.zip** from **Assets**. The source archives do not contain the executable.
 2. Extract the entire ZIP into a permanent folder and open **JobHack.exe**. This beta build is unsigned. Check the SHA-256 digest in the release notes before running it.
 3. The app opens in your default browser on a private loopback address. Keep the link private. Use the settings gear or **Português** in the footer to switch languages. On small screens use the menu at the top.
-4. A new profile starts with 30 connected sources, a Brazil location filter and no scheduled tasks or sending permissions. Clear the location to explore worldwide. Existing profiles keep their sources.
+4. A new profile starts with 40 connected sources, a Brazil location filter and no scheduled tasks or sending permissions. Clear the location to explore worldwide. Existing profiles keep their sources.
 
 **Upgrading from JobPilot Local** · JobHack uses the same local database and Windows task name. Quit your previous copy before switching. Version numbers restart at 0.9.0 while the product is in beta. The older 1.x downloads belong to JobPilot. A scheduled task keeps pointing at the previous executable until you save the plan again.
 
@@ -72,9 +81,13 @@ Open **Resume** and import a text-selectable PDF (up to 20 pages), DOCX or UTF-8
 - **A group of openings** · Search for a specific title in **Find jobs**, for example `Game Designer` or `Software Engineer`. Use **Market → Tailor one page** to prioritize skills mentioned in multiple filtered listings. Add terms such as specialist tools under **Filters**.
 - **Review and export** · Compare the draft with your original, check the terms, inspect omitted lines and edit the result. Use **Download PDF** for an A4 page or **Download TXT** for editable text. A manual edit that overflows the page blocks PDF export. Shorten it or generate another draft.
 
-Under **PDF appearance**, choose Arial, Georgia or Segoe UI and one of four section colors. The order selector can place education or work first. Auto looks for dates near the current year or ongoing study. Turn off the role line to skip inserting a new headline. Both the base editor and tailored drafts render a local image of the actual PDF after a short typing pause. The zoom control enlarges the page. If a document overflows, the previous image is hidden and an explanation replaces it. Select **Check resume before applying** to inspect text extraction as well. Save or export manual edits before closing the editor. A new draft always starts from the saved base resume.
+Under **PDF appearance**, choose Editorial, Classic or Minimal, then Arial, Georgia or Segoe UI and one of four section colors. The order selector can place education or work first. Auto looks for dates near the current year or ongoing study. Turn off the role line to skip inserting a new headline. Both the base editor and tailored drafts render a local image of the actual PDF after a short typing pause. The zoom control enlarges the page. If a document overflows, the previous image is hidden and an explanation replaces it. Select **Check resume before applying** to inspect text extraction as well. Save or export manual edits before closing the editor. A new draft starts with your equipped resume, or the main resume by default. Selecting a short revision can omit useful experience. Switch back to the main resume to recover that context.
 
-JobHack selects existing achievements and ranks bullet points within their original roles. It uses local rules and a bilingual vocabulary. It does not translate the original resume, verify credentials or infer years of experience. Check that every statement is accurate. Keyword overlap measures shared terms, not hiring probability. The PDF check verifies one page and readable text in order using a local parser. No check can guarantee acceptance by every applicant tracking system.
+![Live one-page PDF and weighted evidence in the resume editor](evidence.png)
+
+The editor compares the source document with the current draft. A job title term weighs 5, an explicit requirement 4, an ordinary mention 2 and a preference 1. Repetition inside a job earns no extra points. For a group of openings, term weights follow posting frequency. The strongest 80 terms are considered. Recognized terms supply up to 80% of the score. The remaining 20% comes from context in achievements, projects, credentials or languages. A newly generated headline contributes nothing. Expand **How the score works** to check each line. The search list uses simpler shared-term coverage so its percentage can differ.
+
+JobHack selects existing achievements and ranks bullet points within their original roles. It uses local rules and a bilingual vocabulary. It does not translate the original resume, verify credentials or infer years of experience. Check that every statement is accurate. Keyword overlap measures shared terms. It cannot predict hiring probability. The PDF check verifies one page and readable text in order using a local parser. No check can guarantee acceptance by every applicant tracking system.
 
 ## Recover a resume for a specific job
 
@@ -86,11 +99,11 @@ Choose **Resume history** from a job or the Resume tab. **Original PDF** verifie
 
 ## Compare your resume collection
 
-Open **Collection** from search, your profile or the resume editor. The featured main resume supplies the text for new drafts. Each collected document has a number, terms, an original PDF and an editable copy. The collection groups identical PDFs for the same job. Full history retains individual delivery records.
+Open **Collection** from search, your profile or the resume editor. The main resume is featured at the top. Each collected document has a number, terms, an original PDF and an editable copy. The collection groups identical PDFs for the same job. Full history retains individual delivery records.
 
 ![Main resume and two collected versions on a sample profile](collection.png)
 
-Use **Search with** to change the document used for ranking and excerpt comparisons. The choice survives a restart. **Compare resumes** ranks your documents against a single posting. The bars measure the share of recognized job terms present in each resume. The comparison shows terms gained and lost relative to your main document. A suggested switch shows the gain over your current choice. A generated target headline alone cannot earn a match.
+Use **Search with** to change the document used for ranking and new drafts. The choice survives a restart. **Compare resumes** ranks your documents against a single posting. The bars measure the share of recognized job terms present in each resume. The comparison shows terms gained and lost relative to your main document. A suggested switch shows the gain over your current choice. A generated target headline alone cannot earn a match.
 
 For example, in the fictional profile below, a manual edit documents experience with a sixth tool. Coverage moves from 83% to 100%, a gain of 17 percentage points. Reformatting the same evidence can leave a score unchanged. This score cannot predict a hiring decision. Always verify the experience before applying.
 
@@ -123,9 +136,11 @@ The game search stores additional listings on this device without changing the c
 
 ## Search and track
 
-**Job sources → Browse sources** offers 127 sources across Greenhouse, Lever, Ashby, Workable, public GitHub communities, studio sites and RSS/Atom feeds. Filter by name, region, games or provider. You can also add individual boards using Greenhouse, Lever, Ashby and Workable identifiers. For example, use `linear` for jobs.ashbyhq.com/linear. Connect only sources you need. Public feeds can change, rate-limit or close. Failed refreshes flag cached listings as stale. Existing profiles can add new boards from this catalog.
+**Job sources → Browse sources** offers 165 sources across Gupy, Greenhouse, Lever, Ashby, Workable, public GitHub communities, studio sites and RSS/Atom feeds. Filter by name, region, games or provider. You can also add individual boards using Gupy, Greenhouse, Lever, Ashby and Workable identifiers. For example, use `linear` for jobs.ashbyhq.com/linear. Connect only sources you need. Public feeds can change, rate-limit or close. Failed refreshes flag cached listings as stale. Existing profiles can add new boards from this catalog.
 
 Search titles are alternatives separated by commas. **Require all** applies to the full posting. City searches can include remote work in Brazil unless restricted. Salary filters are designed for monthly fixed pay quoted in Brazilian reais. Unclear periods, currencies and contracts require verification. **My jobs** tracks stage, notes and follow-up dates. **Reports** retains the last 50 runs. Use the original posting to confirm requirements and availability.
+
+**Brazilian employers** covers education, health and science, law, retail and services, industry and logistics. Example public pages include [PUCPR](https://pucpr.gupy.io/), [Mattos Filho](https://mattosfilho.gupy.io/) and [WEG](https://weg.gupy.io/). Add other employers by their Gupy subdomain. JobHack reads titles and locations first. Open a listing or use **Read up to 8** to fetch the description and apply detailed filters. The pending count includes candidates awaiting those filters. Index entries have no match score. Check eligibility and submit on the official portal.
 
 ## Keep a daily shortlist
 
@@ -136,6 +151,8 @@ Search titles are alternatives separated by commas. **Require all** applies to t
 - Use **Track** to set a follow-up date. **Follow-ups due** shows open tasks for today and earlier dates.
 
 ## Introductions with approval
+
+Open a posting and select **First contact**. Search for recruiting staff, a team lead or the company, check the affiliation, then choose a purpose and an optional supporting line from your resume. Edit the result before copying it. The links open LinkedIn searches. They do not verify individual profiles or send messages.
 
 1. Under **Autopilot**, save your signature, sender, SMTP server (implicit TLS on port 465), an app password and the exact recipient domains you trust. Use a dedicated credential. Leave automatic applications off if you only want introductions.
 2. Open **Outreach**. JobHack checks matching listings for public recruiting addresses. It may also use a generic recruiting inbox published on the same employer board. Check each source and verify that the address is suitable for an introduction.
@@ -151,11 +168,23 @@ Set job titles and a location, save your resume and configure **Autopilot**. Cho
 
 For a batch, enable and authorize the plan, use manual frequency if you want to choose each batch yourself, select addresses and confirm the recipient list. Before dispatch the app refreshes listings, checks eligibility again, skips changed selections and observes the daily cap. Scheduled delivery applies to all eligible matches under the saved rules. A one-time selection does not narrow the schedule.
 
-The scheduled attachment is generated from the saved base and plan. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
+**Prepare a set of PDFs** creates up to five local drafts from your current equipment. It works with sending disabled. This is useful for preparing manual applications to portals.
+
+**Use the final PDF and its evidence for screening** is optional and takes precedence over both older attachment options. Saving the plan captures the source revision, confirmed equipped entries and style. Later changes to your equipment only affect the plan when you save it again. The pilot keeps the role, location, salary, source, email and domain rules. It applies the minimum match and plan thresholds to the tailored document, requires two distinct matches and at least one with supporting context, and verifies that one readable page can be exported. Review a simulation and the attachment preview before authorizing delivery.
+
+With this option off, the scheduled attachment uses the saved base and plan. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
 
 Automatic applications require separate authorization and a clear instruction to send a resume by email to one allowed domain. Forms and special instructions require manual review. Inspect the preview before authorizing. Enabling **Tailor a one-page PDF for each application** takes priority over bullet reordering. Saving a resume or connecting sources pauses automatic applications until you authorize them again. An accepted SMTP request does not prove receipt or review.
 
 ## Privacy
+
+### Encrypted character backup
+
+Open **Profile → Backup & restore**, enter a unique passphrase of at least 12 characters twice and download the .jhs file. Keep it separate from the passphrase. Lost passphrases cannot be recovered. Only open files you created. To move PCs, close other running copies, choose your file on the new PC and preview the character count, XP and PDF count. Confirm once you are ready to replace this collection.
+
+The file includes characters, XP, attempts, unlocks, practice notes, appearance, equipment, main resume, PDF history, saved searches and workbench entries including contacts. Restore merges duplicate-prevention records and disables application delivery. It leaves the destination's job cache, tracking board, reports, connected sources, email configuration and schedule on that PC. Check the plan again before enabling it. The app writes a local encrypted **before-restore-….jhs** undo file using the same passphrase. Keep or remove these files separately after a reset. The size limit per file is 128 MiB.
+
+### Local storage
 
 Data lives under `%LOCALAPPDATA%\JobPilotLocal`. The local SQLite database includes resume text, archived application PDFs, settings, job content, notes and activity. Removing a base resume does not erase saved versions. Delete versions individually or use the full reset. Windows DPAPI additionally protects the SMTP credential. Your Windows account protects the other data. Job searches request public feeds and match locally. Opening an external link or sending an email shares data with that destination. Verify domains and avoid payment requests. **Privacy → Erase local data** also removes the schedule and deduplication history. Files you exported remain where you saved them.
 
@@ -177,6 +206,6 @@ The build creates `dist\JobHack.exe` and `dist\extension`. Tests use temporary p
 
 Optional browser test on Windows with Microsoft Edge installed. Install Playwright in the same development environment and run `python tests/check_ui.py` from the repository root. It uses a disposable database with fictional jobs, exercises both languages and checks the download flow. Use `python -m playwright install chromium` and `python tests/check_fill.py` for the extension fixture. Playwright is not required by the app.
 
-Run `node tests/questions.cjs` to check both language versions for answer-length bias. Node is only needed for that development check.
+Run `node tests/questions.cjs` to check both language versions for answer-length bias. Run `node tests/fields.cjs` for the career packs. The application itself runs without Node.
 
 Read the [release checklist](CHECKS.md), [visual design and evidence](DESIGN.md), [solo development roadmap](ROADMAP.md), [product research](RESEARCH.md), [original research notes in Portuguese](RESEARCH.pt-BR.md) and [third-party notices](THIRD_PARTY_NOTICES.txt).

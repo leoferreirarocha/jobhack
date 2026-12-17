@@ -123,6 +123,11 @@ async function api(cmd, data = {}, file = null) {
   }
   return value;
 }
+dialog.addEventListener("close", () => {
+  if (!dialog.open)
+    for (const input of dialog.querySelectorAll("input[type=password]"))
+      input.value = "";
+});
 function modal(title, html) {
   if (dialog.contains($("#reward"))) document.body.append($("#reward"));
   dialog.innerHTML = `<div class="top"><h2>${esc(title)}</h2><button class="icon" aria-label="${t("Close")}" data-action="close">${icon("x")}</button></div><div class="inside">${html}</div>`;
@@ -148,10 +153,8 @@ async function load() {
   state = await api("state");
   lang = state.language;
   localizeShell();
-  refreshHud();
-  progressFeedback();
   const profile = state.profile;
-  await refreshDeck();
+  await refreshDeck(false);
   [result, tracked] = await Promise.all([
     api("search", {
       profile: { ...profile, signals: true },
@@ -159,6 +162,8 @@ async function load() {
     }),
     api("search", { profile, tracked: true, version: equipped }),
   ]);
+  refreshHud();
+  progressFeedback();
   const latest = state.boards
     .map((b) => b.updated)
     .sort()
@@ -280,12 +285,12 @@ function explore() {
   return `<section class="scene"><div class="wrap"><div class="skycopy">
  <button class="sourceCount" data-action="nav" data-id="sources"><span></span>${state.boards.length} ${state.boards.length === 1 ? L("connected source", "fonte conectada") : L("connected sources", "fontes conectadas")} ${icon("chevron-right")}</button>
  <h1>${L("FIND YOUR NEXT", "SUA PRÓXIMA")} <em>${L("JOB", "VAGA")}.</em></h1>
- <div class="skyActions"><div id="heroSync"></div>${state.settings.game ? btn("city", L("Explore city", "Explorar cidade"), "compass", "cityBtn") : ""}</div>
+ <div class="skyActions"><div id="heroSync"></div>${state.settings.game ? btn("map-open", L("Career map", "Mapa profissional"), "map-pin", "cityBtn mapCTA") + btn("city", L("Explore city", "Explorar cidade"), "compass", "cityBtn") : ""}</div>
  </div></div></section><div class="wrap board">
  <form id="search" class="search"><label>${icon("search")}<input aria-label="${t("Job titles")}" name="roles" placeholder="${t("Job titles or keywords, comma-separated")}" value="${esc(p.roles)}"></label><label>${icon("map-pin")}<input aria-label="${t("Location")}" name="place" placeholder="${t("City or country")}" value="${esc(p.place)}"></label>
  ${btn("filters", t("Filters") + (count ? " (" + count + ")" : ""), "sliders-horizontal")}<button class="primary">${t("Search")}</button></form>
  ${careerDock()}${searchTools()}${gameStrip()}
- ${quickDeck()}
+ ${quickDeck()}${indexBar()}${state.settings.game ? journeyUI() : ""}
  ${result.suggestions.length ? '<div class="actions" style="margin:-6px 0 22px"><small>' + L("Suggested fields", "Áreas com termos em comum") + "</small>" + result.suggestions.map((s) => btn("suggest", labelOf(s.name) + " · " + s.count, "", "", s.roles)).join("") + "</div>" : ""}
  ${state.boards.some((b) => b.error) ? "<p>" + L("Some sources failed. ", "Algumas fontes falharam. ") + btn("nav", t("Show details"), "", "text", "sources") + "</p>" : ""}
  <div class="layout"><section><div class="heading"><h2>${L("Job matches", "Vagas encontradas")} <span class="total">${result.items.length}</span></h2><select id="sort" class="sort" aria-label="${t("Sort")}">${options(["Relevância", "Mais recentes", "Maior salário"], sort)}</select></div>
@@ -326,7 +331,7 @@ function card(j) {
  <div class="name"><button data-action="detail" data-id="${j.id}">${esc(j.title)}</button><div class="company">${esc(j.company)}${age ? " &nbsp;·&nbsp; " + age : ""}</div></div>
  ${j.score !== null ? `<b class="match ${j.score >= 60 ? "positive" : ""}">${j.score}% <small>${L("match", "afinidade")}</small></b>` : ""}<button aria-label="${mark ? t("Track") : t("Save")} ${L("job", "vaga")}" title="${mark ? t("Track") : t("Save")}" class="icon bookmark ${mark ? "on" : ""}" data-action="save" data-id="${j.id}">${icon(mark ? "circle-check" : "bookmark")}</button></div>
  <div class="meta"><span>${icon("map-pin")}${esc(labelOf(j.location))}</span><span>${icon("laptop")}${esc(labelOf(j.mode))}</span>${j.pay ? "<span>" + icon("banknote") + price(j.pay) + "</span>" : ""}</div>
- <div class="bottom"><div class="chips">${signalBadges(j)}${gameBadges(j)}${j.alternative ? badge(L("Related title", "Cargo equivalente")) : ""}${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
+ <div class="bottom"><div class="chips">${j.gain ? badge("+" + j.gain + " pp · " + L("gear", "equipamento"), "good") : ""}${j.partialIndex ? badge(L("Open for requirements", "Abrir para ler requisitos"), "warm") : ""}${signalBadges(j)}${gameBadges(j)}${j.alternative ? badge(L("Related title", "Cargo equivalente")) : ""}${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
  ${j.kind !== "A confirmar" ? badge(j.kind) : ""}${j.level !== "Não informado" ? badge(j.level) : ""}${[
    ...j.common,
    ...j.gaps,
@@ -435,7 +440,7 @@ function market() {
  <div class="panel"><h3>${t("Reading these results")}</h3><p>${t("Each term counts once per job, including preferred qualifications. This sample reflects your sources and filters. Add custom terms to expand the vocabulary.")}</p></div></div></div>`;
 }
 async function detail(id) {
-  const full = await api("job", { id });
+  const full = await readPosting(id);
   const item =
     (view === "track" ? tracked : result).items.find((j) => j.id === id) ||
     tracked.items.find((j) => j.id === id) ||
@@ -448,11 +453,11 @@ async function detail(id) {
     `<div class="stack"><div class="heading"><h3>${esc(j.company)}</h3>${badge(company?.name || state.studios[j.source] || t("Pasted listing"))}</div>
  <div class="chips">${[j.location, j.mode, j.level, j.kind, j.pay ? price(j.pay) : t("Pay not confirmed")].map((t) => badge(t)).join("")}</div>
  <div class="chips">${gameBadges(j)}</div>${listingCaveat(j)}
- ${jobTools(j)}
+ ${j.partialIndex ? info(L("Full details unavailable. Check the employer site.", "Descrição indisponível. Consulte o site da empresa.")) : jobTools(j)}
  ${j.alternative ? info(L("Related title matched via ", "Cargo equivalente encontrado por ") + j.titleHit) : ""}
  ${j.stale || !j.active ? info(t("This listing may be outdated. Check that the role is still open.")) : ""}
  ${j.review ? info(t("Pay is unclear or on another time basis. Check the listing.")) : ""}
- <div class="actions" style="margin:0">${j.url ? link(j.url, t("View original")) : ""}${btn("adapt", t("Tailor resume"), "file-text", "primary")}${equipped ? btn("originalFile", L("Equipped PDF", "PDF equipado"), "download", "", equipped) : ""}${btn("follow", t("Track"), "bookmark")}${btn("versions", L("Resume history", "Histórico de currículos"), "book-open", "", j.id)}</div>
+ <div class="actions" style="margin:0">${j.url ? link(j.url, t("View original")) : ""}${j.partialIndex ? "" : btn("adapt", t("Tailor resume"), "file-text", "primary")}${equipped ? btn("originalFile", L("Equipped PDF", "PDF equipado"), "download", "", equipped) : ""}${btn("follow", t("Track"), "bookmark")}${btn("versions", L("Resume history", "Histórico de currículos"), "book-open", "", j.id)}</div>
  ${state.settings.game ? btn("boss", L("Train for this interview", "Treinar para esta entrevista"), "trophy", "bossBtn", j.id) : ""}
  ${cards.length > 1 ? comparisonUI(j) : ""}
  <section class="panel"><h3>${j.score == null ? t("Keyword comparison") : j.score + t("% of terms in your resume")}</h3>
@@ -488,7 +493,7 @@ function manual() {
   );
 }
 function sources() {
-  return `<div class="stack formpage">${catalogPanel()}<section class="panel"><div class="heading"><h2>${t("Connected sources")}</h2>${btn("manual", t("Paste listing"), "plus")}</div>
+  return `<div class="stack formpage">${brazilDeck()}${catalogPanel()}<section class="panel"><div class="heading"><h2>${t("Connected sources")}</h2>${btn("manual", t("Paste listing"), "plus")}</div>
  <p>${t("For Brazil’s Sine service, open ")}<a href="https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/sistema-nacional-de-emprego-sine/portal-emprega-brasil" target="_blank" rel="noopener noreferrer">Portal Emprega Brasil</a>${t(" and paste a job here.")}</p><p>${t("Public employer and community boards. A refresh replaces old jobs from sources that responded. Verify the poster before sharing personal data.")}</p>
  ${state.boards
    .map(
@@ -499,7 +504,7 @@ function sources() {
    )
    .join("")}</section>
  <form id="board" class="panel stack"><h2>${t("Connect another company")}</h2><p>${t("Use the careers page ID. For jobs.lever.co/ciandt enter ciandt. For job-boards.greenhouse.io/vtex enter vtex.")}</p>
- <div class="grid"><label>${t("Platform")}<select name="provider"><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option><option value="ashby">Ashby</option><option value="workable">Workable</option></select></label>
+ <div class="grid"><label>${t("Platform")}<select name="provider"><option value="gupy">Gupy</option><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option><option value="ashby">Ashby</option><option value="workable">Workable</option></select></label>
  ${input(t("Board ID"), "slug", "", t("company"), "text", "required")}${input(t("Company name"), "name")}</div>
  <button class="primary">${t("Connect and refresh")}</button></form></div>`;
 }
@@ -568,10 +573,11 @@ function auto() {
  <small>${t("Keep the PC on, signed in and the app in the same location. Windows runs the schedule with the filters you save here.")}</small></div>
  <section class="panel stack"><h2>${t("Email delivery")}</h2>
  ${check("send", t("Enable automatic applications by email"), p.send)}
+ ${pilotOption(p)}
  ${check("tailored", L("Tailor a one-page PDF for each application", "Personalizar PDF de uma página para cada vaga"), p.tailored)} ${check("reorder", t("Reorder original bullet points within each role"), p.reorder)}
  <small>${t("Simulate your plan and open a preview before enabling. Tailoring takes priority over simple reordering. Long originals are blocked if they do not fit.")}</small>
  <small>${t("Requires explicit application instructions, an allowed domain and at least two matching terms. Forms, custom instructions and ambiguous contacts need review. Community listings can be posted by third parties.")}</small>
- <div class="grid">${input(t("Minimum keyword match (%)"), "threshold", p.threshold, "", "number", 'min="1" max="100" required')}${input(t("Daily application limit"), "cap", p.cap, "", "number", 'min="1" max="50" required')}</div>
+ <div class="grid">${input(L("Minimum score (%)", "Nota mínima (%)"), "threshold", p.threshold, "", "number", 'min="1" max="100" required')}${input(t("Daily application limit"), "cap", p.cap, "", "number", 'min="1" max="50" required')}</div>
  ${input(t("Allowed recipient domains, separated by commas"), "domains", p.domains, t("company.com, example.org"))}
  <div class="grid">${input(t("Signature name"), "name", p.name)}${input(t("Your email"), "sender", p.sender, "", "email")}${input(t("SMTP server with TLS · port 465"), "host", p.host)}
  ${input(t("App password"), "password", "", state.hasSecret ? t("Credential saved in Windows") : t("SMTP app password"), "password", 'autocomplete="new-password"')}</div>
@@ -604,11 +610,14 @@ function showReport(r) {
 }
 function privacy() {
   return `<section class="panel formpage stack"><h2>${t("Local data")}</h2><p>${t("Your resume, filters, activity and notes stay in a local database. Only the SMTP password gets additional Windows protection. Employers cannot browse profiles.")}</p>
- ${info(state.folder)}<h3>${t("Network connections")}</h3><p>${t("Search contacts public boards on Greenhouse, Lever, Ashby, Workable and GitHub. Resume processing is local. Email goes through your configured provider. Links open external sites.")}</p>
+ ${btn("vault-open", L("Encrypted backup & restore", "Backup e restauração"), "download", "primary")}${info(state.folder)}<h3>${t("Network connections")}</h3><p>${t("Search contacts public boards on Greenhouse, Lever, Ashby, Workable and GitHub. Resume processing is local. Email goes through your configured provider. Links open external sites.")}</p>
  <h3>${t("Safer job search")}</h3><p>${t("Check the employer domain and original listing. Watch for requests for fees, deposits or bank details before hiring.")}</p><h3>${t("History")}</h3><p>${t("The last 50 reports are available. Delivery records prevent duplicate emails. Check uncertain attempts in your sent mail before taking further action.")}</p>
  <h3>${t("Remove my data")}</h3><p>${t("Also clears delivery records and the schedule. Downloaded PDFs and reports remain in their destination folders.")}</p>${btn("reset", t("Erase local data"), "trash-2", "danger")}</section>`;
 }
 async function handle(action, id) {
+  if (action.startsWith("vault-")) return vaultAction(action.slice(6), id);
+  if (action.startsWith("lab-")) return labAction(action.slice(4), id || "");
+  if (action.startsWith("map-")) return mapAction(action.slice(4), id || "");
   if (action.startsWith("path-")) return pathAction(action.slice(5), id);
   if (action.startsWith("tool-")) return toolAction(action.slice(5), id);
   switch (action) {
@@ -752,7 +761,8 @@ async function handle(action, id) {
       return resumeOptions();
     case "pick":
       await detail(id);
-      return adapt(false);
+      if (!activeJob.partialIndex) return adapt(false);
+      return;
     case "nav":
       if (id === "track") stage = "";
       navigate(id);
@@ -845,7 +855,7 @@ async function handle(action, id) {
       $("#original").hidden = !$("#original").hidden;
       break;
     case "contact":
-      contact();
+      await teamPanel();
       break;
     case "copy":
       await navigator.clipboard.writeText($("#msg").value);
@@ -906,14 +916,8 @@ async function handle(action, id) {
     case "report":
       showReport(await api("report", { id: state.reports[Number(id)].id }));
       break;
-    case "preview": {
-      const sample = await api("preview", { id });
-      modal(
-        t("Preview with current settings"),
-        `<div class="stack"><div class="info pre">${esc(sample.message)}</div><label>${t("Resume the plan would use")}<textarea id="draft" data-version-job="${esc(id)}" data-style="${esc(JSON.stringify(sample.style || {}))}" readonly rows="14">${esc(sample.text)}</textarea></label>${btn("pdf", t("Download PDF"), "download", "primary")}</div>`,
-      );
-      break;
-    }
+    case "preview":
+      return smartPreview(id);
     case "export": {
       const r = await api("report", { id: Number(id) });
       const rows = [
@@ -1094,6 +1098,7 @@ document.addEventListener("submit", async (e) => {
         break;
       case "plan":
         data.send = f.has("send");
+        data.smart = f.has("smart");
         data.tailored = f.has("tailored");
         data.reorder = f.has("reorder");
         data.approved = f.has("approved");

@@ -310,6 +310,7 @@ def find(jobs, profile, resume, *, known=None, gaming=False):
     fresh = profile.get("newOnly", False)
     untracked = profile.get("untracked", False)
     result = []
+    pending = []
     frequency = Counter()
     seen = set()
     direct_posts = set()
@@ -342,13 +343,16 @@ def find(jobs, profile, resume, *, known=None, gaming=False):
         if excluded and any(has(fold(job["company"]), x) for x in excluded):
             continue
         age = age_days(job.get("date"), today)
-        if days and (age is None or age >= days):
-            continue
         if fresh and (job.get("firstSeen") != today.isoformat() or job.get("stale")):
             continue
         if any(has(title, t) for t in omit):
             continue
         if not matches_place(job, places, profile.get("strict", False)):
+            continue
+        if job.get("partialIndex") and not job.get("stale") and profile.get("signals"):
+            if not profile.get("modes") or job["mode"] in profile["modes"]:
+                pending.append({k: job[k] for k in ("id", "company", "title")})
+        if days and (age is None or age >= days):
             continue
         if any(
             profile.get(field) and job[key] not in profile[field]
@@ -395,8 +399,8 @@ def find(jobs, profile, resume, *, known=None, gaming=False):
             from .radar import signals
 
             info.update(signals(job))
-        mentioned = set(job["tags"])
-        if extra:
+        mentioned = set() if job.get("partialIndex") else set(job["tags"])
+        if extra and not job.get("partialIndex"):
             mentioned.update(skills(fold(job["text"] + " " + title), extra))
         common = sorted(mentioned & mine)
         info.update(
@@ -442,6 +446,8 @@ def find(jobs, profile, resume, *, known=None, gaming=False):
     market = sorted(frequency.items(), key=lambda p: (-p[1], p[0]))
     return dict(
         items=result,
+        pendingCount=len(pending),
+        pendingBatch=pending[:8],
         gaming=gaming,
         market=market,
         mine=sorted(mine),

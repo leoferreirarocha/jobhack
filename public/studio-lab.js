@@ -1,0 +1,54 @@
+// Resume evidence panel. The score always describes the text in the editor.
+const displayScore = (n) => (n == null ? "—" : n + "%");
+function fitDisplay(data) {
+  const report = data.after,
+    delta =
+      data.before == null || report.score == null
+        ? 0
+        : report.score - data.before;
+  const hits = report.reasons.filter((r) => r.evidence);
+  const strong = hits.filter((r) => r.proof);
+  const gaps = report.reasons.filter((r) => !r.evidence);
+  const instructions = L(
+    "Weights favor titles and required skills. 80% for supported terms, 20% for details in examples, languages or credentials. This cannot predict selection.",
+    "O peso favorece o cargo e os requisitos. 80% pelos termos encontrados, 20% por detalhes nos exemplos, idiomas ou credenciais. A nota não prevê a seleção.",
+  );
+  return `<div class="fitMeter"><div class="dial" style="--amount:${Number(report.score) || 0}%"><strong>${displayScore(report.score)}</strong></div>
+ <div class="fitCopy"><small>${L("EVIDENCE SCORE", "NOTA DE EVIDÊNCIAS")} · ${data.version ? "#" + data.version : L("BASE", "BASE")}</small>
+ <b>${displayScore(data.before)} → ${displayScore(report.score)} ${delta ? badge((delta > 0 ? "+" : "") + delta + " pp", delta > 0 ? "good" : "warm") : ""}</b>
+ <span>${report.total ? `${report.count}/${report.total} ${L("terms", "termos")} · ${strong.length} ${L("with context", "com contexto")}` : L("No recognizable requirements", "Sem requisitos reconhecidos")}</span></div>
+ <div class="fitCopy nextMove"><small>${L("NEXT EDIT", "PRÓXIMO AJUSTE")}</small>
+ ${esc(gaps.length ? L("If true, give an example of ", "Se tiver experiência, dê um exemplo de ") + labelOf(gaps[0].skill) : hits.length > strong.length ? L("Show how you used ", "Mostre como você usou ") + labelOf(hits.find((x) => !x.proof).skill) : L("Check dates, names and links.", "Confira datas, nomes e links."))}
+ </div></div>
+ <details class="readout"><summary>${L("How the score works", "Como a nota é calculada")} · ${gaps.length} ${gaps.length === 1 ? L("gap", "lacuna") : L("gaps", "lacunas")}</summary>
+ <p>${instructions} ${L("Across a search, terms weigh as much as the number of listings mentioning them.", "Na análise de uma área, o peso de cada termo é a quantidade de anúncios em que aparece.")}</p>
+ ${data.items.length ? info(L("Equipped in the initial draft", "Equipados na versão inicial") + " · " + data.items.join(" · ")) : ""}
+ ${report.reasons.map((r) => `<div class="proofRow">${badge("×" + r.weight + " " + labelOf(r.skill), r.proof ? "good" : r.evidence ? "" : "warm")}<div>${esc(r.evidence || L("No evidence in this text", "Sem evidência neste texto"))}</div></div>`).join("")}</details>`;
+}
+function liveFit(data) {
+  const root = $("#fitResult"),
+    field = $("#draft");
+  if (!data || !root || !field) return;
+  const analysis = data.analysis;
+  if (!analysis) return;
+  let timer,
+    revision = 0;
+  field.addEventListener("input", () => {
+    const rev = ++revision;
+    clearTimeout(timer);
+    root.classList.add("pendingFit");
+    timer = setTimeout(async () => {
+      try {
+        const after = await api("evaluate", { ...analysis, text: field.value });
+        if (rev !== revision || !field.isConnected) return;
+        const open = root.querySelector("details")?.open;
+        root.innerHTML = fitDisplay({ ...analysis, after });
+        root.querySelector("details").open = !!open;
+      } catch (e) {
+        if (field.isConnected && rev === revision) root.textContent = e.message;
+      } finally {
+        if (rev === revision) root.classList.remove("pendingFit");
+      }
+    }, 390);
+  });
+}

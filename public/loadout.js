@@ -8,10 +8,14 @@ function docTitle(c) {
     ? L("Main resume", "Currículo principal")
     : "#" + c.num + " · " + c.title + (c.company ? " · " + c.company : "");
 }
-async function refreshDeck() {
+async function refreshDeck(draw = true) {
   const r = await api("deck");
-  cards = r.cards.map((c) => ({ ...c, skills: new Set(c.keys) }));
+  cards = r.cards.map((c) => ({
+    ...c,
+    skills: new Set([...c.keys, ...(r.gearKeys || [])]),
+  }));
   equipped = cards.some((c) => c.num === state.equipped) ? state.equipped : 0;
+  if (!draw) return;
   const bar = $("#loadout");
   if (bar) bar.outerHTML = quickDeck();
   const vault = $(".vaultEntry");
@@ -23,6 +27,7 @@ function quickDeck() {
  <label>${L("Search with", "Buscar com")}<select id="docChoice" ${cards.length ? "" : "disabled"}>
  ${cards.length && !cards.some((c) => !c.num) ? '<option value="0">' + L("No resume", "Sem currículo") + "</option>" : ""}
  ${cards.length ? cards.map((c) => `<option value="${c.num}" ${c.num === equipped ? "selected" : ""}>${esc(docTitle(c))}</option>`).join("") : `<option>${L("Add a resume", "Adicione um currículo")}</option>`}</select></label>
+ ${btn("lab-kit", L("Equipment", "Equipamento") + " · " + state.kit.filter((i) => i.on).length, "star", "gearJump")}
  ${btn("library", L("Collection", "Coleção") + " · " + cards.length, "book-open", "openKit")}
  ${state.settings.game ? btn("tree", L("Skills", "Habilidades"), "star", "treeBtn") : ""}
  ${btn("assistant", L("Form assistant", "Assistente de formulários"), "bolt", "kitAssist")}</div>`;
@@ -67,7 +72,7 @@ function roundedCoverage(n, total) {
   return q % 1 === 0.5 ? Math.floor(q) + (Math.floor(q) % 2) : Math.round(q);
 }
 function comparisons(j) {
-  if (j.teaser && !j.score && j.score !== 0) return [];
+  if (j.partialIndex || (j.teaser && !j.score && j.score !== 0)) return [];
   const keys = [
     ...new Set([...(j.common || []), ...(j.gaps || []), ...(j.tags || [])]),
   ];
@@ -102,7 +107,7 @@ function comparisonUI(job) {
   if (!cards.length) return "";
   const choices = comparisons(job);
   return `<section class="panel stack compareCV"><div class="heading"><h3>${L("Resume comparison", "Comparar currículos")}</h3>${badge(choices.length + " CV")}</div>
- <small>${L("Percentage points (pp) compare term coverage with the main resume. A higher score does not predict an interview. Only the search changes.", "Pontos percentuais (pp) comparam a cobertura de termos com o currículo principal. A pontuação não prevê uma entrevista. A troca vale só para a busca.")}</small>
+ <small>${L("Percentage points (pp) compare term coverage with the main resume. A higher score does not predict an interview. Each comparison includes the equipped items. The selected resume is also used for new drafts.", "Pontos percentuais (pp) comparam a cobertura de termos com o currículo principal. A pontuação não prevê uma entrevista. A comparação inclui os itens equipados. O currículo escolhido também serve de base para novas versões.")}</small>
  ${
    choices.length
      ? choices
@@ -127,7 +132,7 @@ async function library() {
   modal(
     L("Resume collection", "Coleção de currículos"),
     `<div class="stack">
- <small>${L("Tailored drafts are collected automatically. Equip a version to search with it. Your base resume and scheduled emails stay unchanged.", "Versões adaptadas entram automaticamente na coleção. Equipe uma para buscar vagas. Seu currículo principal e seus envios agendados continuam iguais.")}</small>
+ <small>${L("Tailored drafts are collected automatically. Equip a version for search and new drafts. Your base resume and scheduled emails stay unchanged.", "Versões adaptadas entram automaticamente na coleção. Equipe uma para buscar vagas e criar novas versões. Seu currículo principal e seus envios agendados continuam iguais.")}</small>
  <div class="libraryGrid">
  ${
    cards

@@ -90,7 +90,7 @@ def schedule(plan):
 
 
 def recipient(job):
-    if job.get("teaser") or "@" not in job["text"]:
+    if job.get("portal") or job.get("teaser") or "@" not in job["text"]:
         return ""
     matches = set()
     # Accept a wrapped address only when the next line contains that address alone.
@@ -120,6 +120,8 @@ def recipient(job):
 
 
 def gate(job, plan):
+    if job.get("portal"):
+        return "Portal ou instruções manuais"
     if job.get("teaser") or job.get("stale") or job["source"] == "manual":
         return "Confira a vigência do anúncio"
     if (
@@ -162,14 +164,17 @@ def fingerprint(job):
 
 
 def message_for(job, name, lang="en"):
+    from .fit import why
+
+    detail = why(job, lang)
     if lang != "pt":
         return (
-            f"Hello,\n\nI am applying for the {job['title']} position at {job['company']}. "
+            f"Hello,\n\nI am applying for the {job['title']} position at {job['company']}.{detail} "
             "I have attached my resume and would welcome a chance to discuss the role."
             f"\n\nBest regards,\n{name}"
         )
     return (
-        f"Olá, equipe de recrutamento!\n\nTenho interesse na vaga de {job['title']}. "
+        f"Olá, equipe de recrutamento!\n\nTenho interesse na vaga de {job['title']}.{detail} "
         "Encaminho meu currículo em anexo e fico à disposição para conversar sobre a oportunidade."
         f"\n\nAtenciosamente,\n{name}"
     )
