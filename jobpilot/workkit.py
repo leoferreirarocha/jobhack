@@ -86,7 +86,7 @@ def source(service, db):
     # Remove the generated headline before re-targeting the document.
     from .structure import clean_title, without_focus
 
-    lines = without_focus(row["body"]).splitlines()
+    lines = without_focus(archive.original(row)).splitlines()
     if len(lines) > 1 and fold(lines[1]) == fold(clean_title(row["title"])):
         del lines[1]
     return "\n".join(lines), version

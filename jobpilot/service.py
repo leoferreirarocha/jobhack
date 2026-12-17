@@ -31,7 +31,7 @@ from . import (
     campaign,
 )
 from .discovery import evidence
-from .onepage import tailor, TOO_LONG, MISSING, audit
+from .onepage import tailor, TOO_LONG, MISSING, audit, document
 from .catalog import CATALOG, STARTER, GAME_BOARDS
 from .games import game_search
 from .documents import MAX_TEXT, draft, export_pdf
@@ -134,18 +134,25 @@ class Service:
     def put(self, db, key, value):
         db.execute("INSERT OR REPLACE INTO kv VALUES(?,?)", (key, encode(value)))
 
-    def attachment(self, resume, job, plan):
+    def attachment(self, resume, job, plan, extra=()):
         if plan.get("tailored"):
-            return tailor(
+            lang = plan.get("language", "en")
+            out = tailor(
                 resume,
                 job["title"],
                 [(k, 1) for k in job["common"]],
-                plan.get("language", "en"),
+                lang,
                 plan.get("style"),
-            )["text"]
+            )
+            return skill_tail.finalize(out, job, [], extra, lang)
         if plan.get("reorder"):
-            return draft(resume, job["title"], job["common"], reorder_only=True)
-        return resume
+            resume = draft(resume, job["title"], job["common"], reorder_only=True)
+        packet = dict(text=resume, autoSkills=[])
+        if plan.get("skillsOnly", not plan.get("send") and not plan.get("reorder")):
+            return skill_tail.finalize(
+                packet, job, [], extra, plan.get("language", "en")
+            )
+        return packet
 
     @staticmethod
     def index_report(db, ident, data):
@@ -293,7 +300,7 @@ class Service:
             )
         if version:
             v = archive.lookup(db, version)
-            body = career.facts(v["body"], v["title"])
+            body = career.facts(archive.original(v), v["title"])
         else:
             body = career.facts(base)
         extra = terms(profile.get("extra", ""))
@@ -359,8 +366,11 @@ class Service:
             market = data["market"]
             if len(market) > 80 or len(data["text"]) > 65000:
                 raise ValueError("Invalid analysis.")
+            body = skill_tail.evidence_text(
+                data["text"], data.get("trace", {}).get("postingSkills", [])
+            )
             score = fit.inspect(
-                data["text"], market, data.get("extra", []), data.get("title", "")
+                body, market, data.get("extra", []), data.get("title", "")
             )
             if data.get("refreshTrace") is True:
                 from .narrative import review
@@ -370,7 +380,7 @@ class Service:
                 baseline = fit.inspect(
                     raw, market, data.get("extra", []), data.get("title", "")
                 )
-                review(data["text"], baseline, score, trace, data.get("extra", []))
+                review(body, baseline, score, trace, data.get("extra", []))
                 return dict(
                     after=score,
                     summary=trace,
@@ -461,7 +471,10 @@ class Service:
                     saved = archive.save(db, job, data, now())
                     progress.award(db, "archive")
                     return saved
-                return archive.lookup(db, data["num"], cmd == "archivePdf")
+                row = archive.lookup(db, data["num"], cmd == "archivePdf")
+                if cmd == "version" and data.get("editCopy") is True:
+                    return skill_tail.upgrade_copy(row)
+                return row
         if cmd == "queue":
             return self.cycle("queue")
         if cmd == "dispatch":
@@ -557,7 +570,7 @@ class Service:
                 j = self.job(db, data["id"])
                 extra = terms(self.get(db, "profile", {}).get("extra", ""))
                 text = (
-                    archive.lookup(db, data["version"])["body"]
+                    archive.original(archive.lookup(db, data["version"]))
                     if data.get("version")
                     else self.get(db, "resume", "")
                 )
@@ -583,6 +596,10 @@ class Service:
                         job, plan, spec, terms(extra), preview=True
                     )
                     preview["screening"] = reason
+                    if plan.get("strategy") != "skills":
+                        _, preview["pageCount"] = document(
+                            preview["text"], plan.get("style")
+                        )
                     return preview | dict(
                         style=plan.get("style"),
                         message=delivery.message_for(
@@ -590,8 +607,10 @@ class Service:
                         ),
                     )
                 match = find([job], {"extra": extra}, resume)["items"][0]
+                packet = self.attachment(resume, job | match, plan, terms(extra))
+                _, packet["pageCount"] = document(packet["text"], plan.get("style"))
                 return {
-                    "text": self.attachment(resume, job | match, plan),
+                    **packet,
                     "style": plan.get("style"),
                     "message": delivery.message_for(
                         job, plan["name"], plan.get("language", "pt")
@@ -638,7 +657,11 @@ class Service:
                 if skills_only:
                     n = material["version"]
                     # Preserve even an existing headline in a hand-edited copy.
-                    raw = archive.lookup(db, n)["body"] if n else material["text"]
+                    raw = (
+                        archive.original(archive.lookup(db, n))
+                        if n
+                        else material["text"]
+                    )
                     names = (
                         knowledge.profile(self, db)
                         if not n
@@ -670,16 +693,7 @@ class Service:
                     )
                 progress.award(db, "draft")
                 source = job if data.get("id") else career.role_job(target)
-                try:
-                    number = career.craft(db, source, out, style, now())
-                except ValueError as exc:
-                    if not (
-                        skills_only and str(exc) == TOO_LONG and data.get("editor")
-                    ):
-                        raise
-                    # Keep all terms and the complete source in the editable draft.
-                    number = None
-                    out["pageCount"] = None
+                number = career.craft(db, source, out, style, now())
                 if data.get("editor") is True:
                     out["hud"] = dict(
                         progress=progress.status(db), roster=paths.view(self, db)
@@ -856,6 +870,7 @@ class Service:
                 ) and not data.get("password"):
                     self.put(db, "secret", "")
                 plan["smart"] = data.get("smart") is True
+                plan["skillsOnly"] = data.get("skillsOnly") is True
                 approved = {}
                 if data.get("optimizer") is True:
                     approved = optimizer.snapshot(self, db, data, plan)
@@ -1191,18 +1206,22 @@ class Service:
                                 pdf,
                                 now(),
                                 "pending",
+                                packet.get("autoSkills"),
                             )
                         reserved = True
 
                     try:
                         if approved and not prepared:
                             raise ValueError("Missing document review.")
-                        attachment = (
-                            prepared["text"]
-                            if prepared
-                            else self.attachment(resume, job, plan)
+                        packet = prepared or self.attachment(
+                            resume, job, plan, terms(profile.get("extra", ""))
                         )
-                        if plan.get("reorder") or plan.get("tailored"):
+                        attachment = packet["text"]
+                        if (
+                            plan.get("reorder")
+                            or plan.get("tailored")
+                            or plan.get("skillsOnly")
+                        ):
                             pdf = export_pdf(attachment, plan.get("style"))
                         else:
                             pdf = pdf or export_pdf(resume, plan.get("style"))

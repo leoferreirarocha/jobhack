@@ -143,7 +143,11 @@ class ProgressTests(TestCase):
 
     def test_no_spurious_credit(self):
         self.s.action("resume", {"text": ""})
-        self.s.action("audit", {"text": PROFILE * 30})
+        from jobpilot.onepage import MISSING
+
+        with patch("jobpilot.onepage.document", side_effect=ValueError(MISSING)):
+            failed = self.s.action("audit", {"text": PROFILE})
+        self.assertEqual(failed["error"], MISSING)
         self.assertEqual(self.s.state()["progress"]["xp"], 0)
 
     def test_cosmetics_are_private_and_persistent(self):

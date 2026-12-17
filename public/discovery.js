@@ -154,7 +154,7 @@ async function checkResume(id) {
       "Confira se há itens repetidos.",
     ),
   };
-  slot.innerHTML = `<div class="stack panel"><div class="chips">${badge(report.words + L(" words", " palavras"))}${badge(report.bullets + L(" bullets", " itens"))}${report.error ? "" : badge(L("A4 · 1 page · text verified", "A4 · 1 página · texto verificado"), "good")}</div>
+  slot.innerHTML = `<div class="stack panel"><div class="chips">${badge(report.words + L(" words", " palavras"))}${badge(report.bullets + L(" bullets", " itens"))}${report.error ? "" : badge(paperStatus(report.pages), "good")}</div>
  ${report.error ? info(labelOf(report.error)) : ""}
  ${report.issues.length ? "<ul>" + report.issues.map((k) => "<li>" + esc(tips[k]) + "</li>").join("") + "</ul>" : ""}
  ${report.extracted ? `<details><summary>${L("Read what the PDF parser sees", "Ler o que o extrator vê no PDF")}</summary><div class="pre">${esc(report.extracted)}</div></details>` : ""}

@@ -122,7 +122,10 @@ class Discovery(unittest.TestCase):
         self.assertIn("Unity", inspection["extracted"])
         self.assertFalse(inspection["error"])
         self.assertIn("email", audit("Example\nSkills\nSQL")["issues"])
-        self.assertTrue(audit(CV + "\n- Checked one level." * 150)["error"])
+        long = audit(CV + "\n- Checked one level." * 150)
+        self.assertFalse(long["error"])
+        self.assertGreater(long["pages"], 1)
+        self.assertEqual(150, long["extracted"].count("Checked one level."))
         self.assertEqual(CV, self.s.state()["resume"])
 
     def test_lazy_report(self):

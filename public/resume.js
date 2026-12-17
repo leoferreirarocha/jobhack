@@ -7,7 +7,7 @@ function resumeStyle() {
           `<option value="${key}" ${s[k] === key ? "selected" : ""}>${v}</option>`,
       )
       .join("")}</select></label>`;
-  return `<section class="panel stack" id="design"><div class="heading"><h3>${L("PDF appearance", "Estilo do PDF")}</h3>${badge("A4 · 1 " + L("page", "página"))}</div>
+  return `<section class="panel stack" id="design"><div class="heading"><h3>${L("PDF appearance", "Estilo do PDF")}</h3>${badge("A4")}</div>
  <div class="grid">${field("font", L("Typeface", "Fonte"), { sans: "Arial", serif: "Georgia", humanist: "Segoe UI" })}${field("accent", L("Section color", "Cor dos títulos"), { navy: L("Navy", "Azul-marinho"), ink: L("Black", "Preto"), teal: L("Teal", "Verde-petróleo"), berry: L("Burgundy", "Vinho") })}
  ${field("layout", L("PDF layout", "Modelo do PDF"), { editorial: L("Editorial", "Editorial"), classic: L("Classic", "Clássico"), minimal: L("Minimal", "Minimalista") })}
  ${field("order", L("Section order in drafts", "Ordem nas versões"), { auto: L("Auto · graduation date", "Automática · conclusão do curso"), education: L("Education first", "Formação primeiro"), experience: L("Experience first", "Experiência primeiro") })}

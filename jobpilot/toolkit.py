@@ -132,7 +132,7 @@ def coach(service, data):
         if data.get("mode") == "resume":
             num = int(service.get(db, "equipped", 0))
             response = (
-                archive.lookup(db, num)["body"]
+                archive.original(archive.lookup(db, num))
                 if num
                 else service.get(db, "resume", "")
             )

@@ -577,8 +577,9 @@ function auto() {
  <section class="panel stack"><h2>${t("Email delivery")}</h2>
  ${check("send", t("Enable automatic applications by email"), p.send)}
  ${optimizerPlan(p)}<div class="legacyPilot stack">${pilotOption(p)}
- ${check("tailored", L("Tailor a one-page PDF for each application", "Personalizar PDF de uma página para cada vaga"), p.tailored)} ${check("reorder", t("Reorder original bullet points within each role"), p.reorder)}
- <small>${t("Simulate your plan and open a preview before enabling. Tailoring takes priority over simple reordering. Long originals are blocked if they do not fit.")}</small>
+ ${check("skillsOnly", L("Add the posting’s skills to the original PDF", "Incluir as habilidades da vaga no currículo original"), p.skillsOnly ?? (!p.send && !p.reorder && !p.tailored && !p.smart))}
+ ${check("tailored", L("Tailor a PDF for each application", "Personalizar o PDF para cada vaga"), p.tailored)} ${check("reorder", t("Reorder original bullet points within each role"), p.reorder)}
+ <small>${t("Simulate your plan and open a preview before enabling. Tailoring takes priority over simple reordering.")}</small>
  <small>${t("Requires explicit application instructions, an allowed domain and at least two matching terms. Forms, custom instructions and ambiguous contacts need review. Community listings can be posted by third parties.")}</small>
  </div><div class="grid">${input(L("Minimum score (%)", "Nota mínima (%)"), "threshold", p.threshold, "", "number", 'min="1" max="100" required')}${input(t("Daily application limit"), "cap", p.cap, "", "number", 'min="1" max="50" required')}</div>
  ${input(t("Allowed recipient domains, separated by commas"), "domains", p.domains, t("company.com, example.org"))}
@@ -1111,6 +1112,7 @@ document.addEventListener("submit", async (e) => {
         pilotInputs(f, data);
         data.smart = f.has("smart");
         data.tailored = f.has("tailored");
+        data.skillsOnly = f.has("skillsOnly");
         data.reorder = f.has("reorder");
         data.approved = f.has("approved");
         await api("plan", data);

@@ -1,5 +1,8 @@
 """Only fictional applications and mocked transports."""
 
+from io import BytesIO
+from pypdf import PdfReader
+from jobpilot.onepage import compact
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
@@ -213,6 +216,65 @@ class OptimizerTests(TestCase):
                 db.execute("SELECT job,body FROM versions WHERE origin='accepted'")
             )
         self.assertEqual(preview, saved)
+
+    def test_pilot_preview_and_mock_attachment_share_all_pages_and_inline_skills(self):
+        text = DATA.replace(
+            "Skills\n",
+            "\n".join(f"- Reviewed monthly reporting for team {i}." for i in range(83))
+            + "\nSkills\n",
+        )
+        self.call("resume", dict(text=text))
+        role = job("Analyst", "SQL, Excel, .NET, Azure, API, JavaScript and React", 6)
+        with self.s.connection() as db:
+            self.s.save_jobs(db, [role])
+        self.call(
+            "plan",
+            self.plan | dict(strategy="skills", minimumBase=0, goal=1, approvedIds=[]),
+        )
+        preview = self.call("preview", dict(id=role["id"]))
+        self.assertTrue(
+            preview["text"].endswith("Excel, SQL, .NET, Azure, API, JavaScript, React"),
+            preview["text"][-180:],
+        )
+        self.assertGreater(preview["pageCount"], 1)
+        row = next(r for r in self.s.cycle("queue")["rows"] if r["id"] == role["id"])
+        self.assertTrue(row["ticket"], row["reason"])
+        self.assertEqual(self.s.cycle("selected", {row["ticket"]})["sent"], 1)
+        self.tx.assert_called_once()
+        packet = next(self.tx.call_args.args[0].iter_attachments()).get_payload(
+            decode=True
+        )
+        pages = PdfReader(BytesIO(packet)).pages
+        self.assertEqual(len(pages), preview["pageCount"])
+        self.assertEqual(
+            compact("".join(p.extract_text() for p in pages)), compact(preview["text"])
+        )
+        num = self.call("versions", dict(id=role["id"]))["items"][0]["num"]
+        self.assertEqual(packet, self.call("archivePdf", dict(num=num)))
+        with self.s.connection() as db:
+            self.assertNotIn("Azure", optimizer.library(self.s, db)[num])
+
+    def test_tailored_pilot_options_apply_the_same_skills_rule(self):
+        role = job("Analyst", "Excel, SQL, Azure, React, .NET and JavaScript", 8)
+        with self.s.connection() as db:
+            self.s.save_jobs(db, [role])
+        for mode in [
+            dict(skillsOnly=True),
+            dict(tailored=True),
+            dict(smart=True),
+            dict(optimizer=True, strategy="auto"),
+            dict(optimizer=True, strategy="max"),
+        ]:
+            with self.subTest(mode=mode):
+                self.call("plan", DEFAULT_PLAN | mode)
+                output = self.call("preview", dict(id=role["id"]))
+                skills = output["text"].split("Skills\n")[-1]
+                self.assertNotIn("Role focus", output["text"])
+                self.assertNotIn("Foco da vaga", output["text"])
+                for term in ["SQL", "Excel", "Azure", "React", ".NET", "JavaScript"]:
+                    self.assertIn(term, skills)
+        self.call("plan", DEFAULT_PLAN)
+        self.assertEqual(self.call("preview", dict(id=role["id"]))["text"], MAIN)
 
     def test_floor_stops_before_any_pdf_generation(self):
         self.call("plan", self.plan | dict(minimumBase=60))

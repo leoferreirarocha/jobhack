@@ -95,7 +95,7 @@ def finish(draft, raw, version, market, extra, target, style, trials):
         ]
         for mode, text in attempts(raw, draft["text"], before, current):
             try:
-                export_pdf(text, style)
+                export_pdf(text, style, single_page=True)
             except ValueError:
                 continue
             grade = affinity.inspect(text, market, extra, target)

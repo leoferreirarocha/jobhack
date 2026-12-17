@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from pypdf import PdfReader
 
-from jobpilot import affinity, knowledge, skill_tail
+from jobpilot import affinity, knowledge, skill_tail, optimizer
 from jobpilot.service import Service, DEFAULT_PLAN
 from jobpilot.sources import listing
 from jobpilot.matching import analyze
@@ -66,7 +66,7 @@ class SkillsTest(TestCase):
         self.assertEqual(
             text,
             CV.replace("\nHabilidades\nSQL", "")
-            + "\nHabilidades\nSQL\nFoco da vaga · "
+            + "\nHabilidades\nSQL | "
             + " | ".join(FIVE),
         )
         self.assertEqual(CV, self.s.state()["resume"])
@@ -75,8 +75,10 @@ class SkillsTest(TestCase):
         doc = PdfReader(BytesIO(self.call("archivePdf", dict(num=d["version"]))))
         self.assertEqual(1, len(doc.pages))
         self.assertEqual(compact(text), compact(doc.pages[0].extract_text()))
-        self.assertFalse(set(FIVE) & knowledge.collect(text, []).keys())
-        self.assertFalse(set(FIVE) & affinity.index(text).keys())
+        with self.s.connection() as db:
+            facts = optimizer.library(self.s, db)[d["version"]]
+        self.assertFalse(set(FIVE) & knowledge.collect(facts, []).keys())
+        self.assertFalse(set(FIVE) & affinity.index(facts).keys())
 
     def test_repeat_switch_and_editable_copy(self):
         d = self.draft()
@@ -86,7 +88,9 @@ class SkillsTest(TestCase):
         saved = self.call(
             "saveVersion",
             dict(
-                id=self.job, text=d["text"].replace("SQL\nFoco", "SQL | Docker\nFoco")
+                id=self.job,
+                autoSkills=d["autoSkills"],
+                text=d["text"].replace("SQL |", "SQL | Docker |"),
             ),
         )
         another = self.draft(
@@ -103,8 +107,9 @@ class SkillsTest(TestCase):
     def test_ledger_needs_no_employer_example_and_keeps_level(self):
         self.call("expertise", dict(skills=["Azure", "React", "JavaScript básico"]))
         text = self.draft()["text"]
-        self.assertIn("Azure | JavaScript básico | React", text)
-        self.assertTrue(text.endswith("Foco da vaga · .NET | API"))
+        self.assertTrue(
+            text.endswith("SQL | .NET | Azure | API | JavaScript básico | React")
+        )
         self.assertNotIn("React", text.split("Habilidades")[0])
 
     def test_headings_optional_sections_aliases_and_no_cap(self):
@@ -124,9 +129,9 @@ class SkillsTest(TestCase):
         self.assertEqual(1, d.count("Docker"))
         self.assertTrue(d.endswith("C#"))
         self.assertIn("Education\nBA | Demo\nSkills", d)
-        self.assertIn("Role focus", d)
+        self.assertNotIn("Role focus", d)
         self.assertEqual(
-            "Example\nSkills\nRole focus · React",
+            "Example\nSkills\nReact",
             skill_tail.compose("Example", ["React"], [], [], "en")[0],
         )
 
@@ -156,7 +161,7 @@ class SkillsTest(TestCase):
         text = skill_tail.compose(
             "Sample\nSkills\nFastify", ["Fastify", "Deno"], [], [], "en"
         )[0]
-        self.assertEqual("Sample\nSkills\nFastify\nRole focus · Deno", text)
+        self.assertEqual("Sample\nSkills\nFastify | Deno", text)
 
     def test_overflow_preserves_every_term_and_returns_editor(self):
         self.call(
@@ -164,10 +169,16 @@ class SkillsTest(TestCase):
             dict(text=CV + "\n" + "\n".join("Another long line." for _ in range(80))),
         )
         result = self.draft()
-        self.assertIsNone(result["version"])
+        self.assertGreater(result["version"], 0)
         self.assertEqual(80, result["text"].count("Another long line."))
         self.assertTrue(result["text"].endswith(" | ".join(FIVE)))
-        self.assertFalse(self.call("versions", {})["items"])
+        pdf = self.call("archivePdf", dict(num=result["version"]))
+        pages = PdfReader(BytesIO(pdf)).pages
+        self.assertGreater(len(pages), 1)
+        self.assertEqual(len(pages), result["pageCount"])
+        self.assertEqual(
+            compact(result["text"]), compact("".join(p.extract_text() for p in pages))
+        )
 
     def test_opted_in_plan_uses_frozen_facts_and_holds_unsupported_job(self):
         self.call("expertise", dict(skills=["Azure"]))
@@ -184,8 +195,41 @@ class SkillsTest(TestCase):
         )
         self.call("expertise", dict(skills=["React"]))
         out = self.call("preview", dict(id=self.job))
-        self.assertIn(
-            "SQL\nAzure\nFoco da vaga · .NET | API | JavaScript | React", out["text"]
-        )
+        self.assertIn("SQL | .NET | Azure | API | JavaScript | React", out["text"])
+        self.assertNotIn("Azure", out["autoSkills"])
+        self.assertIn("React", out["autoSkills"])
         self.assertTrue(out["screening"])
         self.assertFalse(self.s.state()["plan"]["send"])
+
+    def test_legacy_copy_upgrades_without_replacing_archived_pdf(self):
+        first = "Demo\nHabilidades\nSQL\nFoco da vaga · .NET | Azure"
+        num = self.call("saveVersion", dict(id=self.job, text=first))["num"]
+        before = self.call("archivePdf", dict(num=num))
+        editable = self.call("version", dict(num=num, editCopy=True))
+        self.assertEqual(editable["body"], "Demo\nHabilidades\nSQL | .NET | Azure")
+        self.assertEqual(editable["autoSkills"], [".NET", "Azure"])
+        self.assertEqual(self.call("version", dict(num=num))["body"], first)
+        self.assertEqual(self.call("archivePdf", dict(num=num)), before)
+
+    def test_prior_release_and_list_formats(self):
+        for original, expected in [
+            ("SQL, Python", "SQL, Python, .NET, Azure, API, JavaScript, React"),
+            ("SQL; Python", "SQL; Python; .NET; Azure; API; JavaScript; React"),
+            ("- SQL", "- SQL\n- .NET\n- Azure\n- API\n- JavaScript\n- React"),
+            (
+                "SQL\nFoco da vaga · Scala",
+                "SQL | .NET | Azure | API | JavaScript | React",
+            ),
+            (
+                "SQL\nRole focus · Scala",
+                "SQL | .NET | Azure | API | JavaScript | React",
+            ),
+        ]:
+            with self.subTest(original=original):
+                source = "Demo\nSkills\n" + original
+                v = skill_tail.compose(source, FIVE, [], [], "en")
+                self.assertEqual("Demo\nSkills\n" + expected, v[0])
+                self.assertEqual(
+                    "Demo\nSkills\n" + original.split("\n")[0],
+                    skill_tail.evidence_text(v[0], v[2]),
+                )

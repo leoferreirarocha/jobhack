@@ -78,8 +78,8 @@ def fonts(family="sans"):
     return "Helvetica", "Helvetica-Bold"
 
 
-def measure(lines, size, gap, style=None):
-    """Return all baselines in reading order or None. Never clip or emit extra pages."""
+def measure(lines, size, gap, style=None, *, flow=False):
+    """Measure a single sheet, or collect unbroken paragraphs for pagination."""
     style = preferences(style)
     normal, bold = fonts(style["font"])
     accent = {
@@ -129,6 +129,11 @@ def measure(lines, size, gap, style=None):
             font, pt, color = normal, size, "#252935"
         width = WIDTH - 2 * MARGIN - indent
         chunks = simpleSplit(line, font, pt, width)
+        if flow:
+            chunks = [
+                part for chunk in chunks for part in wrap_word(chunk, font, pt, width)
+            ]
+            block = []
         # Keep the last two or three words together on a short final line.
         if len(chunks) > 1 and len(chunks[-1]) < 15:
             words = chunks[-2].split()
@@ -143,9 +148,9 @@ def measure(lines, size, gap, style=None):
             if pdfmetrics.stringWidth(chunk, font, pt) > width + 0.1:
                 return None
             y -= pt
-            if y < MARGIN:
+            if y < MARGIN and not flow:
                 return None
-            rows.append(
+            (block if flow else rows).append(
                 (
                     MARGIN + (indent if n else 0),
                     y,
@@ -157,8 +162,53 @@ def measure(lines, size, gap, style=None):
                 )
             )
             y -= pt * 0.27 + gap * 0.24
+        if flow:
+            rows.append((block, bool(kind or font == bold)))
         y -= gap * (0.8 if kind else 0.55)
     return rows
+
+
+def wrap_word(chunk, font, size, width):
+    """Split only an overwide token, e.g. an unbroken URL. Preserve every glyph."""
+    if pdfmetrics.stringWidth(chunk, font, size) <= width + 0.1:
+        yield chunk
+        return
+    begin = 0
+    used = 0
+    for i, char in enumerate(chunk):
+        advance = pdfmetrics.stringWidth(char, font, size)
+        if used + advance > width:
+            yield chunk[begin:i]
+            begin, used = i, 0
+        used += advance
+    if begin < len(chunk):
+        yield chunk[begin:]
+
+
+def paginate(lines, style):
+    """Rebase measured rows at page breaks without losing section/font context."""
+    blocks = measure(lines, 11, 5.4, style, flow=True)
+    pages = [[]]
+    offset = 0
+    for i, (block, keep) in enumerate(blocks):
+        # A heading stays with the role and its first lines. Short bullets move intact.
+        end = block[-1] if len(block) <= 5 else block[1]
+        if keep:
+            for more, linked in blocks[i + 1 : i + 3]:
+                end = more[-1] if len(more) <= 5 else more[1]
+                if not linked:
+                    break
+        if pages[-1] and end[1] + offset < MARGIN:
+            pages.append([])
+        for j, (x, y, chunk, face, pt, color, rule) in enumerate(block):
+            # Keep at least two lines together at the bottom of a long paragraph.
+            orphan = j == len(block) - 2 and j >= 2 and block[-1][1] + offset < MARGIN
+            if pages[-1] and (y + offset < MARGIN or orphan):
+                pages.append([])
+            if not pages[-1]:
+                offset = HEIGHT - MARGIN - pt - y
+            pages[-1].append((x, y + offset, chunk, face, pt, color, rule))
+    return pages
 
 
 def layout(lines, style=None):
@@ -173,51 +223,63 @@ def compact(s):
     return "".join(s.split())
 
 
-def export_pdf(text, style=None):
+def export_pdf(text, style=None, *, single_page=False):
+    return document(text, style, single_page=single_page)[0]
+
+
+def document(text, style=None, *, single_page=False):
+    """Return verified bytes and page count. Only compact rewrite trials require one page."""
     with LOCK:
         lines = lines_of(text)
         if not lines:
             raise ValueError("Add your resume first.")
-        rows = layout(lines, style)
+        try:
+            sheets = [layout(lines, style)]
+        except ValueError as exc:
+            if single_page or str(exc) != TOO_LONG:
+                raise
+            sheets = paginate(lines, style)
         output = BytesIO()
         page = Canvas(output, pagesize=A4, pageCompression=1, invariant=1)
         page.setTitle("Resume")
         page.setAuthor("")
         design = preferences(style)
-        if design["layout"] == "editorial":
-            page.setFillColor(
-                {
-                    "navy": "#174475",
-                    "ink": "#212121",
-                    "teal": "#006859",
-                    "berry": "#85205a",
-                }[design["accent"]]
-            )
-            page.rect(MARGIN, HEIGHT - 27, 48, 3, fill=1, stroke=0)
-        for x, y, line, font, size, color, rule in rows:
-            if rule and design["layout"] != "minimal":
-                page.setStrokeColor("#c1c6ce")
-                page.setLineWidth(0.6)
-                if design["layout"] == "editorial":
-                    edge = x + pdfmetrics.stringWidth(line, font, size) + 12
-                    if edge < WIDTH - MARGIN:
-                        page.line(
-                            edge, y + size * 0.36, WIDTH - MARGIN, y + size * 0.36
-                        )
-                else:
-                    page.line(MARGIN, y + size + 3, WIDTH - MARGIN, y + size + 3)
-            page.setFillColor(color)
-            page.setFont(font, size)
-            page.drawString(x, y, line)
-        page.showPage()
+        for rows in sheets:
+            if design["layout"] == "editorial":
+                page.setFillColor(
+                    {
+                        "navy": "#174475",
+                        "ink": "#212121",
+                        "teal": "#006859",
+                        "berry": "#85205a",
+                    }[design["accent"]]
+                )
+                page.rect(MARGIN, HEIGHT - 27, 48, 3, fill=1, stroke=0)
+            for x, y, line, font, size, color, rule in rows:
+                if rule and design["layout"] != "minimal":
+                    page.setStrokeColor("#c1c6ce")
+                    page.setLineWidth(0.6)
+                    if design["layout"] == "editorial":
+                        edge = x + pdfmetrics.stringWidth(line, font, size) + 12
+                        if edge < WIDTH - MARGIN:
+                            page.line(
+                                edge, y + size * 0.36, WIDTH - MARGIN, y + size * 0.36
+                            )
+                    else:
+                        page.line(MARGIN, y + size + 3, WIDTH - MARGIN, y + size + 3)
+                page.setFillColor(color)
+                page.setFont(font, size)
+                page.drawString(x, y, line)
+            page.showPage()
         page.save()
         raw = output.getvalue()
         doc = PdfReader(BytesIO(raw))
-        if len(doc.pages) != 1 or compact(doc.pages[0].extract_text()) != compact(
+        extracted = "".join(p.extract_text() for p in doc.pages)
+        if len(doc.pages) != len(sheets) or compact(extracted) != compact(
             "".join(lines)
         ):
             raise ValueError(MISSING)
-        return raw
+        return raw, len(sheets)
 
 
 def positive(resume, keys=(), *, contextual=False):
@@ -618,8 +680,10 @@ def audit(text, style=None):
         "extracted": "",
     }
     try:
-        output = export_pdf(text, style)
-        result["extracted"] = PdfReader(BytesIO(output)).pages[0].extract_text()
+        output, result["pages"] = document(text, style)
+        result["extracted"] = "\n".join(
+            p.extract_text() for p in PdfReader(BytesIO(output)).pages
+        )
     except ValueError as exc:
         result["error"] = str(exc)
     return result

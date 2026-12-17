@@ -1,20 +1,20 @@
-# JobHack · 0.17.1 beta
+# JobHack · 0.17.2 beta
 
 **Job hunting that feels like a cheat code.**
 
-Find jobs, build a one-page resume for a role or a single posting, and review introductions to hiring teams. JobHack runs on your own Windows PC. The interface is available in English and Brazilian Portuguese.
+Find jobs, tailor a resume for a role or a single posting, and review introductions to hiring teams. JobHack runs on your own Windows PC. The interface is available in English and Brazilian Portuguese.
 
 **Free to download and use.** No JobHack account, cloud AI subscription or API key is needed. Public listings need internet access. Optional email delivery uses your existing SMTP account.
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## What's new in 0.17.1
+## What's new in 0.17.2
 
-Open a posting, select a resume and choose **Tailor resume**. JobHack reads the description and puts the skills section last. It keeps existing skills, adds relevant declared skills even without a work example and lists other requested tools on a **Role focus** line in that section. The rest of the text stays intact. Applying the same posting twice avoids duplicates. Choosing another posting refreshes the focus line.
+Open a posting and choose **Tailor resume**. JobHack adds the skills it detects in the description to the existing skills list at the end of the document, using the same separators. **Full rewrite** remains available separately. Batch drafts and tailored Autopilot attachments use the same list format.
 
-The parser recognizes English and Portuguese terms, common aliases and unfamiliar product names in explicit lists. Review the editable result for ambiguous terms. The focus line does not become experience, profile evidence or extra points. If the page overflows, the editor keeps all the text for you to shorten before saving.
+Review the list before using a draft. Posting terms can appear without a matching work example. JobHack keeps their origin locally to avoid treating them as new evidence when you reuse a saved version or switch jobs. Exported PDFs and plain text do not carry this internal record.
 
-Batch drafts use the same behavior. Choose **Skills only** in a new optimized plan to use it there. Existing approvals stay unchanged. Choose **Full rewrite** on the posting for the earlier optimizer.
+The live preview, audit, version history and downloads support multiple A4 pages. A small suggestion appears below the preview when there is more than one page. Scroll to check the breaks, or keep typing to see the new layout. The preview updates as edits settle.
 
 ## Full rewrite in 0.17
 
@@ -97,15 +97,15 @@ Open **Inventory** to equip unlocked accessories. A perfect practice match earns
 
 ![Three sequential challenges in the game design path](tree.png)
 
-## Make a one-page resume
+## Make a resume
 
 Open **Resume** and import a text-selectable PDF (up to 20 pages), DOCX or UTF-8 TXT, up to 6 MB, or paste the text. Put your name first and your contact details immediately below it. Check extracted dates and line breaks. Use familiar headings such as Experience, Projects, Skills and Education. Keep a job title, employer and dates together above each list of achievements. Save your base resume.
 
 - **One opening** · Select a job and choose **Tailor resume**. You can also choose **Paste listing** for a job from another site.
 - **A group of openings** · Search for a specific title in **Find jobs**, for example `Game Designer` or `Software Engineer`. Use **Market → Tailor one page** to prioritize skills mentioned in multiple filtered listings. Add terms such as specialist tools under **Filters**.
-- **Review and export** · Compare the draft with your original, check the terms, inspect omitted lines and edit the result. Use **Download PDF** for an A4 page or **Download TXT** for editable text. A manual edit that overflows the page blocks PDF export. Shorten it or generate another draft.
+- **Review and export** · Compare the draft with your original, check the terms, inspect omitted lines and edit the result. Use **Download PDF** for the entire A4 document or **Download TXT** for editable text.
 
-Under **PDF appearance**, choose Editorial, Classic or Minimal, then Arial, Georgia or Segoe UI and one of four section colors. The order selector can place education or work first. Auto looks for dates near the current year or ongoing study. Turn off the role line to skip inserting a new headline. Both the base editor and tailored drafts render a local image of the actual PDF after a short typing pause. The zoom control enlarges the page. If a document overflows, the previous image is hidden and an explanation replaces it. Select **Check resume before applying** to inspect text extraction as well. Save or export manual edits before closing the editor. A new draft starts with your equipped resume, or the main resume by default. Selecting a short revision can omit useful experience. Switch back to the main resume to recover that context.
+Under **PDF appearance**, choose Editorial, Classic or Minimal, then Arial, Georgia or Segoe UI and one of four section colors. The order selector can place education or work first. Auto looks for dates near the current year or ongoing study. Turn off the role line to skip inserting a new headline. Both the base editor and tailored drafts render a local image of the actual PDF after a short typing pause. The zoom control enlarges the page. Longer documents continue onto additional pages in the same pane. Select **Check resume before applying** to inspect text extraction as well. Save or export manual edits before closing the editor. A new draft starts with your equipped resume, or the main resume by default. Selecting a short revision can omit useful experience. Switch back to the main resume to recover that context.
 
 ![Live one-page PDF and weighted evidence in the resume editor](evidence.png)
 
@@ -134,7 +134,7 @@ The writer checks the selected document, the main resume, compatible authored re
 
 **Equipped only** uses the selected source with the same fallback. **Standard edit** makes a single lighter pass. Use **Craft a resume** in a listing to override equipment for just that draft. None of these actions changes the main resume or an approved plan.
 
-JobHack selects existing achievements and ranks bullet points within their original roles. It uses local rules and a bilingual vocabulary. It does not translate the original resume, verify credentials or infer years of experience. Check that every statement is accurate. Keyword overlap measures shared terms. It cannot predict hiring probability. The PDF check verifies one page and readable text in order using a local parser. No check can guarantee acceptance by every applicant tracking system.
+JobHack selects existing achievements and ranks bullet points within their original roles. It uses local rules and a bilingual vocabulary. It does not translate the original resume, verify credentials or infer years of experience. Check that every statement is accurate. Keyword overlap measures shared terms. It cannot predict hiring probability. The PDF check uses a local parser to verify the text in reading order across every page. No check can guarantee acceptance by every applicant tracking system.
 
 ## Recover a resume for a specific job
 
@@ -217,15 +217,15 @@ For a batch, enable and authorize the plan, use manual frequency if you want to 
 
 **Prepare a set of PDFs** creates up to five local drafts from your current equipment. It works with sending disabled. This is useful for preparing manual applications to portals.
 
-**Optimize each application** adds two separate checks. First, JobHack tests only the main resume against a minimum (initially 25%). Eligible email listings above or at this minimum can use the selected versions and confirmed items. The winning one-page PDF must reach the plan target, have two distinct matches and include at least one contextual example. Below-target results stay in review. A search minimum does not override these two checks. Pay, location, source, delivery and contact rules still apply.
+**Optimize each application** adds two separate checks. First, JobHack tests only the main resume against a minimum (initially 25%). Eligible email listings above or at this minimum can use the selected versions and confirmed items. The winning PDF must reach the plan target, have two distinct matches and include at least one contextual example. Below-target results stay in review. A search minimum does not override these two checks. Pay, location, source, delivery and contact rules still apply.
 
 The plan captures the main resume, up to 100 explicitly selected revisions, the declared profile skills shown at save time, equipment, filters and style. Unselected workbench projects are excluded from scheduled delivery. Changes to the declarations do not update a saved approval. Save again to adopt new settings. Plans saved before 0.16 do not acquire profile declarations automatically. Only the top six distinct sources including the main resume reach PDF testing. Additions to your collection stay outside the authorization until you select them and save again. Removing an approved version pauses sending. Simulate first and check previews. No plan sends portal applications.
 
-With optimization off, **Use the final PDF and its evidence for screening** is optional and takes precedence over both older attachment options. Saving the plan captures the source revision, confirmed equipped entries and style. Later changes to your equipment only affect the plan when you save it again. The pilot keeps the role, location, salary, source, email and domain rules. It applies the minimum match and plan thresholds to the tailored document, requires two distinct matches and at least one with supporting context, and verifies that one readable page can be exported. Review a simulation and the attachment preview before authorizing delivery.
+With optimization off, **Use the final PDF and its evidence for screening** is optional and takes precedence over both older attachment options. Saving the plan captures the source revision, confirmed equipped entries and style. Later changes to your equipment only affect the plan when you save it again. The pilot keeps the role, location, salary, source, email and domain rules. It applies the minimum match and plan thresholds to the tailored document, requires two distinct matches and at least one with supporting context, and verifies the text of every page. Review a simulation and the attachment preview before authorizing delivery.
 
-With both screening options off, the scheduled attachment uses the saved base and plan. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
+With both screening options off, **Add the posting’s skills to the original PDF** keeps the saved text and appends requested skills. Clear this option and leave tailoring off to keep the original list. Existing delivery authorizations keep their original attachment settings. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
 
-Automatic applications require separate authorization and a clear instruction to send a resume by email to one allowed domain. Forms and special instructions require manual review. Inspect the preview before authorizing. Enabling **Tailor a one-page PDF for each application** takes priority over bullet reordering. Saving a resume or connecting sources pauses automatic applications until you authorize them again. An accepted SMTP request does not prove receipt or review.
+Automatic applications require separate authorization and a clear instruction to send a resume by email to one allowed domain. Forms and special instructions require manual review. Inspect the preview before authorizing. Enabling **Tailor a PDF for each application** takes priority over bullet reordering. Saving a resume or connecting sources pauses automatic applications until you authorize them again. An accepted SMTP request does not prove receipt or review.
 
 ## Privacy
 

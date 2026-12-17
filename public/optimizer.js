@@ -151,6 +151,7 @@ function optimizerPlan(p) {
  ${check("optimizer", L("Optimize each application", "Otimizar cada candidatura"), p.optimizer)}
  <small>${L("This mode replaces the search score minimum and the other attachment options below. Role, location, pay and delivery rules remain in force.", "Este modo substitui o mínimo de afinidade da busca e as opções de anexo abaixo. Cargo, local, remuneração e regras de envio continuam valendo.")}</small>
  <div class="planPool stack">
+ <small>${L("Tailored PDFs combine requested skills in one list. Review the preview before enabling delivery.", "Os PDFs adaptados reúnem as habilidades pedidas em uma lista única. Confira a prévia antes de ativar os envios.")}</small>
  <small>${L("Profile skills included on save", "Competências do perfil incluídas ao salvar")} · ${esc(state.expertise.join(", ") || "—")}</small>
  <div class="grid">${input(L("Main resume minimum (%)", "Mínimo do currículo principal (%)"), "minimumBase", p.minimumBase ?? 25, "", "number", 'min="0" max="100" required')}
  ${input(L("Required final affinity (%)", "Meta obrigatória do PDF (%)"), "goal", p.optimizer ? p.threshold : state.optimization.goal, "", "number", 'min="1" max="100" required')}</div>

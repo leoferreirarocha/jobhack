@@ -74,8 +74,13 @@ class ResumeTests(unittest.TestCase):
             "Sample Studio",
         ]:
             self.assertIn(phrase, text)
+        manual = PdfReader(BytesIO(export_pdf(source)))
+        self.assertGreater(len(manual.pages), 1)
+        self.assertIn(
+            "version 99", "".join(page.extract_text() for page in manual.pages)
+        )
         with self.assertRaises(ValueError):
-            export_pdf(source)
+            export_pdf(source, single_page=True)
 
     def test_portuguese_and_wrapping(self):
         result = tailor(

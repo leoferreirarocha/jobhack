@@ -11,7 +11,7 @@ from pathlib import Path
 from threading import Thread
 from urllib.parse import unquote, urlsplit
 
-from jobpilot.archive import preview
+from jobpilot.archive import preview, preview_pages
 from jobpilot import vault
 from jobpilot.documents import MAX_FILE, export_pdf, extract
 from jobpilot.service import Service, encode
@@ -132,6 +132,12 @@ class Page(BaseHTTPRequestHandler):
                     ) from None
                 return self.respond({"text": text})
             payload = json.loads(body)
+            if cmd == "pages":
+                return self.respond(
+                    preview_pages(
+                        payload["text"], payload.get("style"), payload.get("start", 0)
+                    )
+                )
             if cmd == "raster":
                 return self.respond(
                     preview(payload["text"], payload.get("style")), "image/png"

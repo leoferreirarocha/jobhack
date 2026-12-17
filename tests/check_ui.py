@@ -273,10 +273,18 @@ with s.connection() as db:
         snap("live")
         field = page.locator("#draft")
         cv = field.input_value()
-        field.fill(cv * 6)
-        page.wait_for_selector("#paper-draft[data-state=error]")
+        field.fill("\n".join([cv] * 6))
+        page.wait_for_selector("#paper-draft[data-state=ok] .pageTip:visible")
+        pages = page.locator("#paper-draft .pdfPage")
+        assert pages.count() > 3
+        pages.last.scroll_into_view_if_needed()
+        pages.last.locator("img").wait_for()
+        assert pages.last.locator("img").evaluate("el=>el.naturalWidth > 900")
+        snap("overflow")
+        assert page.locator("#paper-draft .pageTip").is_visible()
         field.fill(cv.replace("Alex Example", "Alice Example") + "\nUnreal Engine")
-        page.wait_for_selector("#paper-draft[data-state=ok]")
+        page.wait_for_selector("#paper-draft[data-state=ok][data-pages='1']")
+        assert page.locator("#paper-draft .pageTip").is_hidden()
         click("dialog [data-action=saveVersion]")
         page.wait_for_selector("#savedNote .deleteDocument")
         page.wait_for_selector('.strategyCard:has-text("edited text")')
@@ -393,6 +401,26 @@ with s.connection() as db:
         page.wait_for_selector("text=PDF style saved")
         snap("cv")
         page.wait_for_selector("#paper-cvText[data-state=ok]")
+        base_field = page.locator("#cvText")
+        original = base_field.input_value()
+        for n, count in [(48, 2), (86, 3)]:
+            long = (
+                "Alex Example\nExperience\nSample Studio | 2024\n"
+                + "\n".join(
+                    f"- Developed dashboards in SQL for team {i}." for i in range(n)
+                )
+                + "\nSkills\n.NET | API | React"
+            )
+            base_field.fill(long)
+            page.wait_for_selector(
+                f"#paper-cvText[data-state=ok][data-pages='{count}'] .pageTip:visible"
+            )
+            assert page.locator("#paper-cvText img").count() == count
+            with page.expect_download() as multi:
+                action("previewCV")
+            multi.value.save_as(str(work / f"demo-{count}.pdf"))
+        base_field.fill(original)
+        page.wait_for_selector("#paper-cvText[data-state=ok][data-pages='1']")
         action("fitCV")
         action("area")
         page.wait_for_selector("#draft")
@@ -421,7 +449,9 @@ with s.connection() as db:
         page.wait_for_selector("[data-mail]")
         print(page.locator("#prospects").inner_text()[:180])
         nav("auto")
+        assert page.locator("#plan [name=skillsOnly]").is_checked()
         page.check("#plan [name=optimizer]")
+        assert page.locator("#plan [name=strategy]").input_value() == "skills"
         page.fill("#plan [name=minimumBase]", "40")
         page.fill("#plan [name=goal]", "88")
         click("#plan [data-action=opt-select][data-id=all]")

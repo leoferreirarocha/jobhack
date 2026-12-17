@@ -4,10 +4,21 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 from PIL import Image
+from pypdf import PdfReader
 from jobpilot.service import Service, DEFAULT_FILTERS, DEFAULT_PLAN
-from jobpilot.archive import preview
+from jobpilot.archive import preview, preview_pages
 from jobpilot.delivery import recipient
-from jobpilot.onepage import export_pdf
+from jobpilot.onepage import (
+    export_pdf,
+    audit,
+    compact,
+    paginate,
+    lines_of,
+    MARGIN,
+    HEIGHT,
+    WIDTH,
+    pdfmetrics,
+)
 from jobpilot.sources import listing
 from jobpilot.matching import analyze
 
@@ -112,16 +123,57 @@ class RevisionTests(TestCase):
         ):
             self.assertFalse(recipient({"text": body}))
 
-    def test_render_and_reject_overflow(self):
+    def test_render_and_save_overflow(self):
         png = preview(CV, {})
         self.assertGreater(Image.open(BytesIO(png)).width, 900)
         self.assertNotEqual(png, preview(CV + "\nGit", {}))
         self.assertEqual(export_pdf(CV), export_pdf(CV))
+        text = "\n".join([CV] * 12)
+        pages = preview_pages(text, {})
+        self.assertGreater(pages["count"], 1)
+        self.assertTrue(preview(text, {}, pages["count"] - 1).startswith(b"\x89PNG"))
         with self.assertRaises(ValueError):
-            preview(CV * 40, {})
-        with self.assertRaises(ValueError):
-            self.call("saveVersion", dict(id=self.id, text=CV * 40))
-        self.assertFalse(self.call("versions", {})["items"])
+            preview(text, {}, pages["count"])
+        rev = self.call("saveVersion", dict(id=self.id, text=text))
+        pdf = self.call("archivePdf", rev)
+        self.assertEqual(pdf, export_pdf(text))
+        self.assertEqual(pages["count"], len(PdfReader(BytesIO(pdf)).pages))
+        self.assertEqual(compact(text), compact(audit(text)["extracted"]))
+
+    def test_two_and_three_pages_across_layouts(self):
+        for fmt, font in [
+            ("editorial", "sans"),
+            ("classic", "serif"),
+            ("minimal", "humanist"),
+        ]:
+            for n, expected in [(48, 2), (86, 3)]:
+                style = {"layout": fmt, "font": font}
+                text = (
+                    "Alex Example\nExperience\nSample Studio | 2024\n"
+                    + "\n".join(
+                        f"- Developed dashboards in SQL for team {i}." for i in range(n)
+                    )
+                    + "\nSkills\n.NET | API | React"
+                )
+                with self.subTest(style=style, count=expected):
+                    report = audit(text, style)
+                    self.assertEqual(expected, report["pages"])
+                    self.assertEqual(compact(text), compact(report["extracted"]))
+                    pages = paginate(lines_of(text), style)
+                    self.assertEqual(len(pages), expected)
+                    for page in pages:
+                        self.assertFalse(page[-1][-1])
+                        for x, y, line, face, pt, _, _ in page:
+                            self.assertGreaterEqual(y, MARGIN - 0.001)
+                            self.assertLessEqual(y + pt, HEIGHT - MARGIN + 0.001)
+                            self.assertLessEqual(
+                                x + pdfmetrics.stringWidth(line, face, pt),
+                                WIDTH - MARGIN + 0.1,
+                            )
+
+    def test_long_url_is_wrapped_without_text_loss(self):
+        text = CV + "\nhttps://example.org/" + "a" * 400
+        self.assertEqual(compact(text), compact(audit(text)["extracted"]))
 
     def choose(self):
         queue = self.call("queue", {})

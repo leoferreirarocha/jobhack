@@ -251,8 +251,8 @@ const ptLabels = {
     "O Windows executa a tarefa com o PC ligado e sua sessão aberta. Mantenha o programa no mesmo caminho. A agenda usa os filtros gravados ao salvar aqui.",
   "Use the careers page ID. For jobs.lever.co/ciandt enter ciandt. For job-boards.greenhouse.io/vtex enter vtex.":
     "Use o identificador da página de carreiras. Em jobs.lever.co/ciandt, por exemplo, use ciandt. Para job-boards.greenhouse.io/vtex, use vtex.",
-  "Simulate your plan and open a preview before enabling. Tailoring takes priority over simple reordering. Long originals are blocked if they do not fit.":
-    "Simule a rotina e confira a prévia. A versão de uma página tem prioridade sobre a reordenação. Originais que não cabem são bloqueados.",
+  "Simulate your plan and open a preview before enabling. Tailoring takes priority over simple reordering.":
+    "Simule a rotina e confira a prévia. A adaptação tem prioridade sobre a reordenação.",
   "Text stays on this PC. Check the order, name and contact details. Saving turns off automatic applications until you authorize them again.":
     "O texto salvo fica neste PC. Confira a ordem, o nome e os contatos. Salvar alterações desativa os envios automáticos até nova autorização.",
   "Select a title in search. We prioritize skills and achievements from your resume by their frequency across matching jobs.":

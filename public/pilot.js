@@ -2,9 +2,9 @@
 function pilotOption(p) {
   return `<div class="pilotOption">
  ${check("smart", L("Use the final PDF and its evidence for screening", "Avaliar o PDF final pelas evidências"), p.smart)}
- <p>${L("Saving this mode freezes a copy of your equipped resume and items. It generates a new one-page PDF for every eligible email application and checks its weighted score, two shared terms and one supporting example before delivery.", "Salvar este modo fixa uma cópia do currículo e dos itens equipados. Cada candidatura elegível por e-mail recebe um PDF próprio de uma página. Antes do envio, a rotina verifica a nota ponderada, dois termos em comum e uma evidência com contexto.")}</p>
+ <p>${L("Saving this mode freezes a copy of your equipped resume and items. It generates a new PDF for every eligible email application and checks its weighted score, two shared terms and one supporting example before delivery.", "Salvar este modo fixa uma cópia do currículo e dos itens equipados. Cada candidatura elegível por e-mail recebe um PDF próprio. Antes do envio, a rotina verifica a nota ponderada, dois termos em comum e uma evidência com contexto.")}</p>
  <div class="chips">${badge(L("Current selection", "Seleção atual") + " · " + (equipped ? "#" + equipped : L("Base", "Base")) + " + " + state.kit.filter((x) => x.on).length)}${removeDoc(equipped)}${p.smart ? badge(L("Saved", "Salvo") + " · " + (p.sourceVersion ? "#" + p.sourceVersion : "Base") + " + " + p.itemCount, "good") + removeDoc(p.sourceVersion ?? 0) : ""}</div>
- <small>${L("This mode takes priority over both options below. Portal applications require manual review.", "Esse modo prevalece sobre as duas opções abaixo. Portais exigem revisão manual.")}</small></div>`;
+ <small>${L("This mode takes priority over the options below. Portal applications require manual review.", "Esse modo prevalece sobre as opções abaixo. Portais exigem revisão manual.")}</small></div>`;
 }
 async function smartPreview(id) {
   const j = await api("job", { id });
@@ -13,7 +13,7 @@ async function smartPreview(id) {
   modal(
     t("Preview with current settings"),
     `<div class="stack workbench">${sample.screening ? info(labelOf(sample.screening)) : ""}${sample.analysis ? fitDisplay(sample.analysis) : removeDoc(state.plan.sourceVersion ?? 0)}<div class="info pre">${esc(sample.message)}</div>
- ${splitEditor(`<label>${t("Resume the plan would use")}<textarea id="draft" data-version-job="${esc(id)}" data-style="${esc(JSON.stringify(sample.style || {}))}" readonly rows="14">${esc(sample.text)}</textarea></label>`, "draft")}
+ ${splitEditor(`<label>${t("Resume the plan would use")}<textarea id="draft" data-auto-skills="${esc(JSON.stringify(sample.autoSkills || []))}" data-version-job="${esc(id)}" data-style="${esc(JSON.stringify(sample.style || {}))}" readonly rows="14">${esc(sample.text)}</textarea></label>`, "draft")}
  <div class="actions">${btn("pdf", t("Download PDF"), "download", "primary")}${btn("queue", L("Review queue", "Revisar fila"), "arrow-left")}</div></div>`,
   );
   refreshPaper("draft", 0);

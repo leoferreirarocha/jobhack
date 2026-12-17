@@ -2,7 +2,16 @@
 
 import re
 from hashlib import sha256
-from . import affinity, refinement, fit, workkit, requirements, knowledge
+from . import (
+    affinity,
+    refinement,
+    fit,
+    workkit,
+    requirements,
+    knowledge,
+    archive,
+    skill_tail,
+)
 from .matching import fold
 from .structure import clean_title, without_focus
 
@@ -60,11 +69,11 @@ def library(service, db, selected=None, *, compatible=False):
     ids = tuple(n for n in selected if n) if selected is not None else ()
     if selected is not None and not ids:
         return docs
-    query = "SELECT num,title,body FROM versions"
+    query = "SELECT num,title,body,style FROM versions"
     if ids:
         query += " WHERE num IN (" + ",".join("?" for _ in ids) + ")"
-    for num, title, text in db.execute(query + " ORDER BY num DESC", ids):
-        text = raw_body(text, title)
+    for num, title, text, meta in db.execute(query + " ORDER BY num DESC", ids):
+        text = raw_body(archive.source_body(text, meta), title)
         if not compatible or same_person(base, text):
             docs[num] = text
     return docs
@@ -324,6 +333,9 @@ def manual(
 def prepare(job, plan, source, extra, *, preview=False):
     if not plan.get("optimizer"):
         draft, final = fit.prepare(job, plan, source, extra)
+        skill_tail.finalize(
+            draft, job, source.get("expertise", []), extra, plan.get("language", "en")
+        )
         return draft, final, ""
     modern = "expertise" in source
     extra = knowledge.extra_terms(extra, source.get("expertise", []))
@@ -338,12 +350,11 @@ def prepare(job, plan, source, extra, *, preview=False):
         if not preview:
             return None, job | dict(score=initial, baseScore=initial), reason
     if plan["strategy"] == "skills":
-        from .skill_tail import generate
-        from .onepage import export_pdf
+        from .onepage import document
 
         choices = []
         for n, _, _ in rank(docs, market, [], plan["language"], extra, 0)[:LIMIT]:
-            candidate = generate(
+            candidate = skill_tail.generate(
                 docs[n],
                 n,
                 job,
@@ -354,7 +365,7 @@ def prepare(job, plan, source, extra, *, preview=False):
                 plan["threshold"],
             )
             try:
-                export_pdf(candidate["text"], plan["style"])
+                _, candidate["pageCount"] = document(candidate["text"], plan["style"])
             except ValueError:
                 continue
             choices.append(candidate)
@@ -378,6 +389,9 @@ def prepare(job, plan, source, extra, *, preview=False):
             else None,
             checks=requirements.checks(job),
             archives=docs if modern else None,
+        )
+        skill_tail.finalize(
+            draft, job, source.get("expertise", []), extra, plan["language"]
         )
     data = draft["analysis"]
     data["trace"]["conditions"] = requirements.conditions(job)

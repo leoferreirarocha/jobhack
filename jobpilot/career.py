@@ -5,7 +5,7 @@ from hashlib import sha256
 import json
 from . import archive, progress
 from .matching import fold
-from .onepage import positive, heading, lines_of, CONTACT, export_pdf
+from .onepage import positive, heading, lines_of, CONTACT, document
 from .structure import clean_title
 
 SCHEMA = """
@@ -58,26 +58,35 @@ def deck(db, base, extra):
                 keys=sorted(positive(facts(base), extra)),
             )
         )
-    for row in db.execute("""SELECT num,job,title,company,origin,created,body
+    for row in db.execute("""SELECT num,job,title,company,origin,created,body,style
         FROM versions WHERE num IN (SELECT COALESCE(MAX(CASE WHEN num=(SELECT CAST(value AS INTEGER) FROM kv WHERE k='equipped') THEN num END),MAX(num))
         FROM versions GROUP BY digest,job)
         ORDER BY num DESC"""):
         card = dict(row)
-        card["keys"] = sorted(positive(facts(card.pop("body"), card["title"]), extra))
+        card["keys"] = sorted(
+            positive(
+                facts(
+                    archive.source_body(card.pop("body"), card.pop("style")),
+                    card["title"],
+                ),
+                extra,
+            )
+        )
         cards.append(card)
     return cards
 
 
 def craft(db, job, out, style, stamp):
-    pdf = export_pdf(out["text"], style)
+    pdf, out["pageCount"] = document(out["text"], style)
+    automatic = out.get("autoSkills", [])
     digest = sha256(pdf).hexdigest()
     existing = db.execute(
-        "SELECT num FROM versions WHERE job=? AND digest=? ORDER BY num DESC LIMIT 1",
-        (job["id"], digest),
+        "SELECT num FROM versions WHERE job=? AND digest=? AND style=? ORDER BY num DESC LIMIT 1",
+        (job["id"], digest, archive.metadata(style, automatic)),
     ).fetchone()
     if existing:
         return existing[0]
-    return archive.record(db, job, out["text"], style, pdf, stamp, "crafted")
+    return archive.record(db, job, out["text"], style, pdf, stamp, "crafted", automatic)
 
 
 def once(db, action, points):

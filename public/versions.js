@@ -2,8 +2,12 @@
 const renders = new WeakMap();
 function splitEditor(field, id) {
   return `<div class="sheetEdit"><div class="writing">${field}<div class="editingBar"><span id="words-${id}"></span>${id === "draft" ? '<span id="savedNote" role="status"></span>' : ""}</div></div>
- <div class="paper" id="paper-${id}"><div class="heading"><strong>${L("Live PDF", "PDF ao vivo")}</strong>${btn("zoomPaper", "125%", "search", "text", id)}</div><div class="sheet"><img hidden alt="${L("Preview of the exported page", "Prévia da página exportada")}"></div>
- <small role="status"></small></div></div>`;
+ <div class="paper" id="paper-${id}"><div class="heading"><strong>${L("Live PDF", "PDF ao vivo")}</strong>${btn("zoomPaper", "125%", "search", "text", id)}</div><div class="sheet" tabindex="0" role="region" aria-label="${L("PDF pages", "Páginas do PDF")}"></div>
+ <div class="pageInfo"><small role="status"></small><span class="pageTip" hidden>${L("Consider a shorter version", "Considere encurtar o texto")}</span></div></div></div>`;
+}
+function paperStatus(count) {
+  const unit = count === 1 ? L("page", "página") : L("pages", "páginas");
+  return `A4 · ${count} ${unit} · ${L("text verified", "texto verificado")}`;
 }
 function refreshPaper(id, delay = 310) {
   const field = $("#" + id),
@@ -12,51 +16,119 @@ function refreshPaper(id, delay = 310) {
   const old = renders.get(field);
   clearTimeout(old?.timer);
   old?.controller.abort();
+  old?.observer?.disconnect();
   const task = { controller: new AbortController() };
   renders.set(field, task);
   const message = panel.querySelector("small"),
-    img = panel.querySelector("img"),
+    sheet = panel.querySelector(".sheet"),
+    tip = panel.querySelector(".pageTip"),
     value = field.value.trim();
   $("#words-" + id).textContent =
     (value ? value.split(/\s+/).length : 0) + L(" words", " palavras");
   if (id === "draft") $("#savedNote").textContent = "";
   panel.dataset.state = value ? "working" : "empty";
-  img.hidden = true;
+  tip.hidden = true;
   message.textContent = value
     ? L("Rendering…", "Renderizando…")
     : L("Add text to see the page.", "Digite para ver a página.");
-  if (!value) return;
+  if (!value) {
+    sheet.replaceChildren();
+    delete panel.dataset.pages;
+    return;
+  }
   task.timer = setTimeout(async () => {
     const fresh = () => field.isConnected && renders.get(field) === task;
-    try {
-      await saveStyle;
-      if (!fresh()) return;
-      const response = await fetch("/api/raster", {
+    let style;
+    async function renderBatch(start) {
+      const response = await fetch("/api/pages", {
         method: "POST",
         headers: { "X-JobHack": token },
-        body: JSON.stringify({ text: value, style: activeStyle(id) }),
+        body: JSON.stringify({ text: value, style, start }),
         signal: task.controller.signal,
       });
       if (!response.ok) throw new Error(labelOf((await response.json()).error));
-      const blob = await response.blob();
+      const { images, count } = await response.json();
       if (!fresh()) return;
-      const src = URL.createObjectURL(blob);
-      try {
-        img.src = src;
-        await img.decode();
-      } finally {
-        URL.revokeObjectURL(src);
-      }
-      if (!fresh()) return;
-      img.hidden = false;
-      panel.dataset.state = "ok";
-      message.textContent = L(
-        "A4 · 1 page · text verified",
-        "A4 · 1 página · texto verificado",
+      const pages = await Promise.all(
+        images.map(async (data, i) => {
+          const img = new Image();
+          img.alt =
+            L("PDF page ", "Página do PDF ") +
+            (start + i + 1) +
+            L(" of ", " de ") +
+            count;
+          const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+          const url = URL.createObjectURL(
+            new Blob([bytes], { type: "image/png" }),
+          );
+          try {
+            img.src = url;
+            await img.decode();
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+          return img;
+        }),
       );
+      if (!fresh()) return;
+      if (!start) {
+        const y = sheet.scrollTop,
+          x = sheet.scrollLeft;
+        const slots = Array.from({ length: count }, (_, i) => {
+          const slot = document.createElement("div");
+          slot.className = "pdfPage";
+          slot.dataset.page = i + 1;
+          if (pages[i]) slot.append(pages[i]);
+          return slot;
+        });
+        sheet.replaceChildren(...slots);
+        sheet.scrollTop = y;
+        sheet.scrollLeft = x;
+        panel.dataset.pages = count;
+        panel.dataset.state = "ok";
+        message.textContent = paperStatus(count);
+        tip.hidden = count === 1;
+        if (count > pages.length) {
+          // Page images are fetched in small windows, including after a jump to the end.
+          const requested = new Set();
+          task.observer = new IntersectionObserver(
+            (entries) => {
+              for (const e of entries) {
+                if (!fresh() || !e.isIntersecting) continue;
+                task.observer.unobserve(e.target);
+                const offset =
+                  Math.floor(
+                    (Number(e.target.dataset.page) - 1) / pages.length,
+                  ) * pages.length;
+                if (requested.has(offset)) continue;
+                requested.add(offset);
+                renderBatch(offset).catch((err) => {
+                  if (fresh()) message.textContent = err.message;
+                });
+              }
+            },
+            { root: sheet, rootMargin: "150px" },
+          );
+          slots
+            .slice(pages.length)
+            .forEach((slot) => task.observer.observe(slot));
+        }
+      } else {
+        pages.forEach((img, i) =>
+          sheet.children[start + i].replaceChildren(img),
+        );
+      }
+    }
+    try {
+      await saveStyle;
+      if (!fresh()) return;
+      style = activeStyle(id);
+      await renderBatch(0);
     } catch (err) {
       if (!fresh()) return;
       panel.dataset.state = "error";
+      sheet.replaceChildren();
+      delete panel.dataset.pages;
       message.textContent = err.message;
     }
   }, delay);
@@ -70,7 +142,7 @@ function editorDraft(d, job, title, notes = "") {
     `<div class="stack workbench">
  ${notes}
  ${d.analysis ? `<section id="fitResult">${fitDisplay(d.analysis)}</section>` : ""}
- ${splitEditor(`<label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-version-job="${esc(job)}" data-style="${esc(JSON.stringify(d.style))}" rows="18" maxlength="65000">${esc(d.text)}</textarea></label>`, "draft")}
+ ${splitEditor(`<label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-auto-skills="${esc(JSON.stringify(d.autoSkills || []))}" data-version-job="${esc(job)}" data-style="${esc(JSON.stringify(d.style))}" rows="18" maxlength="65000">${esc(d.text)}</textarea></label>`, "draft")}
  <div class="actions mainTools">${job ? btn("saveVersion", L("Save version", "Salvar versão"), "bookmark", "primary") : ""}${btn("pdf", t("Download PDF"), "download", job ? "" : "primary")}${btn("txt", L("Download TXT", "Baixar TXT"), "file-text")}${job ? btn("versions", L("History", "Histórico"), "book-open", "", job) : ""}${btn("original", L("Compare source", "Ver currículo de origem"), "book-open")}</div>
  <small>${job ? L("PDF downloads also save a private copy for this job. Autopilot follows its saved plan.", "Baixar o PDF também guarda uma cópia privada para esta vaga. A rotina usa o plano salvo.") : ""}</small>
  <div id="original" hidden class="pre">${removeDoc(d.analysis?.reference ?? 0)}${esc(d.referenceText ?? state.resume)}</div>${auditPanel("draft")}
@@ -90,6 +162,7 @@ async function snapshot(exporting = false) {
     style: activeStyle("draft"),
     text,
     download: exporting,
+    autoSkills: JSON.parse(field.dataset.autoSkills || "[]"),
   });
   if (exporting) await originalFile(out.num);
   await refreshDeck();
@@ -147,9 +220,9 @@ async function historyPanel(id = "", before = null) {
   );
 }
 async function restore(num) {
-  const v = await api("version", { num });
+  const v = await api("version", { num, editCopy: true });
   editorDraft(
-    { text: v.body, style: v.style },
+    { text: v.body, style: v.style, autoSkills: v.autoSkills },
     v.job,
     v.title,
     `<small>${esc(v.company)} · ${L("Editing a copy of", "Editando cópia de")} #${v.num}${removeDoc(v.num)}</small>`,

@@ -6,7 +6,7 @@ from html import unescape
 from . import affinity, fit, knowledge, requirements
 from .matching import fold
 from .onepage import heading, lines_of, positive
-from .structure import body_language, FOCUS_PREFIX, is_focus
+from .structure import body_language, is_focus
 from .rewrite import LABELS
 
 # The document language governs labels. Product names keep their original case.
@@ -294,6 +294,67 @@ def split(text):
     return "\n".join(body).rstrip(), title, skills
 
 
+def evidence_text(text, automatic=()):
+    """Job-derived keywords belong only to the posting that supplied them."""
+    if not automatic:
+        return text
+    imported = {fold(x) for x in automatic if isinstance(x, str)}
+    rows = []
+    inside = False
+    for i, row in enumerate(text.splitlines()):
+        kind = heading(row) if i else None
+        if kind:
+            inside = kind == "skills"
+        elif inside:
+            parts = re.split(r"(\s*[,;|·•]\s*)", row)
+            survivors = [
+                j
+                for j in range(0, len(parts), 2)
+                if fold(parts[j].lstrip("- ")) not in imported
+            ]
+            if not survivors:
+                continue
+            row = parts[survivors[0]] + "".join(
+                parts[j - 1] + parts[j] for j in survivors[1:]
+            )
+        rows.append(row)
+    return "\n".join(rows)
+
+
+def append_list(existing, added):
+    if not added:
+        return
+    if not existing:
+        existing.append(" | ".join(added))
+    elif all(re.match(r"^[-•]\s+", x) for x in existing):
+        existing.extend(existing[0][0] + " " + term for term in added)
+    elif len(existing) > 1 and all(not re.search(r"[,;|·•]", x) for x in existing):
+        existing.extend(added)
+    else:
+        last = existing[-1].rstrip()
+        match = re.search(r"\s*[,;|·•]\s*", last)
+        sep = match[0].rstrip() + " " if match else " | "
+        existing[-1] = last.rstrip(",;|·• ") + sep + sep.join(added)
+
+
+def upgrade_copy(row):
+    """Fold the 0.17.1 label into Skills only when opening an editable copy."""
+    legacy = []
+    for line in row["body"].splitlines():
+        if is_focus(line):
+            _, _, terms = line.lstrip().partition(" · ")
+            legacy.extend(x.strip() for x in terms.split("|") if x.strip())
+    if not legacy:
+        return row
+    body, title, items = split(row["body"])
+    if not title:
+        return row
+    append_list(items, legacy)
+    return row | dict(
+        body="\n".join([body, title, *items]), autoSkills=[*row["autoSkills"], *legacy]
+    )
+
+
 def compose(text, keys, profile, extra, lang):
     pt = body_language(text.splitlines(), lang)
     body, title, existing = split(text)
@@ -307,20 +368,18 @@ def compose(text, keys, profile, extra, lang):
         positive("\n".join(existing), extra, contextual=True)
     )
     added = []
-    focus = []
+    automatic = []
     for k in keys:
         if k in seen:
             continue
-        if k in known and k not in blocked:
-            v = known[k] if knowledge.LIMITED.search(fold(known[k])) else label(k, pt)
-            if v not in added:
-                added.append(v)
-        else:
-            focus.append(label(k, pt))
-    if added:
-        existing.append(" | ".join(added))
-    if focus:
-        existing.append(FOCUS_PREFIX[int(pt)] + " | ".join(focus))
+        v = label(k, pt)
+        if k not in known or k in blocked:
+            automatic.append(v)
+        elif knowledge.LIMITED.search(fold(known[k])):
+            v = known[k]
+        if v not in added:
+            added.append(v)
+    append_list(existing, added)
     if not keys and not any(is_focus(row) for row in text.splitlines()):
         return text, [], []
     if existing:
@@ -330,20 +389,22 @@ def compose(text, keys, profile, extra, lang):
             + "\n"
             + "\n".join(existing)
         )
-    return body, added, focus
+    return body, added, automatic
 
 
 def generate(raw, version, job, market, profile, extra, lang, goal):
     if not raw.strip():
         raise ValueError("Add a resume first.")
     keys = extract(job["text"], extra)
-    text, added, focus = compose(raw, keys, profile, extra, lang)
+    text, added, automatic = compose(raw, keys, profile, extra, lang)
     before = affinity.inspect(raw, market, extra, job["title"])
-    after = affinity.inspect(text, market, extra, job["title"])
+    after = affinity.inspect(
+        evidence_text(text, automatic), market, extra, job["title"]
+    )
     grade = after["score"]
     trace = dict(
         addedSkills=added,
-        postingSkills=focus,
+        postingSkills=automatic,
         related=[],
         imported=[],
         rewritten=0,
@@ -372,10 +433,21 @@ def generate(raw, version, job, market, profile, extra, lang, goal):
     return dict(
         text=text,
         referenceText=raw,
-        pageCount=1,
+        autoSkills=automatic,
         count=len(lines_of(text)),
         analysis=analysis,
         matched=[r["supported"] for r in after["reasons"] if r["points"]],
         gaps=[r["skill"] for r in after["reasons"] if not r["points"]],
         omitted=[],
     )
+
+
+def finalize(draft, job, profile, extra, lang):
+    """Apply the same skills list to other pilot strategies after screening."""
+    text, added, automatic = compose(
+        draft["text"], extract(job["text"], extra), profile, extra, lang
+    )
+    draft.update(text=text, count=len(lines_of(text)), autoSkills=automatic)
+    if "analysis" in draft:
+        draft["analysis"]["trace"].update(addedSkills=added, postingSkills=automatic)
+    return draft
