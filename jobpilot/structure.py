@@ -124,6 +124,9 @@ def join_rows(kind, body, year):
             and not (
                 len(prev) < 72 and (year.search(prev) or re.search(r"\s[|·]\s", prev))
             )
+            and not (
+                kind == "skills" and len(prev) < 60 and not prev.endswith((",", "|"))
+            )
             and (wrapped or kind == "summary" and len(prev) > 45)
         ):
             if prev.endswith("-") and row[:1].islower():

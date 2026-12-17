@@ -1,6 +1,12 @@
-# 0.15.0 beta · Release checks
+# 0.16.0 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Rewriting and inventory
+
+Run `python -m unittest tests.test_rewrite -v`. The fixtures exercise one-click drafting without network access, English and Portuguese aliases, alternative tools, negative evidence, skill levels, distinct identities, exact dated role matching, encrypted-backup data, enrollment warnings and frozen declarations. A controlled set of incomplete resumes covers art, back-end development, education, legal work and data analysis. The tests measure specific fixtures only. They do not establish a minimum gain for arbitrary postings.
+
+The browser suite opens localhost, checks declaration editing, filters the collection, cancels one deletion and confirms another. For an end-to-end private check, copy only the necessary posting, resume and user-authorized skills to a disposable profile. Compare the selected base with the editor, the downloaded PDF bytes with the stored archive, and the extracted text with the draft. Never commit the fixture or screenshot from a real applicant.
 
 ## Affinity and optimization
 

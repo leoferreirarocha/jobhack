@@ -1,7 +1,8 @@
 """Rank the local search without changing source or location eligibility."""
 
-from . import affinity, fit, workkit, optimizer, career
+from . import affinity, fit, workkit, optimizer, career, knowledge
 from .matching import find, terms
+from .requirements import SEP
 
 
 def vector(body, kit, extra):
@@ -12,6 +13,7 @@ def vector(body, kit, extra):
 def deck(service, db):
     base = service.get(db, "resume", "")
     extra = terms(service.get(db, "profile", {}).get("extra", ""))
+    extra = knowledge.extra_terms(extra, knowledge.profile(service, db))
     items = workkit.equipped(service, db)
     docs = optimizer.library(service, db)
     cards = career.deck(db, base, extra)
@@ -22,29 +24,40 @@ def deck(service, db):
     return dict(gearKeys=sorted(workkit.item_terms(items, extra)), cards=cards)
 
 
+def points(vector, key):
+    if SEP not in key:
+        return vector.get(key, 0)
+    return max(vector.get(k, 0) for k in key.split(SEP))
+
+
 def score(vector, market):
     total = sum(weight for _, weight in market)
     return (
-        round(sum(vector.get(k, 0) * w for k, w in market) / total) if total else None
+        round(sum(points(vector, k) * w for k, w in market) / total) if total else None
     )
 
 
 def pilot_search(jobs, filters, source, extra):
     """Order the review queue using only the frozen main CV, before PDF testing."""
+    extra = knowledge.extra_terms(extra, source.get("expertise", []))
     main = vector(source["text"], [], extra)
 
     def rank(job, item):
         market = (
             []
             if job.get("partialIndex") or job.get("teaser")
-            else fit.priorities(job, extra)
+            else (
+                fit.priorities(job, extra)
+                if "expertise" in source
+                else fit.classic_priorities(job, extra)
+            )
         )
         grade = score(main, market)
         item.update(
             score=grade,
             baseScore=grade,
-            common=[k for k, w in market if k in main],
-            gaps=[k for k, w in market if k not in main],
+            common=[k for k, w in market if points(main, k)],
+            gaps=[k for k, w in market if not points(main, k)],
         )
 
     return find(
@@ -87,8 +100,8 @@ def search(service, db, jobs, filters, active, gaming, extra):
             best = 0
         v = raw if mode == "base" else sources[best]
         grade = score(v, market) if best in docs else None
-        matches = [k for k, w in market if k in v]
-        missing = [k for k, w in market if k not in v]
+        matches = [k for k, w in market if points(v, k)]
+        missing = [k for k, w in market if not points(v, k)]
         item.update(
             score=grade,
             weights=market,

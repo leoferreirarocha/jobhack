@@ -8,8 +8,8 @@ function docTitle(c) {
     ? L("Main resume", "Currículo principal")
     : "#" + c.num + " · " + c.title + (c.company ? " · " + c.company : "");
 }
-async function refreshDeck(draw = true) {
-  const r = await api("deck");
+async function refreshDeck(draw = true, supplied = null) {
+  const r = supplied || (await api("deck"));
   cards = r.cards.map((c) => ({
     ...c,
     skills: new Set([...c.keys, ...(r.gearKeys || [])]),
@@ -105,13 +105,15 @@ function comparisons(j) {
   const keys = market.map(([k]) => k),
     total = market.reduce((v, [, w]) => v + w, 0),
     base = cards.find((c) => !c.num);
+  const evidence = (c, k) =>
+    Math.max(...k.split(" / ").map((t) => c?.quality[t] || 0));
   const score = (c) =>
     roundedCoverage(
-      market.reduce((v, [k, w]) => v + w * (c.quality[k] || 0), 0),
+      market.reduce((v, [k, w]) => v + w * evidence(c, k), 0),
       total * 100,
     );
   const count = (c) =>
-    roundedCoverage(keys.filter((k) => c.quality[k]).length, keys.length);
+    roundedCoverage(keys.filter((k) => evidence(c, k)).length, keys.length);
   return cards
     .map((c) => ({
       c,
@@ -119,10 +121,8 @@ function comparisons(j) {
       delta: base ? score(c) - score(base) : null,
       terms: count(c),
       coverageDelta: base ? count(c) - count(base) : null,
-      added: keys.filter((k) => (c.quality[k] || 0) > (base?.quality[k] || 0)),
-      missing: keys.filter(
-        (k) => (base?.quality[k] || 0) > (c.quality[k] || 0),
-      ),
+      added: keys.filter((k) => evidence(c, k) > evidence(base, k)),
+      missing: keys.filter((k) => evidence(base, k) > evidence(c, k)),
     }))
     .sort(
       (a, b) =>
@@ -192,7 +192,8 @@ async function library() {
     L("Resume collection", "Coleção de currículos"),
     `<div class="stack">
  <small>${L("Tailored drafts are collected automatically. Equip a version for search and new drafts. Your base resume and scheduled emails stay unchanged.", "Versões adaptadas entram automaticamente na coleção. Equipe uma para buscar vagas e criar novas versões. Seu currículo principal e seus envios agendados continuam iguais.")}</small>
- <div class="libraryGrid">
+ <div class="shelfSearch">${factsButton()}<input id="documentFilter" type="search" aria-label="${L("Find a version", "Buscar versão")}" placeholder="${L("Job, company or #", "Cargo, empresa ou nº")}"/><small id="documentCount" aria-live="polite"></small></div>
+ <div class="libraryGrid" id="docShelf">
  ${
    cards
      .map(
@@ -208,12 +209,14 @@ async function library() {
    .join(
      "",
    )}${c.keys.length > 5 ? badge("+" + (c.keys.length - 5)) : ""}</div><div class="actions">${c.num === equipped ? badge(L("Equipped", "Equipado"), "good") : btn("equipCV", L("Equip", "Equipar"), "bolt", "primary", c.num)}
- ${c.num ? btn("originalFile", "PDF", "download", "", c.num) + btn("restore", L("Edit copy", "Editar cópia"), "file-text", "", c.num) : btn("nav", L("Edit main", "Editar principal"), "file-text", "", "cv")}</div></article>`,
+ ${c.num ? btn("originalFile", "PDF", "download", "", c.num) + btn("restore", L("Edit copy", "Editar cópia"), "file-text", "", c.num) + btn("forgetVersion", L("Delete", "Excluir"), "trash-2", "danger removeCV", c.num) : btn("nav", L("Edit main", "Editar principal"), "file-text", "", "cv")}</div></article>`,
      )
      .join("") || btn("nav", t("Add resume"), "upload", "primary", "cv")
  }</div>
  ${btn("versions", L("All versions & deletion", "Versões e exclusão"), "book-open")}</div>`,
   );
+  $("#documentFilter").addEventListener("input", filterDocuments);
+  filterDocuments();
 }
 async function comparePanel(id) {
   activeJob =

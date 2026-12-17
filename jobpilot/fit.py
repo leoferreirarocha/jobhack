@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from . import workkit, affinity
+from . import workkit, affinity, requirements, knowledge
 from .proof import ACTION, SPECIFIC
 from .matching import skills, fold
 from .onepage import heading, positive, lines_of, tailor, CONTACT
@@ -20,6 +20,10 @@ OTHER = re.compile(
 
 
 def priorities(job, extra=()):
+    return requirements.priorities(job, extra, REQUIRED, OPTIONAL, OTHER)
+
+
+def classic_priorities(job, extra=()):
     """A term gets its strongest signal only. Repetition does not multiply points."""
     title = skills(fold(clean_title(job["title"])), extra)
     tags = set(job.get("tags", [])) | title
@@ -148,13 +152,47 @@ def generate(
     source, target, market, lang, style, extra=(), *, focused=False, legacy=False
 ):
     market = list(market)[:80]
-    full, added, before = grade(source, market, lang, extra)
-    result = tailor(full, target, market, lang, style, focused=focused)
+    expanded = requirements.expand(market)
+    full, added = workkit.append(
+        source.get("recovery") or source["text"],
+        source["items"],
+        lang,
+        dict(expanded),
+        extra,
+        contextual="pool" in source,
+    )
+    before = inspect(source["text"], market, extra)
+    context = None
+    trace = dict(
+        related=[],
+        rewritten=0,
+        imported=[],
+        recovered=bool(source.get("recovery")),
+        checks=source.get("checks", []),
+    )
+    if "pool" in source and not legacy:
+        additions = knowledge.select(
+            source["pool"], source["version"], full, market, extra
+        )
+        context = dict(extra=extra, additions=additions, trace=trace)
+    result = tailor(
+        full, target, expanded, lang, style, focused=focused, context=context
+    )
     after = inspect(result["text"], market, extra, target)
+    if context is not None:
+        rendered = knowledge.facts("\n".join(lines_of(result["text"])[2:]), extra)
+        trace["imported"] = [
+            dict(skill=k, origin=entry["origin"])
+            for k, entry in additions.items()
+            if k in rendered
+        ]
+        result["matched"] = [r["supported"] for r in after["reasons"] if r["points"]]
+        result["gaps"] = [r["skill"] for r in after["reasons"] if not r["points"]][:14]
     if legacy:
         before = measure(evidence(source["text"], extra), market)
         after = measure(evidence(result["text"], extra, target), market)
     result["analysis"] = dict(
+        trace=trace,
         edits=None
         if legacy
         else draft_changes(source["text"], result["text"], before, after),
@@ -172,7 +210,7 @@ def generate(
 
 
 def prepare(job, plan, source, extra):
-    weights = priorities(job, extra)
+    weights = classic_priorities(job, extra)
     lang = plan.get("language", "en")
     draft = generate(
         source, job["title"], weights, lang, plan.get("style"), extra, legacy=True

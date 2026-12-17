@@ -24,6 +24,7 @@ from . import (
     brazil,
     fit,
     workkit,
+    knowledge,
     optimizer,
     searchlab,
     campaign,
@@ -185,6 +186,7 @@ class Service:
                 progress=progress.status(db),
                 roster=paths.view(self, db),
                 kit=workkit.records(self, db),
+                expertise=knowledge.profile(self, db),
                 optimization=self.get(db, "optimization", optimizer.DEFAULT),
                 tools=toolkit.view(self, db),
                 alerts=radar.recent(db),
@@ -284,7 +286,9 @@ class Service:
                 filters,
                 version,
                 gaming,
-                terms(profile.get("extra", "")),
+                knowledge.extra_terms(
+                    terms(profile.get("extra", "")), knowledge.profile(self, db)
+                ),
             )
         if version:
             v = archive.lookup(db, version)
@@ -311,6 +315,11 @@ class Service:
             with self.connection() as db:
                 campaign.claim(db, int(data["number"]))
                 return dict(progress=progress.status(db), roster=paths.view(self, db))
+        if cmd == "expertise":
+            with self.connection() as db:
+                names = knowledge.validate(data.get("skills"))
+                self.put(db, "expertise", names)
+                return names
         if cmd == "optimization":
             with self.connection() as db:
                 settings = optimizer.options(data)
@@ -321,7 +330,9 @@ class Service:
                 job = self.job(db, data["id"])
                 src = workkit.material(self, db)
                 extra = terms(self.get(db, "profile", {}).get("extra", ""))
-                weights = dict(fit.priorities(job, extra))
+                from .requirements import expand
+
+                weights = dict(expand(fit.priorities(job, extra)))
                 expanded, _ = workkit.append(
                     src["text"], src["items"], "en", weights, extra
                 )
@@ -558,7 +569,9 @@ class Service:
             elif cmd == "draft":
                 material = workkit.material(self, db)
                 profile = self.get(db, "profile", DEFAULT_FILTERS)
-                extra = terms(profile.get("extra", ""))
+                extra = knowledge.extra_terms(
+                    terms(profile.get("extra", "")), knowledge.profile(self, db)
+                )
                 if data.get("id"):
                     job = self.job(db, data["id"])
                     if job.get("partialIndex"):
@@ -589,10 +602,16 @@ class Service:
                     style,
                     extra,
                     data.get("recipe"),
+                    job if data.get("id") else None,
                 )
                 progress.award(db, "draft")
                 source = job if data.get("id") else career.role_job(target)
                 number = career.craft(db, source, out, style, now())
+                if data.get("editor") is True:
+                    out["hud"] = dict(
+                        progress=progress.status(db), roster=paths.view(self, db)
+                    )
+                    out["deck"] = searchlab.deck(self, db)
                 return out | {
                     "sample": sample,
                     "style": style,
@@ -677,6 +696,11 @@ class Service:
             if cmd == "resume":
                 if len(data["text"]) > MAX_TEXT:
                     raise ValueError("Limite de 60 mil caracteres.")
+                old_resume = self.get(db, "resume", "")
+                if not data["text"].strip() or (
+                    old_resume and not optimizer.same_person(old_resume, data["text"])
+                ):
+                    self.put(db, "expertise", [])
                 self.put(db, "resume", data["text"].strip())
                 self.put(db, "approvedKit", {})
                 if data["text"].strip():

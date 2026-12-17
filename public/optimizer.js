@@ -62,8 +62,8 @@ function optimizerScreen() {
     $("#optHelp").textContent =
       {
         auto: L(
-          "Rank compatible versions. Try stronger edits below the target and keep the highest-scoring PDF.",
-          "Classifique as versões compatíveis. Teste cortes mais fortes abaixo da meta e guarde o PDF com a melhor nota.",
+          "Use your profile and relevant projects. Try a second edit below the target or a 30-point gain.",
+          "Use o perfil e os projetos relevantes. Teste outra edição se faltar atingir a meta ou ganhar 30 pontos.",
         ),
         max: L(
           "Always compare both edits. On ties, favor a tighter skills list and fewer repetitive examples.",
@@ -80,8 +80,8 @@ function optimizerScreen() {
       }[$("#optStrategy").value] +
       " " +
       L(
-        "Automatic modes test up to six distinct sources with matching name and email.",
-        "Os modos automáticos testam até seis fontes distintas com nome e e-mail compatíveis.",
+        "The main resume can compete with five compatible sources. Equipping a specific version keeps that version as the starting point.",
+        "O principal pode competir com cinco fontes compatíveis. Ao equipar uma versão específica, ela permanece como ponto de partida.",
       );
   };
   $("#optGoal").oninput = $("#optStrategy").onchange = help;
@@ -151,10 +151,11 @@ function optimizerPlan(p) {
  ${check("optimizer", L("Optimize each application", "Otimizar cada candidatura"), p.optimizer)}
  <small>${L("This mode replaces the search score minimum and the other attachment options below. Role, location, pay and delivery rules remain in force.", "Este modo substitui o mínimo de afinidade da busca e as opções de anexo abaixo. Cargo, local, remuneração e regras de envio continuam valendo.")}</small>
  <div class="planPool stack">
+ <small>${L("Profile skills included on save", "Competências do perfil incluídas ao salvar")} · ${esc(state.expertise.join(", ") || "—")}</small>
  <div class="grid">${input(L("Main resume minimum (%)", "Mínimo do currículo principal (%)"), "minimumBase", p.minimumBase ?? 25, "", "number", 'min="0" max="100" required')}
  ${input(L("Required final affinity (%)", "Meta obrigatória do PDF (%)"), "goal", p.optimizer ? p.threshold : state.optimization.goal, "", "number", 'min="1" max="100" required')}</div>
  <label>${L("Edit strategy", "Estratégia de edição")}<select name="strategy">${choicesFor({ auto: strategies().auto, max: strategies().max }, p.strategy || state.optimization.strategy)}</select></label>
- <small>${L("First score the main resume alone. Below the minimum, skip generation. Below the final target, hold for review. Saving freezes the main resume, selected versions and equipped items. New drafts require another approval.", "Primeiro avaliamos só o currículo principal. Abaixo do mínimo, pulamos a geração. Abaixo da meta final, a vaga fica para revisão. Salvar fixa o principal, as versões marcadas e os itens equipados. Novas versões exigem outra autorização.")}</small>
+ <small>${L("First score the main resume alone. Below the minimum, skip generation. Below the final target, hold for review. Saving freezes the main resume, profile skills, selected versions and equipped items. New drafts require another approval.", "Primeiro avaliamos só o currículo principal. Abaixo do mínimo, pulamos a geração. Abaixo da meta final, a vaga fica para revisão. Salvar fixa o principal, as competências do perfil, as versões marcadas e os itens equipados. Novas versões exigem outra autorização.")}</small>
  <details open><summary>${L("Sources for this plan", "Fontes desta rotina")} · ${docs.length} ${L("compatible", "compatíveis")}</summary>
  <div class="actions">${badge(L("Main included", "Principal incluído"), "good")}${btn("opt-select", L("Select all", "Selecionar todas"), "", "", "all")}${btn("opt-select", L("Main only", "Só o principal"), "", "", "base")}</div>
  <div id="approvedSources">${docs.map((c) => check("approvedSource", docTitle(c), p.approvedIds?.includes(c.num), c.num)).join("")}</div></details>
@@ -188,6 +189,19 @@ function editSummary(data) {
   const a = data.edits;
   if (!a || !data.after.total) return "";
   const notes = [];
+  if (data.trace?.recovered)
+    notes.push(
+      L(
+        "Restored a matching work example",
+        "Exemplo recuperado do mesmo cargo e período",
+      ),
+    );
+  if (data.trace?.rewritten)
+    notes.push(
+      data.trace.rewritten +
+        " " +
+        L("activities rewritten", "atividades reescritas"),
+    );
   if (a.added || a.omitted)
     notes.push(
       L("Examples added / omitted", "Exemplos adicionados / omitidos") +
@@ -241,7 +255,7 @@ function signalSummary(data) {
         `<div><small>${labels[i]}</small><strong>${value}%</strong><div class="fitRail"><i style="width:${value}%"></i></div></div>`,
     )
     .join("")}</div>
- ${editSummary(data)}
+ ${gains(data)}${traceView(data)}${editSummary(data)}
  ${!good && parts.coverage < data.goal ? info(L("Even with perfect placement, the terms in this text support at most ", "Mesmo com o melhor posicionamento, os termos deste texto permitem no máximo ") + parts.coverage + "%. " + L("Only add experience you can document.", "Inclua apenas experiências que possa demonstrar.")) : ""}
  ${
    trials.length

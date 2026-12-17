@@ -593,6 +593,11 @@ const enums = {
 const L = (en, pt) => (lang === "pt" ? pt : en);
 const t = (key) => L(key, Object.hasOwn(ptLabels, key) ? ptLabels[key] : key);
 Object.assign(ptLabels, {
+  "Check current enrollment before applying.":
+    "Confirme a matrícula ativa antes de se candidatar.",
+  "Enter up to 150 skills.": "Informe até 150 competências.",
+  "Check skill names and remove headings or contact details.":
+    "Confira os nomes e remova títulos ou dados de contato.",
   "Below the main resume minimum": "Abaixo do mínimo do currículo principal",
   "Final PDF below affinity target": "PDF final abaixo da meta de afinidade",
   "Confirm a supporting example in the final PDF.":

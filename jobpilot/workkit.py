@@ -96,17 +96,17 @@ def equipped(service, db):
     return [item for item in records(service, db) if item["on"]]
 
 
-def append(text, items, lang="en", targets=None, extra=()):
+def append(text, items, lang="en", targets=None, extra=(), *, contextual=False):
     if not text.strip():
         return text, []
     pt = body_language(text.splitlines(), lang)
     added = []
     for item in items:
         name, desc = item["name"], item["detail"]
-        if fold(desc) in fold(text) and fold(name) in fold(text):
+        if fold(name) in fold(text) and (fold(desc) in fold(text) or "origin" in item):
             continue
         if targets is not None and not set(
-            positive(name + " " + desc, extra)
+            positive(name + " " + desc, extra, contextual=contextual)
         ).intersection(targets):
             continue
         line = name + ("\n- " if item["kind"] == "project" else " · ") + desc

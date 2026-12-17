@@ -74,11 +74,14 @@ async function adapt(area, recipe = null) {
   if (trigger) trigger.setAttribute("aria-busy", "true");
   let d;
   try {
-    d = await api("draft", area ? {} : { id: activeJob.id, recipe });
+    d = await api(
+      "draft",
+      area ? { editor: true } : { id: activeJob.id, recipe, editor: true },
+    );
   } finally {
     trigger?.removeAttribute("aria-busy");
   }
-  await refreshDeck();
+  const collectionUpdate = refreshDeck(true, d.deck);
   editorDraft(
     d,
     d.job,
@@ -87,6 +90,7 @@ async function adapt(area, recipe = null) {
  <details><summary>${L("Requirements to verify", "Requisitos a verificar")} (${d.gaps.length})</summary><p>${d.gaps.map((x) => esc(labelOf(x))).join(", ")}</p></details>
  <details><summary>${L("Original lines replaced or omitted", "Linhas substituídas ou removidas")} (${d.omitted.length})</summary><div class="pre">${esc(d.omitted.join("\n"))}</div></details></details></div>${area && d.sample < 5 ? info(t("Small sample. Widen the search before drawing conclusions.")) : ""}`,
   );
+  await collectionUpdate;
 }
 function catalogPanel() {
   return `<div class="panel"><span class="eyebrow">${L("SOURCE LIBRARY", "CATÁLOGO")}</span><h2>${Object.keys(state.catalog).length} ${L("public job boards", "fontes públicas")}</h2>

@@ -37,6 +37,7 @@ KEYS = {
     "searches",
     "workbench",
     "optimization",
+    "expertise",
 }
 
 
@@ -101,6 +102,10 @@ def validate(state):
     ):
         raise ValueError()
     datetime.fromisoformat(state["at"])
+    if "expertise" in kv:
+        from .knowledge import validate as validate_skills
+
+        kv["expertise"] = validate_skills(kv["expertise"])
     if "optimization" in kv:
         from .optimizer import options
 

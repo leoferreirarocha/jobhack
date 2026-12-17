@@ -17,6 +17,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from .matching import ALIASES, fold, skills
 from .proof import ACTION, SPECIFIC
+from . import requirements
 from .focus import focus_sections, focus_examples
 from .structure import clean_title, parse, preferences, section_name
 
@@ -219,7 +220,7 @@ def export_pdf(text, style=None):
         return raw
 
 
-def positive(resume, keys=()):
+def positive(resume, keys=(), *, contextual=False):
     """Prefer actual source spellings. Never import unsupported skills from postings."""
     result = {}
     keys = set(keys)
@@ -232,6 +233,8 @@ def positive(resume, keys=()):
                 "em ",
                 clause,
             )
+            if contextual:
+                clause = re.split(r"\s+(?:without|sem)\s+", clause, maxsplit=1)[0]
             if re.search(
                 r"\b(no|not|never|without|lack|lacking|sem|nao|nunca|currently learning|learning to|aprendendo|studying|estudando|quero aprender|seeking|looking for)\b",
                 clause,
@@ -239,8 +242,16 @@ def positive(resume, keys=()):
                 continue
             if re.match(r"^(?:- )?(?:learning|studying) ", clause):
                 continue
-            for key in skills(clause, keys):
-                for alias in ALIASES_BY_KEY.get(key, [key]):
+            if contextual:
+                for key in requirements.activity_terms(clause):
+                    result.setdefault(key, key)
+            vocabulary = requirements.ALIASES_BY_KEY if contextual else ALIASES_BY_KEY
+            for key in (
+                requirements.recognized(clause, keys)
+                if contextual
+                else skills(clause, keys)
+            ):
+                for alias in vocabulary.get(key, [key]):
                     m = re.search(
                         r"(?<!\w)" + re.escape(fold(alias)) + r"(?!\w)", clause
                     )
@@ -264,12 +275,16 @@ def positive(resume, keys=()):
     return result
 
 
-def tailor(resume, target, market, lang="en", style=None, *, focused=False):
+def tailor(
+    resume, target, market, lang="en", style=None, *, focused=False, context=None
+):
     with LOCK:
-        return _tailor(resume, target, market, lang, preferences(style), focused)
+        return _tailor(
+            resume, target, market, lang, preferences(style), focused, context
+        )
 
 
-def _tailor(resume, target, market, lang, style, focused):
+def _tailor(resume, target, market, lang, style, focused, context=None):
     lines = lines_of(resume)
     if len(lines) == 1 and len(lines[0]) > 90:
         raise ValueError(
@@ -287,7 +302,14 @@ def _tailor(resume, target, market, lang, style, focused):
     evidence = "\n".join(
         line for _, kind, body in sections if kind != "target" for line in body
     )
-    confirmed = positive(evidence, weights)
+    if context is not None:
+        from .rewrite import revise
+
+        sections = revise(sections, pt, weights, context, focused)
+        evidence = "\n".join(
+            line for _, kind, body in sections if kind != "target" for line in body
+        )
+    confirmed = positive(evidence, weights, contextual=context is not None)
     matches = [k for k in weights if k in confirmed]
     order = sorted(matches, key=lambda k: -weights[k])
     top = [confirmed[k] for k in order[:10]]
@@ -310,7 +332,7 @@ def _tailor(resume, target, market, lang, style, focused):
             )
 
         intro = [intro[0], title] + [row for row in intro[1:] if not headline(row)]
-    if top:
+    if top and context is None:
         # Preserve proven tools even for a sparse posting. Only true matches go
         # to the match report and languages have their own section when present.
         inventory = "\n".join(
@@ -370,7 +392,7 @@ def _tailor(resume, target, market, lang, style, focused):
             sections.insert(
                 pos, (section_name("skills", pt), "skills", [" | ".join(labels)])
             )
-    if focused and matches:
+    if focused and matches and context is None:
         sections = focus_sections(sections, weights, positive)
     # Each group owns its role heading. A selected bullet always brings its context.
     groups = []
@@ -430,7 +452,9 @@ def _tailor(resume, target, market, lang, style, focused):
 
     @lru_cache(maxsize=1024)
     def terms_on_line(line):
-        return frozenset(positive(line, weights)).intersection(weights)
+        return frozenset(
+            positive(line, weights, contextual=context is not None)
+        ).intersection(weights)
 
     @lru_cache(maxsize=512)
     def score(line):
@@ -448,6 +472,23 @@ def _tailor(resume, target, market, lang, style, focused):
         )
     if matches:
         focus_examples(groups, terms_on_line, weights, focused)
+    if context is not None and focused:
+        # Highlight the best project as a whole when it carries more of the brief.
+        def strength(g):
+            return sum(
+                weights[k] for k in terms_on_line(" ".join(g["head"] + g["bullets"]))
+            )
+
+        project = [g for g in groups if g["kind"] == "projects"]
+        experience = [g for g in groups if g["kind"] == "experience"]
+        if (
+            project
+            and experience
+            and max(map(strength, project)) > max(map(strength, experience))
+        ):
+            groups = [g for g in groups if g["kind"] != "projects"]
+            first = next(i for i, g in enumerate(groups) if g["kind"] == "experience")
+            groups[first:first] = project
     candidates = []
     for idx, g in enumerate(groups):
         priority = {
@@ -459,13 +500,13 @@ def _tailor(resume, target, market, lang, style, focused):
         }.get(g["kind"], 1)
         # Reserve space for a first entry in each section before filling by relevance.
         for n, line in enumerate(g["bullets"] or g["head"]):
-            context = score(" ".join(g["head"])) if g["bullets"] and n == 0 else 0
+            head_score = score(" ".join(g["head"])) if g["bullets"] and n == 0 else 0
             first = not n and (not idx or groups[idx - 1]["index"] != g["index"])
             rank = (
                 2
                 if first and g["kind"] in ("education", "experience", "skills")
                 else int(first),
-                score(line) + context + priority + (1.5 if not n else 0),
+                score(line) + head_score + priority + (1.5 if not n else 0),
                 -idx,
                 -n,
             )

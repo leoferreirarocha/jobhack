@@ -1,0 +1,78 @@
+.recovered,
+.gainTrack > div:first-child,
+.shelfSearch {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.recovered {
+  margin: 10px 0 6px;
+  font-size: 0.84rem;
+}
+.recovered span {
+  padding: 5px 8px;
+  border: 1px solid #7b829250;
+  border-radius: 7px;
+}
+.recovered b {
+  color: var(--accent);
+  font-size: 0.75rem;
+  margin-left: 6px;
+}
+.reviewFlag {
+  border-left: 3px solid #e29d44;
+  padding: 7px 11px;
+  margin: 9px 0;
+  background: #edb14212;
+  font-size: 0.87rem;
+}
+.gainTrack {
+  display: grid;
+  gap: 9px;
+  margin: 10px 0;
+  font-size: 0.81rem;
+}
+.gainTrack > div:first-child {
+  justify-content: space-between;
+}
+.gainRail {
+  position: relative;
+  background: #85819f33;
+  border-radius: 3px;
+  height: 6px;
+}
+.gainRail > * {
+  height: 100%;
+  position: absolute;
+  background: #9d96c5;
+  border-radius: 2px;
+}
+.gainRail em {
+  background: #26c39d;
+}
+.gainRail em.down {
+  background: #f37881;
+}
+.gainRail b {
+  background: currentColor;
+  height: 12px;
+  width: 2px;
+  top: -3px;
+}
+#docShelf [hidden] {
+  display: none !important;
+}
+.shelfSearch input {
+  min-width: 140px;
+  flex: 1;
+}
+.documentCard .removeCV {
+  margin-left: auto;
+}
+.profileData textarea {
+  line-height: 1.6;
+}
+.profileData p {
+  max-width: 65ch;
+}

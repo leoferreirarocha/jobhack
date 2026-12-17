@@ -1,5 +1,9 @@
 // One delegated tooltip for controls rendered later, including native modal dialogs.
 const guideCopy = () => ({
+  facts: L(
+    "Reuse verified skills from your profile in future drafts.",
+    "Reutilize competências do perfil nos próximos currículos.",
+  ),
   "map-open": L(
     "Explore six regions, compare specialties and switch your career character.",
     "Explore seis regiões, compare especializações e troque de personagem.",

@@ -21,12 +21,25 @@ TOKEN = secrets.token_urlsafe(32)
 
 
 class Page(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    timeout = 30
+    disable_nagle_algorithm = True
+
+    def handle(self):
+        # Browsers cancel superseded previews and close idle keep-alive sockets.
+        try:
+            super().handle()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            self.close_connection = True
+
     def log_message(self, *args):
         pass
 
     def respond(self, data, mime="application/json", code=200):
         if not isinstance(data, bytes):
             data = encode(data).encode()
+        if code >= 400:
+            self.close_connection = True
         self.send_response(code)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
@@ -52,7 +65,14 @@ class Page(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def valid_host(self):
+        return self.headers.get("Host", "").lower() in {
+            f"{host}:{self.server.server_port}" for host in ("localhost", "127.0.0.1")
+        }
+
     def do_GET(self):
+        if not self.valid_host():
+            return self.respond({}, code=403)
         path = urlsplit(self.path).path
         target = (PUBLIC / (path.strip("/") or "index.html")).resolve()
         if not target.is_relative_to(PUBLIC) or not target.is_file():
@@ -63,9 +83,9 @@ class Page(BaseHTTPRequestHandler):
         )
 
     def do_POST(self):
-        host = f"127.0.0.1:{self.server.server_port}"
+        host = self.headers.get("Host", "")
         if (
-            self.headers.get("Host") != host
+            not self.valid_host()
             or self.headers.get("Origin", "http://" + host) != "http://" + host
             or not secrets.compare_digest(self.headers.get("X-JobHack", ""), TOKEN)
         ):
@@ -156,7 +176,7 @@ def main():
         server.service = service
         server.last = time.monotonic()
         server.timeout = 5
-        url = f"http://127.0.0.1:{server.server_port}/#{TOKEN}"
+        url = f"http://localhost:{server.server_port}/#{TOKEN}"
         if "--test" in sys.argv and not getattr(sys, "frozen", False):
             print(url, flush=True)
         else:

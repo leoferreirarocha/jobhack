@@ -4,6 +4,7 @@ import re
 from .onepage import CONTACT, heading, lines_of, positive
 from .matching import fold
 from .structure import clean_title
+from .requirements import best as alternative
 from .proof import ACTION, SPECIFIC
 
 # Term support, documented use, early example and explicit focus. Do not give
@@ -20,7 +21,8 @@ def index(text, extra=(), title=""):
     summary = set()
     headline = fold(clean_title(title)) if title else ""
     best = {}
-    for number, line in enumerate(lines_of(text)):
+    lines = lines_of(text)
+    for number, line in enumerate(lines):
         if number == 0:
             continue
         if heading(line):
@@ -41,7 +43,7 @@ def index(text, extra=(), title=""):
         )
         if example:
             examples += 1
-        hits = positive(line, extra)
+        hits = positive(line, extra, contextual=True)
         if not hits:
             continue
         if section == "skills" and len(featured) < 5:
@@ -60,12 +62,41 @@ def index(text, extra=(), title=""):
                 )
             )
         ) or (credential and len(line) > 8)
+        # A dated position followed by work is contextual evidence for the role.
+        # Do not award its employer or a target headline technology points.
+        role = (
+            section == "experience"
+            and not line.startswith("- ")
+            and re.search(r"\s[·|]\s", line)
+            and any(
+                re.search(r"\b(?:19|20)\d\d\b", s) for s in lines[number : number + 2]
+            )
+            and any(
+                s.startswith("- ") or ACTION.search(fold(s))
+                for s in lines[number + 1 : number + 3]
+            )
+        )
         proof = detail or documented
         early = documented or detail and examples <= 3
         quality = (proof, early, action, bool(SPECIFIC.search(line)))
         for term in hits:
-            if term not in best or quality > best[term][0]:
-                best[term] = (quality, line[:450])
+            strength = quality
+            if (
+                role
+                and term
+                in (
+                    "Game development",
+                    "Tech Art",
+                    "Software development",
+                    "Ensino",
+                    "Data analysis",
+                )
+                and term
+                in positive(re.split(r"\s[·|]\s", line)[0], extra, contextual=True)
+            ):
+                strength = (True, examples < 3, False, True)
+            if term not in best or strength > best[term][0]:
+                best[term] = (strength, line[:450])
     featured.update(summary)
     base, context, early_points, focus = POINTS
     return {
@@ -83,7 +114,10 @@ def index(text, extra=(), title=""):
 def rate(vector, market):
     total = sum(w for _, w in market)
     return (
-        round(sum(vector[k][0] * w for k, w in market if k in vector) / total)
+        round(
+            sum(vector.get(alternative(vector, k), (0,))[0] * w for k, w in market)
+            / total
+        )
         if total
         else None
     )
@@ -95,7 +129,7 @@ def explain(vector, market):
     weights = [0] * 4
     for term, w in market:
         points, proof, early, focus, line = vector.get(
-            term, (0, False, False, False, "")
+            alternative(vector, term), (0, False, False, False, "")
         )
         for i, flag in enumerate((bool(points), proof, early, focus)):
             if flag:
@@ -103,6 +137,7 @@ def explain(vector, market):
         reasons.append(
             dict(
                 skill=term,
+                supported=alternative(vector, term) if points else "",
                 weight=w,
                 evidence=line,
                 proof=proof,

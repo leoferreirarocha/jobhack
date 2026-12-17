@@ -64,6 +64,7 @@ with s.connection() as db:
     )
     try:
         url = proc.stdout.readline().strip()
+        assert url.startswith("http://localhost:")
         b = p.chromium.launch(channel="msedge", headless=True)
         page = b.new_page(viewport={"width": 1400, "height": 915})
         errors = []
@@ -749,7 +750,30 @@ with s.connection() as db:
             "Interactive map, equipment, outreach and vault roundtrip passed",
             flush=True,
         )
-        assert not errors, errors
+        page.set_viewport_size({"width": 1400, "height": 915})
+        nav("cv")
+        action("facts")
+        page.fill("#skillLedger", "Blender, Technical art, Unit testing")
+        action("saveFacts")
+        page.wait_for_selector('.profileFacts:has-text("3")')
+        action("library")
+        page.wait_for_selector("#documentFilter")
+        page.fill("#documentFilter", "no matching version 98765")
+        assert page.locator("#docShelf .documentCard:visible").count() == 1
+        page.fill("#documentFilter", "")
+        selector = "#docShelf .removeCV"
+        num = page.locator(selector).first.get_attribute("data-id")
+        before = page.locator(selector).count()
+        page.once("dialog", lambda d: d.dismiss())
+        page.locator(selector).first.click()
+        assert page.locator(selector).count() == before
+        page.once("dialog", lambda d: d.accept())
+        page.locator(selector).first.click()
+        page.wait_for_selector(selector + '[data-id="' + num + '"]', state="detached")
+        page.wait_for_selector("#documentFilter")
+        assert page.locator(selector).count() == before - 1
+        assert page.locator("#docShelf .featured").count() == 1
+        print("Localhost, profile and individual deletion checks passed")
         assert not errors, errors
         print("Browser checks passed")
     except Exception as exc:

@@ -1,4 +1,4 @@
-# JobHack · 0.15.0 beta
+# JobHack · 0.16.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,7 +8,14 @@ Find jobs, build a one-page resume for a role or a single posting, and review in
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## What's new in 0.15
+## What's new in 0.16
+
+- **Tailor resume** now rewrites the summary and selected activities, ranks complete projects and work examples and restores relevant skills from your local profile. One click creates an editable, one-page draft. The entire drafting path works offline with cached postings and needs no language model.
+- **Profile skills** stores up to 150 declarations. Add them once under **Resume** or **Collection**. Separate skills with commas or new lines and include qualifiers such as “basic SQL”. Only add skills you can demonstrate. The editor identifies which terms came from the profile or another version.
+- **Collection** has a filter for position, employer or revision number. **Delete** removes a single revision after confirmation. Your main resume and delivery history stay intact.
+- The app opens at **localhost** on a dynamically assigned port. Keep using the executable to open a session. The server binds only to the local loopback interface.
+
+## Features introduced in 0.15
 
 - **Affinity** lets you filter and sort jobs using your main resume alone, the equipped resume with items or the best compatible version in your collection. The badge identifies the winning version for each listing.
 - **Optimizer** tests one-page drafts against a target. See which version won, which achievements it retained and which requirements still need evidence. **Craft a resume** lets you pick one source and up to eight confirmed items for a single posting.
@@ -22,7 +29,7 @@ Find jobs, build a one-page resume for a role or a single posting, and review in
 
 1. Open **Releases** on this repository. Under the latest release, download **JobHack-Windows-x64.zip** from **Assets**. The source archives do not contain the executable.
 2. Extract the entire ZIP into a permanent folder and open **JobHack.exe**. This beta build is unsigned. Check the SHA-256 digest in the release notes before running it.
-3. The app opens in your default browser on a private loopback address. Keep the link private. Use the settings gear or **Português** in the footer to switch languages. On small screens use the menu at the top.
+3. The app opens in your default browser on a private localhost address. Keep the link private. Use the settings gear or **Português** in the footer to switch languages. On small screens use the menu at the top.
 4. A new profile starts with 40 connected sources, a Brazil location filter and no scheduled tasks or sending permissions. Clear the location to explore worldwide. Existing profiles keep their sources.
 
 **Upgrading from JobPilot Local** · JobHack uses the same local database and Windows task name. Quit your previous copy before switching. Version numbers restart at 0.9.0 while the product is in beta. The older 1.x downloads belong to JobPilot. A scheduled task keeps pointing at the previous executable until you save the plan again.
@@ -86,7 +93,9 @@ Under **PDF appearance**, choose Editorial, Classic or Minimal, then Arial, Geor
 
 ![Live one-page PDF and weighted evidence in the resume editor](evidence.png)
 
-The editor compares the source document with the current draft. A job title term weighs 5, an explicit requirement 4, an ordinary mention 2 and a preference 1. Repetition inside a job earns no extra points. For a group of openings, term weights follow posting frequency. The strongest 80 terms are considered. The same scoring rules apply to search and the editor. Search compares existing text. The editor measures the actual draft, which can change as the document fits on one page.
+The editor compares the source document with the current draft. A job title term weighs 5, an explicit requirement 4, an ordinary mention 2 and a preference 1. Repetition inside a job earns no extra points. For a group of openings, term weights follow posting frequency. The strongest 80 terms are considered. The matcher recognizes bilingual role names, activities and explicit alternative requirements such as “Blender or Maya”. One supported choice can satisfy the group. A related tool may be highlighted under its own name, without claiming a direct match. Current enrollment requirements are flagged separately for review.
+
+The same scoring rules apply to search and the editor. Search compares existing text. The editor measures the actual draft, which can change as the document fits on one page.
 
 | Criterion | Points per recognized term |
 | --- | ---: |
@@ -103,7 +112,9 @@ Open **Optimizer** in search or the studio. Set a target from 1 to 100% (initial
 
 ![Local optimizer with the target set to 94 percent](optimizer.png)
 
-**Automatic** shortlists up to six distinct sources, including the main resume. The name and main email, when present, must match. Sources with more supported requirements rank first. Each gets a standard draft and a focused alternative if needed. **Maximum focus** compares both edits even after reaching the target. Focused editing can shorten a summary, promote a relevant project and remove repetitive bullet points while keeping achievements with their original employer. JobHack keeps the highest-scoring valid page. Open the trial list for the actual scores.
+**Automatic** uses an explicitly equipped revision as the starting document. Otherwise it shortlists up to six distinct sources from the main resume and compatible saved or downloaded copies. The name and main email, when present, must match. Sources with more supported requirements rank first. Each gets a rewritten draft. The optimizer tries a focused alternative if the draft misses the score target or improves by less than 30 percentage points, up to 100%. This is a search objective. Unsupported requirements can keep the goal out of reach. The editor distinguishes percentage points from relative improvement. A move from 40% to 60% is a gain of 20 points and 50% relative to the initial value. Zero has no relative baseline. **Maximum focus** compares both edits even after reaching the target. Focused editing can shorten a summary, promote a relevant project and remove repetitive bullet points while keeping achievements with their original employer. JobHack keeps the highest-scoring valid page. Open the trial list for the actual scores.
+
+The writer checks the selected document, the main resume, compatible authored revisions, equipped entries, profile skills and short project descriptions from the active career's workbench. Use only public-facing descriptions in portfolio projects. A work example can return to a selected resume when its full role heading and dates match. Search keywords, fictional training content and XP never establish professional experience. Removing a declared skill leaves past copies untouched. Check saved versions if you want to remove a claim from all sources.
 
 **Equipped only** uses the selected source with the same fallback. **Standard edit** makes a single lighter pass. Use **Craft a resume** in a listing to override equipment for just that draft. None of these actions changes the main resume or an approved plan.
 
@@ -192,7 +203,7 @@ For a batch, enable and authorize the plan, use manual frequency if you want to 
 
 **Optimize each application** adds two separate checks. First, JobHack tests only the main resume against a minimum (initially 25%). Eligible email listings above or at this minimum can use the selected versions and confirmed items. The winning one-page PDF must reach the plan target, have two distinct matches and include at least one contextual example. Below-target results stay in review. A search minimum does not override these two checks. Pay, location, source, delivery and contact rules still apply.
 
-The plan captures the main resume, up to 100 explicitly selected revisions, equipment, filters and style. Only the top six distinct sources including the main resume reach PDF testing. Additions to your collection stay outside the authorization until you select them and save again. Removing an approved version pauses sending. Simulate first and check previews. No plan sends portal applications.
+The plan captures the main resume, up to 100 explicitly selected revisions, the declared profile skills shown at save time, equipment, filters and style. Unselected workbench projects are excluded from scheduled delivery. Changes to the declarations do not update a saved approval. Save again to adopt new settings. Plans saved before 0.16 do not acquire profile declarations automatically. Only the top six distinct sources including the main resume reach PDF testing. Additions to your collection stay outside the authorization until you select them and save again. Removing an approved version pauses sending. Simulate first and check previews. No plan sends portal applications.
 
 With optimization off, **Use the final PDF and its evidence for screening** is optional and takes precedence over both older attachment options. Saving the plan captures the source revision, confirmed equipped entries and style. Later changes to your equipment only affect the plan when you save it again. The pilot keeps the role, location, salary, source, email and domain rules. It applies the minimum match and plan thresholds to the tailored document, requires two distinct matches and at least one with supporting context, and verifies that one readable page can be exported. Review a simulation and the attachment preview before authorizing delivery.
 

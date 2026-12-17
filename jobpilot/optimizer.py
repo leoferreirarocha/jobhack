@@ -1,7 +1,7 @@
 """Source selection, bounded generation and frozen pilot material."""
 
 import re
-from . import affinity, fit, workkit
+from . import affinity, fit, workkit, requirements, knowledge
 from .matching import fold
 from .structure import clean_title
 
@@ -90,6 +90,7 @@ def snapshot(service, db, data, plan):
         version=0,
         hero=service.get(db, "activeClass", ""),
         items=workkit.equipped(service, db),
+        expertise=knowledge.profile(service, db),
         pool=[dict(version=k, text=v) for k, v in docs.items()],
     )
 
@@ -102,24 +103,43 @@ def rank(docs, market, items, lang, extra, active):
         key = "\n".join(" ".join(x.split()) for x in text.splitlines() if x.strip())
         if not key or key in distinct:
             continue
-        full, _ = workkit.append(text, items, lang, dict(market), extra)
+        full, _ = workkit.append(
+            text, items, lang, dict(requirements.expand(market)), extra, contextual=True
+        )
         vector = affinity.index(full, extra)
         score = affinity.rate(vector, market)
-        capacity = sum(w for k, w in market if k in vector)
+        capacity = sum(w for k, w in market if requirements.best(vector, k) in vector)
         distinct[key] = (n, score, capacity)
     return sorted(
         distinct.values(), key=lambda x: (-x[2], -(x[1] or 0), x[0] != active, x[0])
     )
 
 
-def optimize(docs, active, items, target, market, lang, style, extra, settings):
+def optimize(
+    docs,
+    active,
+    items,
+    target,
+    market,
+    lang,
+    style,
+    extra,
+    settings,
+    *,
+    pool=None,
+    checks=(),
+    pin=False,
+    recovery=None,
+):
     """Generate from one source at a time. Use only confirmed external examples."""
     market = list(market)[:80]
     choice = options(settings)
     strategy = choice["strategy"]
     goal = choice["goal"]
     base = affinity.inspect(docs.get(0, ""), market, extra)["score"]
-    candidates = docs if strategy in ("auto", "max") else {active: docs[active]}
+    candidates = (
+        docs if not pin and strategy in ("auto", "max") else {active: docs[active]}
+    )
     ranked = rank(candidates, market, items, lang, extra, active)
     trials = []
     winner = None
@@ -130,6 +150,8 @@ def optimize(docs, active, items, target, market, lang, style, extra, settings):
         selected[-1] = baseline
     for n, _, _ in selected:
         source = dict(text=docs[n], version=n, items=items)
+        if pool is not None:
+            source.update(pool=pool, checks=checks, recovery=recovery)
         for deep in [False, True]:
             try:
                 draft = fit.generate(
@@ -157,6 +179,7 @@ def optimize(docs, active, items, target, market, lang, style, extra, settings):
             key = (
                 score if score is not None else -1,
                 proof,
+                -len(data.get("trace", {}).get("imported", [])),
                 deep == (strategy == "max"),
                 n == active,
                 -n,
@@ -166,7 +189,11 @@ def optimize(docs, active, items, target, market, lang, style, extra, settings):
             if (
                 strategy == "standard"
                 or not market
-                or (strategy != "max" and score is not None and score >= goal)
+                or (
+                    strategy != "max"
+                    and score is not None
+                    and score >= max(goal, min(100, (data["before"] or 0) + 30))
+                )
             ):
                 break
     if not winner:
@@ -186,16 +213,41 @@ def optimize(docs, active, items, target, market, lang, style, extra, settings):
     return draft
 
 
-def manual(service, db, material, target, market, lang, style, extra, recipe=None):
+def manual(
+    service, db, material, target, market, lang, style, extra, recipe=None, job=None
+):
     config = options(service.get(db, "optimization", DEFAULT))
     active = material["version"]
-    docs = library(
-        service,
-        db,
-        None if config["strategy"] in ("auto", "max") else set(),
-        compatible=True,
-    )
-    items = material["items"]
+    docs = library(service, db, compatible=True)
+    authored = {
+        0,
+        *(
+            row[0]
+            for row in db.execute(
+                "SELECT num FROM versions WHERE origin IN ('save','download')"
+            )
+        ),
+    }
+    evidence = knowledge.pool(docs, authored, knowledge.profile(service, db), extra)
+    # Only explicitly equipped or authored revisions are reusable as a manual base.
+    docs = {n: v for n, v in docs.items() if n in authored or n == active}
+    if not docs and not active:
+        raise ValueError("Add a resume first.")
+    items = list(material["items"])
+    if not recipe and config["strategy"] != "standard":
+        items.extend(knowledge.portfolio(service, db))
+        if active:
+            items.extend(knowledge.projects(docs, authored - {active}, market, extra))
+    related = None
+    if not recipe and active and active in docs and config["strategy"] != "standard":
+        # Only a matching, date-stamped role may supply a missing work example.
+        related = knowledge.recover_roles(
+            material["text"], docs, authored - {active}, market, extra
+        )
+    if active and active not in docs:
+        docs[active] = material["text"]
+        evidence = []
+        items = []
     if config["strategy"] in ("equipped", "standard"):
         docs[active] = material["text"]
     if recipe is not None:
@@ -210,14 +262,36 @@ def manual(service, db, material, target, market, lang, style, extra, recipe=Non
         if active not in docs:
             raise ValueError("Reopen the collection.")
         config = dict(strategy="equipped", goal=percent(recipe["goal"], 1))
-    return optimize(docs, active, items, target, market, lang, style, extra, config)
+    if recipe and not same_person(docs.get(0, ""), docs[active]):
+        evidence = []
+    if config["strategy"] == "standard":
+        evidence = None
+    return optimize(
+        docs,
+        active,
+        items,
+        target,
+        market,
+        lang,
+        style,
+        extra,
+        config,
+        pool=evidence,
+        checks=requirements.checks(job or {}),
+        pin=bool(active),
+        recovery=related,
+    )
 
 
 def prepare(job, plan, source, extra, *, preview=False):
     if not plan.get("optimizer"):
         draft, final = fit.prepare(job, plan, source, extra)
         return draft, final, ""
-    market = fit.priorities(job, extra)
+    modern = "expertise" in source
+    extra = knowledge.extra_terms(extra, source.get("expertise", []))
+    market = (
+        fit.priorities(job, extra) if modern else fit.classic_priorities(job, extra)
+    )
     docs = {r["version"]: r["text"] for r in source["pool"]}
     initial = affinity.rate(affinity.index(docs[0], extra), market)
     reason = ""
@@ -235,10 +309,16 @@ def prepare(job, plan, source, extra, *, preview=False):
         plan["style"],
         extra,
         dict(strategy=plan["strategy"], goal=plan["threshold"]),
+        pool=knowledge.pool(docs, set(docs), source["expertise"], extra)
+        if modern
+        else None,
+        checks=requirements.checks(job),
     )
     data = draft["analysis"]
     after = data["after"]
-    hits = [r["skill"] for r in after["reasons"] if r["evidence"]]
+    hits = [r["supported"] for r in after["reasons"] if r["evidence"]]
+    if modern and requirements.checks(job) and not reason:
+        reason = "Check current enrollment before applying."
     if not data["met"] and not reason:
         reason = "Final PDF below affinity target"
     final = job | dict(

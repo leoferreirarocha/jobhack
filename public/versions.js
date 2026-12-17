@@ -154,17 +154,54 @@ async function restore(num) {
   );
 }
 async function forgetVersion(num) {
+  const fromHistory = $("#versions");
+  const key = fromHistory?.dataset.key || "";
+  const filter = $("#documentFilter")?.value || "";
+  const record =
+    cards.find((c) => c.num === Number(num)) || (await api("version", { num }));
+  const approved =
+    state.plan.smart &&
+    [state.plan.sourceVersion, ...(state.plan.approvedIds || [])].includes(
+      Number(num),
+    );
+  const note = approved
+    ? L(
+        "This pauses the plan that uses it. ",
+        "Isso pausa os envios da rotina que usa esta versão. ",
+      )
+    : "";
+  const title = docTitle(record) + " · " + stamp(record.created);
   if (
     !confirm(
-      L(
-        "Permanently delete this saved PDF and text? Delivery records will remain.",
-        "Apagar o PDF e o texto desta versão permanentemente? O histórico de envio será mantido.",
-      ),
+      title +
+        "\n\n" +
+        L(
+          "Permanently delete this version's PDF and text? ",
+          "Excluir definitivamente o PDF e o texto desta versão? ",
+        ) +
+        note +
+        L(
+          "Your main resume and delivery history will stay intact.",
+          "O currículo principal e o histórico de envios serão mantidos.",
+        ),
     )
   )
     return;
   await api("forgetVersion", { num });
   await load();
-  if (view === "explore" || view === "track") render();
-  await historyPanel($("#versions").dataset.key);
+  if (
+    view === "explore" ||
+    view === "track" ||
+    view === "auto" ||
+    (view === "cv" && $("#cvText")?.value === state.resume)
+  )
+    render();
+  if (fromHistory) await historyPanel(key);
+  else {
+    await library();
+    if ($("#documentFilter")) {
+      $("#documentFilter").value = filter;
+      filterDocuments();
+    }
+  }
 }
