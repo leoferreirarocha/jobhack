@@ -38,6 +38,7 @@ KEYS = {
     "workbench",
     "optimization",
     "expertise",
+    "ledgerOwner",
 }
 
 

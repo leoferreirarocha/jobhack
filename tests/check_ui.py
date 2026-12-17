@@ -251,6 +251,9 @@ with s.connection() as db:
         click('.card [data-action=detail]:text-is("Game Designer")')
         action("evidence")
         page.wait_for_selector("text=Compare the evidence")
+        assert page.locator("dialog .deleteDocument").count() >= 1
+        assert page.locator(".card .deleteDocument").count() >= 1
+        assert page.locator("#loadout .deleteDocument").count() == 1
         click("dialog [data-action=detail]")
         action("adapt")
         page.wait_for_selector("#draft")
@@ -261,6 +264,12 @@ with s.connection() as db:
         page.wait_for_selector("#fitResult .dial")
         assert page.locator("#fitResult .signalParts strong").count() == 4
         page.wait_for_selector(".trials")
+        assert page.locator("dialog .heading .deleteDocument[data-id='1']").count() >= 1
+        assert page.locator("#fitResult .deleteDocument[data-id='0']").count() >= 1
+        click(".strategyCard summary")
+        page.wait_for_selector(".strategyCard dl")
+        snap("changes")
+        click(".strategyCard summary")
         snap("live")
         field = page.locator("#draft")
         cv = field.input_value()
@@ -269,7 +278,8 @@ with s.connection() as db:
         field.fill(cv.replace("Alex Example", "Alice Example") + "\nUnreal Engine")
         page.wait_for_selector("#paper-draft[data-state=ok]")
         click("dialog [data-action=saveVersion]")
-        page.wait_for_selector("#savedNote:not(:empty)")
+        page.wait_for_selector("#savedNote .deleteDocument")
+        page.wait_for_selector('.strategyCard:has-text("edited text")')
         click("dialog [data-action=audit]")
         page.wait_for_selector("#audit-draft .panel")
         print("audit", page.locator("#audit-draft").inner_text()[:100])
@@ -279,11 +289,13 @@ with s.connection() as db:
         click("dialog [data-action=versions]")
         page.wait_for_selector(".versionRow")
         assert page.locator(".versionRow").count() == 2
+        assert page.locator(".versionRow .deleteDocument").count() == 2
         with page.expect_download() as archived:
             click("dialog [data-action=originalFile]")
         assert archived.value.path().read_bytes() == (work / "demo.pdf").read_bytes()
         click("dialog [data-action=restore]")
         assert page.locator("#draft").input_value().startswith("Alice Example")
+        assert page.locator("dialog .deleteDocument[data-id='2']").count() >= 1
         print("Live PDF, overflow, original file and edit copy passed", flush=True)
         action("close")
         # The optimized draft now wins. The later edit changed the applicant's name.
@@ -300,6 +312,7 @@ with s.connection() as db:
         )
         page.wait_for_selector(".ranked")
         assert "+17 pp" in page.locator("dialog").inner_text()
+        assert page.locator(".ranked .deleteDocument").count() == 3
         snap("comparison")
         click("dialog [data-action=switchJob]")
         page.wait_for_selector("dialog .bossBtn")
@@ -413,6 +426,11 @@ with s.connection() as db:
         page.fill("#plan [name=goal]", "88")
         click("#plan [data-action=opt-select][data-id=all]")
         page.locator(".optimizerPlan").scroll_into_view_if_needed()
+        assert (
+            page.locator("#approvedSources .deleteDocument").count()
+            == page.locator("#approvedSources input").count()
+            > 0
+        )
         snap("pilot")
         page.locator("#plan").evaluate("el=>el.requestSubmit()")
         page.wait_for_selector('#plan [name=goal][value="88"]')
@@ -421,11 +439,13 @@ with s.connection() as db:
         action("queue")
         page.wait_for_selector("#queue")
         assert not page.locator("[data-action=dispatch]").count()
+        assert page.locator("#queue .deleteDocument").count() > 0
         snap("queue")
         action("lab-batch")
         page.locator("[name=batchEntry]").first.check()
         action("lab-craft")
         page.wait_for_selector("#batchDone [data-action=originalFile]")
+        page.wait_for_selector("#batchDone .deleteDocument")
         action("close")
         for v in ("reports", "privacy", "market", "track", "explore"):
             nav(v)
@@ -710,7 +730,13 @@ with s.connection() as db:
         action("detail")
         action("opt-recipe")
         page.wait_for_selector("#recipeDoc")
+        page.select_option("#recipeDoc", index=1)
+        assert (
+            page.locator("#recipeRemove button").get_attribute("data-id")
+            == page.locator("#recipeDoc").input_value()
+        )
         page.select_option("#recipeDoc", value="0")
+        assert page.locator("#recipeRemove button").get_attribute("data-id") == "0"
         page.fill("[name=craftGoal]", "99")
         action("opt-create")
         page.wait_for_selector(".trials")
@@ -773,6 +799,49 @@ with s.connection() as db:
         page.wait_for_selector("#documentFilter")
         assert page.locator(selector).count() == before - 1
         assert page.locator("#docShelf .featured").count() == 1
+        click("dialog [data-action=versions]")
+        page.wait_for_selector(".versionRow")
+        removed = page.locator(".versionRow .deleteDocument").first.get_attribute(
+            "data-id"
+        )
+        page.once("dialog", lambda d: d.accept())
+        click(".versionRow .deleteDocument")
+        page.wait_for_selector(
+            '.versionRow [data-id="' + removed + '"].deleteDocument', state="detached"
+        )
+        assert page.evaluate("n=>!cards.some(x=>x.num===Number(n))", removed)
+        action("close")
+        nav("explore")
+        click(".card [data-action=detail]")
+        action("adapt")
+        page.wait_for_selector("#draft")
+        created = page.locator("dialog .heading .deleteDocument").first.get_attribute(
+            "data-id"
+        )
+        assert int(created) > 0
+        page.once("dialog", lambda d: d.accept())
+        click("dialog .heading .deleteDocument")
+        page.wait_for_selector("dialog", state="hidden")
+        page.wait_for_selector(
+            '#docChoice option[value="' + created + '"]', state="detached"
+        )
+        page.reload()
+        page.wait_for_selector("#docChoice")
+        assert not page.locator('#docChoice option[value="' + created + '"]').count()
+        assert not page.locator('#docChoice option[value="' + removed + '"]').count()
+        page.select_option("#docChoice", value="0")
+        page.wait_for_selector('#loadout .deleteDocument[data-id="0"]')
+        page.once("dialog", lambda d: d.dismiss())
+        click("#loadout .deleteDocument")
+        assert page.evaluate("!!state.resume")
+        page.once("dialog", lambda d: d.accept())
+        click("#loadout .deleteDocument")
+        page.wait_for_selector(
+            '#loadout .deleteDocument[data-id="0"]', state="detached"
+        )
+        page.reload()
+        page.wait_for_selector("#docChoice")
+        assert page.evaluate("!state.resume && !state.plan.send")
         print("Localhost, profile and individual deletion checks passed")
         assert not errors, errors
         print("Browser checks passed")

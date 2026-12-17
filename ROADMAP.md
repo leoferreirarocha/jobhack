@@ -1,12 +1,14 @@
 # JobHack roadmap
 
-## 0.16 beta
+## 0.17 beta
+
+The [audit](AUDIT.md) includes ten occupational families, score distributions and an offline comparison runner. Rewriting now starts from the source shown on the listing. Contextual document removal reaches the editor, history, search, equipment and delivery views.
 
 One-click rewriting, profile skills, single-version removal and localhost access are now available alongside the optimizer, affinity filters, approved per-job resume selection, campaign, market gaps and contact history. See [Modules](MODULES.md) for the extension points.
 
 Next priorities for a solo maintainer
 
-1. Expand the fictional resume fixtures across occupations and publish score distributions including unchanged drafts. Test one-page readability, dates, omissions, skill-level qualifiers and unsupported claims with every release.
+1. Collect independent, consented examples for blind review and track gains separately from omissions. Test one-page readability, dates, omissions, skill-level qualifiers and unsupported claims with every release.
 2. Measure unique open roles by sector and state. Test the public employer adapters against layout changes. Add explicit reasons for remote eligibility and measure scoring speed on larger collections.
 3. Add more scenarios per skill, schedule delayed reviews and test whether practice transfers to a new task. Ask practitioners in each field to review ambiguous choices.
 4. Offer an optional digest of changes and follow-ups, scoped per character. Add more languages through separate content packs.

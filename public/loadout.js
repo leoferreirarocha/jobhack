@@ -18,7 +18,7 @@ async function refreshDeck(draw = true, supplied = null) {
   if (!draw) return;
   const bar = $("#loadout");
   if (bar) bar.outerHTML = quickDeck();
-  const vault = $(".vaultEntry");
+  const vault = $(".vaultWrap");
   if (vault) vault.outerHTML = collectionSummary();
   if (view === "explore" && $("#list")) {
     if (state.profile.affinityMode === "best") {
@@ -45,7 +45,7 @@ function quickDeck() {
   return `<div id="loadout"><div class="kitLogo">${glyph("bolt")}</div>
  <label>${L("Search with", "Buscar com")}<select id="docChoice" ${cards.length ? "" : "disabled"}>
  ${cards.length && !cards.some((c) => !c.num) ? '<option value="0">' + L("No resume", "Sem currículo") + "</option>" : ""}
- ${cards.length ? cards.map((c) => `<option value="${c.num}" ${c.num === equipped ? "selected" : ""}>${esc(docTitle(c))}</option>`).join("") : `<option>${L("Add a resume", "Adicione um currículo")}</option>`}</select></label>
+ ${cards.length ? cards.map((c) => `<option value="${c.num}" ${c.num === equipped ? "selected" : ""}>${esc(docTitle(c))}</option>`).join("") : `<option>${L("Add a resume", "Adicione um currículo")}</option>`}</select></label>${currentCV() ? removeDoc(equipped) : ""}
  ${btn("lab-kit", L("Equipment", "Equipamento") + " · " + state.kit.filter((i) => i.on).length, "star", "gearJump")}
  ${btn("library", L("Collection", "Coleção") + " · " + cards.length, "book-open", "openKit")}
  ${state.settings.game ? btn("tree", L("Skills", "Habilidades"), "star", "treeBtn") : ""}
@@ -150,7 +150,7 @@ function fitTip(j) {
   if (!current) return "";
   const improvement = best.score - current.score;
   return `<div class="fitTip">${equipped && current.delta != null ? badge(diffLabel(current.delta) + L(" vs main", " vs. principal"), current.delta >= 0 ? "good" : "warm") : ""}
- ${improvement ? btn("equipCV", L("Switch to ", "Usar ") + (best.c.num ? "#" + best.c.num : L("main", "principal")) + " · +" + improvement + " pp", "bolt", "text", best.c.num) : ""}
+ ${improvement ? btn("equipCV", L("Switch to ", "Usar ") + (best.c.num ? "#" + best.c.num : L("main", "principal")) + " · +" + improvement + " pp", "bolt", "text", best.c.num) + removeDoc(best.c.num) : ""}
  ${btn("compare", L("Compare resumes", "Comparar currículos"), "file-text", "text", j.id)}</div>`;
 }
 function comparisonUI(job) {
@@ -172,7 +172,7 @@ function comparisonUI(job) {
              added,
              missing,
            }) => `<div class="ranked">
- <div><b>${esc(docTitle(c))}</b><div class="fitRail"><i style="width:${score}%"></i></div>
+ <div><b>${esc(docTitle(c))}</b>${removeDoc(c.num)}<div class="fitRail"><i style="width:${score}%"></i></div>
  <small>${L("Coverage", "Cobertura")} ${terms}% ${c.num && coverageDelta ? "(" + diffLabel(coverageDelta) + ")" : ""}</small> <small>${added.length ? "＋ " + esc(added.join(", ")) : ""} ${missing.length ? "− " + esc(missing.join(", ")) : ""}</small></div>
  <div class="rankScore">${score}%<small>${c.num ? diffLabel(delta) : L("Base", "Base")}</small></div>
  ${c.num === equipped ? badge(L("Active", "Ativo"), "good") : btn("switchJob", L("Use", "Usar"), "", "", c.num)}</div>`,
@@ -184,7 +184,7 @@ function comparisonUI(job) {
 }
 function collectionSummary() {
   const c = cards.find((c) => !c.num);
-  return `<button data-action="library" class="vaultEntry">${glyph("bolt")}<span><strong>${L("Resume collection", "Coleção de currículos")}</strong><small>${c ? L("Main resume", "Currículo principal") + " · " + c.keys.length + L(" terms", " termos") : L("Open your collection", "Abrir coleção")}</small></span><b>${cards.length}</b></button>`;
+  return `<div class="vaultWrap"><button data-action="library" class="vaultEntry">${glyph("bolt")}<span><strong>${L("Resume collection", "Coleção de currículos")}</strong><small>${c ? L("Main resume", "Currículo principal") + " · " + c.keys.length + L(" terms", " termos") : L("Open your collection", "Abrir coleção")}</small></span><b>${cards.length}</b></button>${c ? removeDoc(0) : ""}</div>`;
 }
 async function library() {
   await refreshDeck();
@@ -209,7 +209,7 @@ async function library() {
    .join(
      "",
    )}${c.keys.length > 5 ? badge("+" + (c.keys.length - 5)) : ""}</div><div class="actions">${c.num === equipped ? badge(L("Equipped", "Equipado"), "good") : btn("equipCV", L("Equip", "Equipar"), "bolt", "primary", c.num)}
- ${c.num ? btn("originalFile", "PDF", "download", "", c.num) + btn("restore", L("Edit copy", "Editar cópia"), "file-text", "", c.num) + btn("forgetVersion", L("Delete", "Excluir"), "trash-2", "danger removeCV", c.num) : btn("nav", L("Edit main", "Editar principal"), "file-text", "", "cv")}</div></article>`,
+ ${c.num ? btn("originalFile", "PDF", "download", "", c.num) + btn("restore", L("Edit copy", "Editar cópia"), "file-text", "", c.num) + removeDoc(c.num, true) : btn("nav", L("Edit main", "Editar principal"), "file-text", "", "cv") + removeDoc(0, true)}</div></article>`,
      )
      .join("") || btn("nav", t("Add resume"), "upload", "primary", "cv")
  }</div>

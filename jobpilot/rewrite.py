@@ -1,7 +1,7 @@
 """Local, extractive writing pass. Keep employers and projects as indivisible blocks."""
 
 import re
-from . import knowledge, requirements
+from . import knowledge, requirements, narrative, occupations
 from .structure import section_name
 from .matching import fold
 from .onepage import YEAR, CONTACT
@@ -20,6 +20,7 @@ LABELS = {
     "Pesquisa jurídica": ("legal research", "pesquisa jurídica"),
     "Atendimento ao cliente": ("customer service", "atendimento ao cliente"),
 }
+LABELS.update(occupations.DISPLAY)
 LANGUAGES = {"Inglês", "Francês", "Alemão", "Espanhol"}
 VERB = re.compile(
     r"^(?:(?:also|i|tambem) )?(?:delivered|provided|ran|organized|designed|tested|implemented|maintained|supported|used|handled|created|authored|wrote|contributed|managed|built|led|worked|developed|automated|deployed|elaborei|realizei|configurei|conduzi|documentei|coordenei|criei|desenvolvi|implementei|estruturei|liderei|gerenciei|automatizei|ministrei|atendi|corrigi|planejei|participei|ensinei|orientei|produzi)\b"
@@ -69,7 +70,7 @@ def polish(sentence):
         fold(sentence).replace("sem editar codigo", "")
     ) or knowledge.LIMITED.search(fold(sentence)):
         return sentence
-    s = sentence
+    s = narrative.reshape(sentence)
     for pattern, replace in LEADS:
         if "(UI)" in replace and "UI" not in knowledge.facts(s):
             continue
@@ -168,14 +169,18 @@ def revise(parts, pt, weights, context, focused):
         ):
             continue
         for key in group:
-            if key in present and key not in blocked:
+            if (key in present or key in additions) and key not in blocked:
                 related[key] = br if pt else en
                 info["related"].append([key, asked[0]])
                 break
     inventory = [s for _, kind, rows in parts if kind == "skills" for s in rows]
     skills = knowledge.labels(inventory, extra)
     for key, fact in additions.items():
-        if key not in present and key not in blocked:
+        if (
+            key not in present
+            and key not in blocked
+            and (key in weights or key in related)
+        ):
             skills[key] = fact["label"]
     all_keys = (set(present) | set(skills)) - blocked
     matched = [
@@ -183,8 +188,6 @@ def revise(parts, pt, weights, context, focused):
         for k in weights
         if k in all_keys and k not in LANGUAGES and (k not in skills or skills[k])
     ]
-    if not matched and not related:
-        return parts
 
     def name(k):
         return display(k, skills.get(k) or present.get(k) or k, pt)
@@ -192,7 +195,8 @@ def revise(parts, pt, weights, context, focused):
     specialty = next(
         (k for k in weights if k in requirements.FOCUS and weights[k] == 5), None
     )
-    emphasis = requirements.FOCUS.get(specialty, ())
+    pack = occupations.classify(context["title"], weights)
+    emphasis = requirements.FOCUS.get(specialty, pack[2].split("|"))
     ordered = sorted(
         matched, key=lambda k: (emphasis.index(k) if k in emphasis else 99, -weights[k])
     )
@@ -214,23 +218,29 @@ def revise(parts, pt, weights, context, focused):
                 extras.append(s)
     rows = []
     for k in [*ordered, *related, *skills]:
-        if k in blocked or k in LANGUAGES or k in skills and not skills[k]:
+        if (
+            k in blocked
+            or k in LANGUAGES
+            and k not in skills
+            or k in skills
+            and not skills[k]
+        ):
             continue
         if (
             k not in ordered
             and k not in related
-            and len(rows) >= max(6, len(ordered))
+            and len(rows) >= max(4, len(ordered))
             and focused
         ):
             break
         label = name(k)
-        if len(rows) >= 14:
+        if len(rows) >= max(14, len(ordered)):
             break
         if fold(label) not in {fold(x) for x in rows}:
             rows.append(label)
     # Keep specialization and level wordings from the original, including niche tools.
     for phrase in re.split(r"[,|;\n]", "\n".join(inventory)):
-        if focused or len(rows) >= 12:
+        if (focused and ordered) or len(rows) >= 12:
             break
         phrase = phrase.strip(" .-")
         if (
@@ -244,53 +254,8 @@ def revise(parts, pt, weights, context, focused):
             rows.append(phrase)
 
     prior = [s for _, kind, lines in parts if kind == "summary" for s in lines]
-    # Use a factual focus sentence, never the advertised title or seniority.
-    focus = []
-    for key in ordered:
-        if key not in additions and key not in present:
-            continue
-        if knowledge.LIMITED.search(fold(name(key))) or len(name(key)) > 46:
-            continue
-        label = name(key)
-        if label not in focus:
-            focus.append(label)
-        if len(focus) == 3:
-            break
-    summary = []
-    if focus:
-        role = next(
-            (
-                re.split(r"\s[|·]\s", row)[0]
-                for _, kind, lines in parts
-                if kind == "experience"
-                for row in lines
-                if re.search(r"\s[|·]\s", row)
-                and len(row) < 86
-                and not YEAR.search(row)
-                and not row.startswith("- ")
-                and hits(row).keys() & set(ordered)
-            ),
-            None,
-        )
-        if (
-            role
-            and len(role) <= 46
-            and not knowledge.NEGATIVE.search(fold(role))
-            and hits(role)
-            and fold(role) not in fold(" ".join(focus))
-            and not any(knowledge.LIMITED.search(fold(x)) for x in focus)
-        ):
-            summary.append(
-                role
-                + (" com experiência em " if pt else " with experience in ")
-                + words(focus, pt)
-                + "."
-            )
-        else:
-            summary.append(
-                ("Competências em " if pt else "Skills in ") + words(focus, pt) + "."
-            )
-    if related:
+    summary = narrative.plan(parts, weights, context, ordered, name, hits, pt)
+    if related and len(summary) < 3:
         key = next(iter(related))
         summary.append(
             ("Conhecimentos em " if pt else "Background in ")
@@ -316,10 +281,14 @@ def revise(parts, pt, weights, context, focused):
             extras[0],
         )
         summary.append(example)
-    elif sentences:
+    elif sentences and not any(
+        fold(s).startswith(("minha experiencia inclui", "my work includes"))
+        for s in summary
+    ):
         strongest = max(sentences, key=value)
         if (
             value(strongest) > 0
+            and not (summary and fold(strongest)[:18] == fold(summary[0])[:18])
             and not (
                 set(hits(strongest)) <= set(hits(" ".join(summary)))
                 and not VERB.search(fold(strongest))
@@ -353,6 +322,17 @@ def revise(parts, pt, weights, context, focused):
     output = []
     if summary:
         output.append((section_name("summary", pt), "summary", [" ".join(summary)]))
+    for key in skills:
+        if (
+            key in LANGUAGES
+            and skills[key]
+            and skills[key] not in rows
+            and not any(
+                kind == "languages" and key in hits(" ".join(lines))
+                for _, kind, lines in parts
+            )
+        ):
+            rows.append(skills[key])
     if rows:
         if focused and summary:
             # Give the leading positions to skills not already visible in the summary.
@@ -363,8 +343,7 @@ def revise(parts, pt, weights, context, focused):
                     bool(set(hits(s)) & introduced),
                 )
             )
-        if len(rows) > 9 and len(matched) >= 4:
-            rows = rows[: max(len(matched), 9)]
+
         tokens = [
             cap(x) if x and x[0].islower() and x not in ("iOS", "macOS") else x
             for x in rows
@@ -413,10 +392,14 @@ def revise(parts, pt, weights, context, focused):
                 if len(changes) > 1 or changes != [raw]:
                     info["rewritten"] += 1
                 revised.extend(changes)
-            revised = sorted(dict.fromkeys(revised), key=value, reverse=True)
+            revised = narrative.order(revised, hits, weights)
             strength = value("\n".join(head + revised))
-            if focused and strength and len(revised) > 2:
-                revised = [s for i, s in enumerate(revised) if i < 2 or value(s) > 0]
+            if focused and strength and len(revised) > 1:
+                revised = [
+                    s
+                    for i, s in enumerate(revised)
+                    if i < 1 or value(s) > 0 or narrative.SPECIFIC.search(s)
+                ]
             groups.append((strength, head + ["- " + s for s in revised]))
         if kind == "projects":
             groups.sort(key=lambda g: -g[0])

@@ -167,14 +167,14 @@ def generate(
         related=[],
         rewritten=0,
         imported=[],
-        recovered=bool(source.get("recovery")),
+        recovered=source.get("recovered", False),
         checks=source.get("checks", []),
     )
     if "pool" in source and not legacy:
         additions = knowledge.select(
             source["pool"], source["version"], full, market, extra
         )
-        context = dict(extra=extra, additions=additions, trace=trace)
+        context = dict(extra=extra, additions=additions, trace=trace, title=target)
     result = tailor(
         full, target, expanded, lang, style, focused=focused, context=context
     )
@@ -188,6 +188,18 @@ def generate(
         ]
         result["matched"] = [r["supported"] for r in after["reasons"] if r["points"]]
         result["gaps"] = [r["skill"] for r in after["reasons"] if not r["points"]][:14]
+    trace["sources"] = list(
+        dict.fromkeys(
+            [n for n, row in source.get("origins", []) if row in result["text"]]
+            + [
+                i["origin"]
+                for i in source["items"]
+                if i.get("origin")
+                and i["name"] in added
+                and i["name"] in result["text"]
+            ]
+        )
+    )
     if legacy:
         before = measure(evidence(source["text"], extra), market)
         after = measure(evidence(result["text"], extra, target), market)

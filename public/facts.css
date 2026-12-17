@@ -76,3 +76,75 @@
 .profileData p {
   max-width: 65ch;
 }
+button.deleteDocument.miniDelete,
+#loadout button.deleteDocument.miniDelete,
+.ranked button.deleteDocument.miniDelete {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 30px;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  margin-inline: 3px;
+  color: var(--muted);
+  flex: 0 0 30px;
+  border-radius: 9px;
+}
+button.deleteDocument.miniDelete:hover,
+button.deleteDocument.miniDelete:focus-visible {
+  color: var(--accent);
+  background: rgba(253, 66, 151, 0.14);
+}
+.vaultWrap {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.strategyCard {
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+}
+.strategyCard summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.strategyCard dl {
+  margin: 10px 0;
+}
+.strategyCard dl > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 28%) 1fr;
+  gap: 8px;
+  padding: 6px 0;
+}
+.strategyCard dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.strategyCard dt,
+.strategyCard aside {
+  color: var(--muted);
+}
+.strategyCard aside {
+  border-left: 3px solid #df479e;
+  padding: 8px 14px;
+}
+.strategyCard p {
+  margin: 4px 0;
+}
+#approvedSources .docRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+@media (max-width: 540px) {
+  .strategyCard dl > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

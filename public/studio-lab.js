@@ -19,7 +19,7 @@ function fitDisplay(data) {
         "O peso favorece o cargo e os requisitos. 80% pelos termos encontrados, 20% por detalhes nos exemplos, idiomas ou credenciais. A nota não prevê a seleção.",
       );
   return `<div class="fitMeter"><div class="dial" style="--amount:${Number(report.score) || 0}%"><strong>${displayScore(report.score)}</strong></div>
- <div class="fitCopy"><small>${L("EVIDENCE SCORE", "NOTA DE EVIDÊNCIAS")} · ${data.version ? "#" + data.version : L("BASE", "BASE")}</small>
+ <div class="fitCopy"><small>${L("EVIDENCE SCORE", "NOTA DE EVIDÊNCIAS")} · ${sourceName(data.reference ?? data.version)}${removeDoc(data.reference ?? data.version)}</small>
  <b>${displayScore(data.before)} → ${displayScore(report.score)} ${delta ? badge((delta > 0 ? "+" : "") + delta + " pp", delta > 0 ? "good" : "warm") : ""}</b>
  <span>${report.total ? `${report.count}/${report.total} ${L("terms", "termos")} · ${strong.length} ${L("with context", "com contexto")}` : L("No recognizable requirements", "Sem requisitos reconhecidos")}</span></div>
  <div class="fitCopy nextMove"><small>${L("NEXT EDIT", "PRÓXIMO AJUSTE")}</small>
@@ -44,10 +44,21 @@ function liveFit(data) {
     root.classList.add("pendingFit");
     timer = setTimeout(async () => {
       try {
-        const after = await api("evaluate", { ...analysis, text: field.value });
+        const { after, summary, edits } = await api("evaluate", {
+          ...analysis,
+          text: field.value,
+          referenceText: data.referenceText || "",
+          refreshTrace: true,
+        });
         if (rev !== revision || !field.isConnected) return;
         const open = [...root.querySelectorAll("details")].map((d) => d.open);
-        root.innerHTML = fitDisplay({ ...analysis, after });
+        root.innerHTML = fitDisplay({
+          ...analysis,
+          after,
+          edits,
+          trace: { ...analysis.trace, ...summary, rewritten: 0 },
+          manual: true,
+        });
         root
           .querySelectorAll("details")
           .forEach((d, i) => (d.open = !!open[i]));

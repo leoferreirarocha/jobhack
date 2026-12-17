@@ -162,7 +162,7 @@ def measure(lines, size, gap, style=None):
 
 
 def layout(lines, style=None):
-    for size, gap in [(11, 5.4), (10.5, 4.1), (10, 2.6)]:
+    for size, gap in [(11.5, 7.3), (11, 5.4), (10.5, 4.1), (10, 2.6)]:
         rows = measure(lines, size, gap, style)
         if rows:
             return rows
@@ -229,7 +229,7 @@ def positive(resume, keys=(), *, contextual=False):
         for clause in re.split(r"[;]|[.!?]\s|,?\s+(?:but|mas|porem)\s+", norm):
             # Portuguese "no projeto" is not an English negation.
             clause = re.sub(
-                r"\bno (?=projeto|trabalho|brasil|sistema|desenvolvimento|setor|ambiente|aplicativo|jogo|time|atendimento|processo|banco|uso|mercado)",
+                r"\bno (?=prontuario|controle|planejamento|hospital|laboratorio|ensino|projeto|trabalho|brasil|sistema|desenvolvimento|setor|ambiente|aplicativo|jogo|time|atendimento|processo|banco|uso|mercado)",
                 "em ",
                 clause,
             )
@@ -243,10 +243,10 @@ def positive(resume, keys=(), *, contextual=False):
             if re.match(r"^(?:- )?(?:learning|studying) ", clause):
                 continue
             if contextual:
-                for key in requirements.activity_terms(clause):
+                for key in sorted(requirements.activity_terms(clause)):
                     result.setdefault(key, key)
             vocabulary = requirements.ALIASES_BY_KEY if contextual else ALIASES_BY_KEY
-            for key in (
+            for key in sorted(
                 requirements.recognized(clause, keys)
                 if contextual
                 else skills(clause, keys)
@@ -489,6 +489,17 @@ def _tailor(resume, target, market, lang, style, focused, context=None):
             groups = [g for g in groups if g["kind"] != "projects"]
             first = next(i for i, g in enumerate(groups) if g["kind"] == "experience")
             groups[first:first] = project
+        elif (
+            project
+            and experience
+            and style["order"] == "auto"
+            and max(map(strength, project))
+        ):
+            # Keep relevant project evidence together with work history, ahead
+            # of older education. Preserve any education-first preference.
+            groups = [g for g in groups if g["kind"] != "projects"]
+            last = max(i for i, g in enumerate(groups) if g["kind"] == "experience")
+            groups[last + 1 : last + 1] = project
     candidates = []
     for idx, g in enumerate(groups):
         priority = {

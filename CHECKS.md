@@ -1,6 +1,10 @@
-# 0.16.0 beta · Release checks
+# 0.17.0 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## End-to-end comparison
+
+Run `python tests/benchmark.py ../jobhack-evidence` from a full clone. Inspect the per-case source and tailored PDFs, inputs and score components. Compare the historical plain text using the same weights. See [Audit](AUDIT.md). The strategy tests also inject an evidence loss, cover an oversized source, test role transfer without tool substitution, and verify restart behavior after removal.
 
 ## Rewriting and inventory
 

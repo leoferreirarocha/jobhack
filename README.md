@@ -1,4 +1,4 @@
-# JobHack · 0.16.0 beta
+# JobHack · 0.17.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,7 +8,15 @@ Find jobs, build a one-page resume for a role or a single posting, and review in
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## What's new in 0.16
+## What's new in 0.17
+
+1. Open a posting and choose a resume. **Tailor resume** uses the source displayed on the listing. The focused pass recovers relevant work and projects from compatible authored versions, with your profile declarations and equipment.
+2. Open **What changed** to inspect examples, emphasis, gaps and practice ideas. Select **Compare source** for the original wording. Edit any part and check the live PDF before saving. The optimizer can retry when the draft loses evidence.
+3. Remove a stored document with the trash button beside its name. Confirm the exact version. Deleting a document referenced in an approved plan pauses automatic delivery. Exported files and existing backups remain separate.
+
+Read the [audit and reproducible benchmark](AUDIT.md) for results on 20 synthetic scenarios across ten occupations. The score measures evidence visible in a document. It cannot guarantee a minimum gain or predict hiring.
+
+## Features introduced in 0.16
 
 - **Tailor resume** now rewrites the summary and selected activities, ranks complete projects and work examples and restores relevant skills from your local profile. One click creates an editable, one-page draft. The entire drafting path works offline with cached postings and needs no language model.
 - **Profile skills** stores up to 150 declarations. Add them once under **Resume** or **Collection**. Separate skills with commas or new lines and include qualifiers such as “basic SQL”. Only add skills you can demonstrate. The editor identifies which terms came from the profile or another version.

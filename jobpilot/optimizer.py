@@ -1,7 +1,8 @@
 """Source selection, bounded generation and frozen pilot material."""
 
 import re
-from . import affinity, fit, workkit, requirements, knowledge
+from hashlib import sha256
+from . import affinity, refinement, fit, workkit, requirements, knowledge
 from .matching import fold
 from .structure import clean_title
 
@@ -25,6 +26,14 @@ def options(data):
     if strategy not in ("auto", "max", "equipped", "standard"):
         raise ValueError("Invalid tailoring preference.")
     return dict(strategy=strategy, goal=percent(data.get("goal", 85), 1))
+
+
+def identity_digest(body):
+    address = EMAIL.search(body)
+    name = fold(body.strip().split("\n")[0])
+    return sha256(
+        (name + "\n" + (address[0].lower() if address else "")).encode()
+    ).hexdigest()
 
 
 def same_person(base, body):
@@ -129,7 +138,7 @@ def optimize(
     pool=None,
     checks=(),
     pin=False,
-    recovery=None,
+    archives=None,
 ):
     """Generate from one source at a time. Use only confirmed external examples."""
     market = list(market)[:80]
@@ -148,11 +157,34 @@ def optimize(
     baseline = next((x for x in ranked if x[0] == 0), None)
     if baseline and baseline not in selected:
         selected[-1] = baseline
+    preferred = next((x for x in ranked if x[0] == active), None)
+    if preferred and preferred not in selected:
+        selected[-1] = preferred
     for n, _, _ in selected:
         source = dict(text=docs[n], version=n, items=items)
         if pool is not None:
-            source.update(pool=pool, checks=checks, recovery=recovery)
-        for deep in [False, True]:
+            source.update(pool=pool, checks=checks)
+            if archives:
+                raw = docs[n]
+                if n != active and not pin:
+                    raw = knowledge.complete_source(raw, docs[active], extra)
+                full, projects, recovered, origins = knowledge.consolidate(
+                    raw, n, archives, set(archives), market, extra
+                )
+                source.update(
+                    recovery=full,
+                    items=[*items, *projects],
+                    recovered=recovered,
+                    origins=origins,
+                )
+        # Try the focused composition first so hitting the goal early
+        # cannot leave an unfocused first pass as the only candidate.
+        modes = (
+            (True, False)
+            if pool is not None and market and strategy != "standard"
+            else (False, True)
+        )
+        for deep in modes:
             try:
                 draft = fit.generate(
                     source, target, market, lang, style, extra, focused=deep
@@ -175,11 +207,14 @@ def optimize(
                     proof=proof,
                 )
             )
-            # A stronger final document wins. Prefer the simpler edit at equal quality.
+            # Compare actual PDFs. Break ties using proof and source fidelity.
             key = (
                 score if score is not None else -1,
                 proof,
+                data["before"] or 0,
                 -len(data.get("trace", {}).get("imported", [])),
+                int("pool" in source and deep and bool(market)),
+                data.get("trace", {}).get("rewritten", 0),
                 deep == (strategy == "max"),
                 n == active,
                 -n,
@@ -198,7 +233,9 @@ def optimize(
                 break
     if not winner:
         raise ValueError(trials[0]["error"] if trials else "Add a resume first.")
-    draft = winner[1]
+    draft = refinement.finish(
+        winner[1], docs[active], active, market, extra, target, style, trials
+    )
     data = draft["analysis"]
     score = data["after"]["score"]
     data.update(
@@ -234,23 +271,18 @@ def manual(
     if not docs and not active:
         raise ValueError("Add a resume first.")
     items = list(material["items"])
+    archives = {k: v for k, v in docs.items() if k in authored}
     if not recipe and config["strategy"] != "standard":
         items.extend(knowledge.portfolio(service, db))
-        if active:
-            items.extend(knowledge.projects(docs, authored - {active}, market, extra))
-    related = None
-    if not recipe and active and active in docs and config["strategy"] != "standard":
-        # Only a matching, date-stamped role may supply a missing work example.
-        related = knowledge.recover_roles(
-            material["text"], docs, authored - {active}, market, extra
-        )
     if active and active not in docs:
+        archives = {}
         docs[active] = material["text"]
         evidence = []
         items = []
     if config["strategy"] in ("equipped", "standard"):
         docs[active] = material["text"]
     if recipe is not None:
+        archives = {}
         # Explicit one-off recipe. Do not change the character or the saved plan.
         if recipe.get("hero") != service.get(db, "activeClass", ""):
             raise ValueError("Reload the current career.")
@@ -264,9 +296,10 @@ def manual(
         config = dict(strategy="equipped", goal=percent(recipe["goal"], 1))
     if recipe and not same_person(docs.get(0, ""), docs[active]):
         evidence = []
+        items = []
     if config["strategy"] == "standard":
         evidence = None
-    return optimize(
+    output = optimize(
         docs,
         active,
         items,
@@ -278,9 +311,12 @@ def manual(
         config,
         pool=evidence,
         checks=requirements.checks(job or {}),
-        pin=bool(active),
-        recovery=related,
+        pin=bool(active) or material.get("pinned", False),
+        archives=archives,
     )
+    output["referenceText"] = docs[active]
+    output["analysis"]["trace"]["conditions"] = requirements.conditions(job or {})
+    return output
 
 
 def prepare(job, plan, source, extra, *, preview=False):
@@ -313,12 +349,16 @@ def prepare(job, plan, source, extra, *, preview=False):
         if modern
         else None,
         checks=requirements.checks(job),
+        archives=docs if modern else None,
     )
     data = draft["analysis"]
+    data["trace"]["conditions"] = requirements.conditions(job)
     after = data["after"]
     hits = [r["supported"] for r in after["reasons"] if r["evidence"]]
     if modern and requirements.checks(job) and not reason:
         reason = "Check current enrollment before applying."
+    if data["trace"].get("repair") == "review":
+        reason = "One-page version lost evidence. Review the original."
     if not data["met"] and not reason:
         reason = "Final PDF below affinity target"
     final = job | dict(

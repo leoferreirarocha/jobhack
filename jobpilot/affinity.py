@@ -52,7 +52,19 @@ def index(text, extra=(), title=""):
                     featured.add(k)
         if section == "summary":
             summary.update(hits)
-        detail = example and (action or len(re.findall(r"\b\w+\b", line)) >= 5)
+        # A long list under Experience is still a list. Require a work
+        # predicate or a substantive phrase beyond the recognized vocabulary.
+        residual = fold(line)
+        for label in sorted(set(hits.values()), key=lambda s: (-len(s), s)):
+            residual = re.sub(
+                r"(?<!\w)" + re.escape(fold(label)) + r"(?!\w)", " ", residual
+            )
+        words = re.findall(r"\b[a-z]{3,}\b", residual)
+        detail = (
+            example
+            and bool(words)
+            and (action or len(words) >= 3 and not re.search(r"[,;|].*[,;|]", line))
+        )
         documented = (
             section == "languages"
             and bool(

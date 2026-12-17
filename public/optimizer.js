@@ -92,7 +92,7 @@ function recipePanel() {
   modal(
     L("Craft a resume", "Forjar currículo"),
     `<div id="recipe" class="stack">
- <h3>${esc(activeJob.title)}</h3><label>${L("Source document", "Currículo de origem")}<select id="recipeDoc">${cards.map((c) => `<option value="${c.num}" ${c.num === equipped ? "selected" : ""}>${esc(docTitle(c))}</option>`).join("")}</select></label>
+ <h3>${esc(activeJob.title)}</h3><label>${L("Source document", "Currículo de origem")}<select id="recipeDoc">${cards.map((c) => `<option value="${c.num}" ${c.num === equipped ? "selected" : ""}>${esc(docTitle(c))}</option>`).join("")}</select></label><div id="recipeRemove">${removeDoc(equipped)}</div>
  ${input(L("Target affinity (%)", "Meta de afinidade (%)"), "craftGoal", state.optimization.goal, "", "number", 'min="1" max="100" required')}
  <small>${L("Pick up to eight items for this draft only. Only relevant entries can be included. Your loadout and plan stay unchanged.", "Use até oito itens só neste currículo. Apenas os relevantes podem entrar no texto. Seu equipamento e sua rotina permanecem iguais.")}</small>
  ${state.kit.map((i) => check("craftItem", gearTypes()[i.kind] + " · " + i.name, i.on, i.id)).join("") || btn("lab-kit", L("Add a project or credential", "Adicionar projeto ou certificado"), "plus")}
@@ -157,8 +157,8 @@ function optimizerPlan(p) {
  <label>${L("Edit strategy", "Estratégia de edição")}<select name="strategy">${choicesFor({ auto: strategies().auto, max: strategies().max }, p.strategy || state.optimization.strategy)}</select></label>
  <small>${L("First score the main resume alone. Below the minimum, skip generation. Below the final target, hold for review. Saving freezes the main resume, profile skills, selected versions and equipped items. New drafts require another approval.", "Primeiro avaliamos só o currículo principal. Abaixo do mínimo, pulamos a geração. Abaixo da meta final, a vaga fica para revisão. Salvar fixa o principal, as competências do perfil, as versões marcadas e os itens equipados. Novas versões exigem outra autorização.")}</small>
  <details open><summary>${L("Sources for this plan", "Fontes desta rotina")} · ${docs.length} ${L("compatible", "compatíveis")}</summary>
- <div class="actions">${badge(L("Main included", "Principal incluído"), "good")}${btn("opt-select", L("Select all", "Selecionar todas"), "", "", "all")}${btn("opt-select", L("Main only", "Só o principal"), "", "", "base")}</div>
- <div id="approvedSources">${docs.map((c) => check("approvedSource", docTitle(c), p.approvedIds?.includes(c.num), c.num)).join("")}</div></details>
+ <div class="actions">${badge(L("Main included", "Principal incluído"), "good")}${removeDoc(0)}${btn("opt-select", L("Select all", "Selecionar todas"), "", "", "all")}${btn("opt-select", L("Main only", "Só o principal"), "", "", "base")}</div>
+ <div id="approvedSources">${docs.map((c) => '<div class="docRow">' + check("approvedSource", docTitle(c), p.approvedIds?.includes(c.num), c.num) + removeDoc(c.num) + "</div>").join("")}</div></details>
  <small>${L("Up to 100 selections. The best six distinct sources including the main resume reach PDF testing. Two matches and one contextual example are required.", "Selecione até 100 versões. Até seis fontes distintas, incluindo o principal, chegam ao teste de PDF. Exigimos dois termos em comum e um exemplo contextualizado.")}</small></div></section>`;
 }
 function syncOptimizerFields(form) {
@@ -260,8 +260,8 @@ function signalSummary(data) {
  ${
    trials.length
      ? `<details class="trials"><summary>${badge(L("Goal", "Meta") + " " + data.goal + "%", good ? "good" : "warm")} ${good ? L("Reached", "Atingida") : L("Below target", "Abaixo da meta")} · ${L("Source", "Fonte")} ${sourceName(data.version)} · ${data.focused ? L("Focused", "Focada") : L("Standard", "Padrão")} · ${trials.length} ${L("tests", "testes")}</summary>
- <p>${L("Main before tailoring", "Principal antes da adaptação")} ${displayScore(data.base)} · ${data.considered} ${L("sources", "fontes")} · ${data.distinct} ${L("distinct", "distintas")}</p>
- ${trials.map((trial) => `<div class="proofRow"><b>${sourceName(trial.version)} · ${trial.deep ? L("Focused", "Focada") : L("Standard", "Padrão")}</b><span>${trial.error ? esc(labelOf(trial.error)) : displayScore(trial.before) + " → " + displayScore(trial.score) + " · " + trial.proof + " " + L("with context", "com contexto")}</span></div>`).join("")}
+ <p>${L("Main before tailoring", "Principal antes da adaptação")} ${displayScore(data.base)}${removeDoc(0)} · ${data.considered} ${L("sources", "fontes")} · ${data.distinct} ${L("distinct", "distintas")}</p>
+ ${trials.map((trial) => `<div class="proofRow"><b>${sourceName(trial.version)}${removeDoc(trial.version)} · ${trial.repair ? L("Recheck", "Revisão") : trial.deep ? L("Focused", "Focada") : L("Standard", "Padrão")}</b><span>${trial.error ? esc(labelOf(trial.error)) : displayScore(trial.before) + " → " + displayScore(trial.score) + " · " + trial.proof + " " + L("with context", "com contexto")}</span></div>`).join("")}
  <small>${L("Tests reflect the generated files. The gauges reflect your current edits.", "Os testes usam os arquivos gerados. Os medidores acompanham sua edição atual.")}</small></details>`
      : ""
  }</div>`;

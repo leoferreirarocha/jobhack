@@ -80,11 +80,13 @@ async function saveCurrent() {
   );
 }
 async function showEvidence(id) {
-  const { pairs } = await api("evidence", { id, version: equipped });
+  const version =
+    activeJob?.id === id ? (activeJob.sourceNum ?? equipped) : equipped;
+  const { pairs } = await api("evidence", { id, version });
   modal(
     L("Compare the evidence", "Conferir as evidências"),
     `<div class="stack">
- ${info(L("Read the surrounding text before relying on a match. A mention may be a preference or a negation.", "Leia o contexto antes de considerar um termo como correspondência. Pode ser uma preferência ou uma negação."))}
+ ${sourceName(version)}${removeDoc(version)}${info(L("Read the surrounding text before relying on a match. A mention may be a preference or a negation.", "Leia o contexto antes de considerar um termo como correspondência. Pode ser uma preferência ou uma negação."))}
  ${
    pairs
      .map(

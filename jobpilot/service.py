@@ -358,9 +358,24 @@ class Service:
             market = data["market"]
             if len(market) > 80 or len(data["text"]) > 65000:
                 raise ValueError("Invalid analysis.")
-            return fit.inspect(
+            score = fit.inspect(
                 data["text"], market, data.get("extra", []), data.get("title", "")
             )
+            if data.get("refreshTrace") is True:
+                from .narrative import review
+
+                trace = {}
+                raw = data.get("referenceText", "")[:65000]
+                baseline = fit.inspect(
+                    raw, market, data.get("extra", []), data.get("title", "")
+                )
+                review(data["text"], baseline, score, trace, data.get("extra", []))
+                return dict(
+                    after=score,
+                    summary=trace,
+                    edits=fit.draft_changes(raw, data["text"], baseline, score),
+                )
+            return score
         if cmd == "posting":
             return brazil.hydrate(self, data["id"])
         if cmd == "career":
@@ -397,10 +412,25 @@ class Service:
                     return archive.listing(db, data)
                 if cmd == "forgetVersion":
                     db.execute("PRAGMA secure_delete=ON")
+                    num = int(data["num"])
+                    if (
+                        num <= 0
+                        or not db.execute(
+                            "SELECT 1 FROM versions WHERE num=?", (num,)
+                        ).fetchone()
+                    ):
+                        raise ValueError("This version no longer exists.")
+                    for (key,) in db.execute(
+                        "SELECT k FROM kv WHERE k LIKE 'desk:%'"
+                    ).fetchall():
+                        desk = self.get(db, key, {})
+                        if desk.get("version") == num:
+                            self.put(db, key, desk | dict(version=0))
                     approved = self.get(db, "approvedKit", {})
                     if int(data["num"]) in [
                         approved.get("version"),
                         *(d["version"] for d in approved.get("pool", [])),
+                        *self.get(db, "plan", {}).get("approvedIds", []),
                     ]:
                         plan = self.get(db, "plan", DEFAULT_PLAN.copy())
                         self.put(
@@ -568,6 +598,12 @@ class Service:
                 }
             elif cmd == "draft":
                 material = workkit.material(self, db)
+                if "sourceNum" in data and not data.get("recipe"):
+                    selected = int(data["sourceNum"])
+                    docs = optimizer.library(self, db, {selected})
+                    if selected not in docs:
+                        raise ValueError("Reopen the collection.")
+                    material.update(version=selected, text=docs[selected], pinned=True)
                 profile = self.get(db, "profile", DEFAULT_FILTERS)
                 extra = knowledge.extra_terms(
                     terms(profile.get("extra", "")), knowledge.profile(self, db)
@@ -697,10 +733,22 @@ class Service:
                 if len(data["text"]) > MAX_TEXT:
                     raise ValueError("Limite de 60 mil caracteres.")
                 old_resume = self.get(db, "resume", "")
-                if not data["text"].strip() or (
-                    old_resume and not optimizer.same_person(old_resume, data["text"])
-                ):
-                    self.put(db, "expertise", [])
+                # Removing one file should not delete an independent skill ledger.
+                # Only retain a binding digest until a new identity is supplied.
+                if not data["text"].strip():
+                    db.execute("PRAGMA secure_delete=ON")
+                    if old_resume and self.get(db, "expertise", []):
+                        self.put(
+                            db, "ledgerOwner", optimizer.identity_digest(old_resume)
+                        )
+                else:
+                    owner = self.get(db, "ledgerOwner", "")
+                    if (
+                        old_resume
+                        and not optimizer.same_person(old_resume, data["text"])
+                    ) or (owner and owner != optimizer.identity_digest(data["text"])):
+                        self.put(db, "expertise", [])
+                    db.execute("DELETE FROM kv WHERE k='ledgerOwner'")
                 self.put(db, "resume", data["text"].strip())
                 self.put(db, "approvedKit", {})
                 if data["text"].strip():

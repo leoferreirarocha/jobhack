@@ -71,9 +71,9 @@ function editorDraft(d, job, title, notes = "") {
  ${notes}
  ${d.analysis ? `<section id="fitResult">${fitDisplay(d.analysis)}</section>` : ""}
  ${splitEditor(`<label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-version-job="${esc(job)}" data-style="${esc(JSON.stringify(d.style))}" rows="18" maxlength="65000">${esc(d.text)}</textarea></label>`, "draft")}
- <div class="actions mainTools">${job ? btn("saveVersion", L("Save version", "Salvar versão"), "bookmark", "primary") : ""}${btn("pdf", t("Download PDF"), "download", job ? "" : "primary")}${btn("txt", L("Download TXT", "Baixar TXT"), "file-text")}${job ? btn("versions", L("History", "Histórico"), "book-open", "", job) : ""}${btn("original", L("Compare base", "Ver currículo base"), "book-open")}</div>
+ <div class="actions mainTools">${job ? btn("saveVersion", L("Save version", "Salvar versão"), "bookmark", "primary") : ""}${btn("pdf", t("Download PDF"), "download", job ? "" : "primary")}${btn("txt", L("Download TXT", "Baixar TXT"), "file-text")}${job ? btn("versions", L("History", "Histórico"), "book-open", "", job) : ""}${btn("original", L("Compare source", "Ver currículo de origem"), "book-open")}</div>
  <small>${job ? L("PDF downloads also save a private copy for this job. Autopilot follows its saved plan.", "Baixar o PDF também guarda uma cópia privada para esta vaga. A rotina usa o plano salvo.") : ""}</small>
- <div id="original" hidden class="pre">${esc(state.resume)}</div>${auditPanel("draft")}
+ <div id="original" hidden class="pre">${removeDoc(d.analysis?.reference ?? 0)}${esc(d.referenceText ?? state.resume)}</div>${auditPanel("draft")}
  </div>`,
   );
   refreshPaper("draft", 0);
@@ -96,8 +96,10 @@ async function snapshot(exporting = false) {
   if (!field.isConnected) return;
   field.defaultValue = text;
   if ($("#savedNote") && field.value === text)
-    $("#savedNote").textContent =
-      L("Saved locally · #", "Salvo neste PC · #") + out.num;
+    $("#savedNote").innerHTML =
+      L("Saved locally · #", "Salvo neste PC · #") +
+      out.num +
+      removeDoc(out.num);
   state.progress = (await api("progress")).progress;
   refreshHud();
   progressFeedback();
@@ -130,7 +132,7 @@ async function historyPanel(id = "", before = null) {
          v,
        ) => `<article class="panel stack versionRow"><div class="heading"><b>${esc(v.title)}</b>${badge(originLabel(v.origin), v.origin === "accepted" ? "good" : "")}</div>
  <small>${esc(v.company)} · ${esc(new Date(v.created).toLocaleString(lang === "pt" ? "pt-BR" : "en-US"))} · #${v.num}</small>
- <div class="actions">${btn("originalFile", L("Original PDF", "PDF original"), "download", "primary", v.num)}${btn("restore", L("Edit a copy", "Editar cópia"), "file-text", "", v.num)}${!id ? btn("versions", L("Only this job", "Só esta vaga"), "bookmark", "", v.job) : ""}${btn("forgetVersion", t("Remove"), "trash-2", "danger", v.num)}</div></article>`,
+ <div class="actions">${btn("originalFile", L("Original PDF", "PDF original"), "download", "primary", v.num)}${btn("restore", L("Edit a copy", "Editar cópia"), "file-text", "", v.num)}${!id ? btn("versions", L("Only this job", "Só esta vaga"), "bookmark", "", v.job) : ""}${removeDoc(v.num, true)}</div></article>`,
      )
      .join("") ||
    empty(
@@ -150,58 +152,6 @@ async function restore(num) {
     { text: v.body, style: v.style },
     v.job,
     v.title,
-    `<small>${esc(v.company)} · ${L("Editing a copy of", "Editando cópia de")} #${v.num}</small>`,
+    `<small>${esc(v.company)} · ${L("Editing a copy of", "Editando cópia de")} #${v.num}${removeDoc(v.num)}</small>`,
   );
-}
-async function forgetVersion(num) {
-  const fromHistory = $("#versions");
-  const key = fromHistory?.dataset.key || "";
-  const filter = $("#documentFilter")?.value || "";
-  const record =
-    cards.find((c) => c.num === Number(num)) || (await api("version", { num }));
-  const approved =
-    state.plan.smart &&
-    [state.plan.sourceVersion, ...(state.plan.approvedIds || [])].includes(
-      Number(num),
-    );
-  const note = approved
-    ? L(
-        "This pauses the plan that uses it. ",
-        "Isso pausa os envios da rotina que usa esta versão. ",
-      )
-    : "";
-  const title = docTitle(record) + " · " + stamp(record.created);
-  if (
-    !confirm(
-      title +
-        "\n\n" +
-        L(
-          "Permanently delete this version's PDF and text? ",
-          "Excluir definitivamente o PDF e o texto desta versão? ",
-        ) +
-        note +
-        L(
-          "Your main resume and delivery history will stay intact.",
-          "O currículo principal e o histórico de envios serão mantidos.",
-        ),
-    )
-  )
-    return;
-  await api("forgetVersion", { num });
-  await load();
-  if (
-    view === "explore" ||
-    view === "track" ||
-    view === "auto" ||
-    (view === "cv" && $("#cvText")?.value === state.resume)
-  )
-    render();
-  if (fromHistory) await historyPanel(key);
-  else {
-    await library();
-    if ($("#documentFilter")) {
-      $("#documentFilter").value = filter;
-      filterDocuments();
-    }
-  }
 }

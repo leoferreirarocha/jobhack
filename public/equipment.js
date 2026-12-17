@@ -13,7 +13,7 @@ function gearRoom() {
  <div class="heading"><h3>${esc(activePack().name)}</h3>${badge(equippedItems.length + " / 8")}</div>
  <div class="gearCells">${Array.from({ length: 8 }, (_, i) => `<span class="${i < equippedItems.length ? "filled" : ""}">${i < equippedItems.length ? icon("star") : String(i + 1).padStart(2, "0")}</span>`).join("")}</div>
  <small>${L("Equipped items affect search matches. Only relevant entries may be included in tailored drafts. Saved plans keep their approved copy until you save again.", "Itens equipados influenciam a busca. Apenas os relevantes podem entrar nos currículos adaptados. A rotina mantém a cópia aprovada até você salvá-la novamente.")}</small>
- ${btn("library", L("Resume collection", "Coleção de currículos") + (equipped ? " · #" + equipped : ""), "book-open")}</div>
+ ${btn("library", L("Resume collection", "Coleção de currículos") + (equipped ? " · #" + equipped : ""), "book-open")}${removeDoc(equipped)}</div>
  <div class="actions">${Object.entries(gearTypes())
    .map(([k, title]) => btn("lab-add", title, "plus", "", k))
    .join("")}</div>

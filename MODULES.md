@@ -21,6 +21,13 @@
 
 The .jhs v1 format authenticates the magic number, random 16-byte salt and 12-byte nonce as associated data. Each save uses a new salt and nonce. The app derives a 32-byte key with [Argon2id](https://cryptography.io/en/latest/hazmat/primitives/key-derivation-functions/) using 64 MiB, three iterations and four lanes. It encrypts compressed JSON with [AES-GCM](https://cryptography.io/en/latest/hazmat/primitives/aead/). Decryption checks authentication before bounded decompression. Import validates data and stored PDF checksums, binds confirmation to the selected file and replaces character tables in a transaction. There is no password recovery. Treat backups as private even when encrypted. This mechanism does not encrypt the active SQLite database.
 
+## Extending the document engine
+
+- Add a bilingual surface-form row and a career pack in `jobpilot/occupations.py`. Reuse the canonical key from matching when possible. Put approximate substitutes only in `requirements.FAMILIES`. Never treat a title cue or suggested project as proof.
+- Add scoped sentence transformations in `narrative.py`. Verify that dates, quantities, ownership, negations and proficiency survive. `knowledge.consolidate` brings in compatible material. `refinement.finish` measures and, when necessary, repairs the printable version.
+- Use `removeDoc(id)` in any new document surface. Pass 0 only for the actual main resume. Never put it inside a button. `documents.js` confirms and invalidates the current view. Exercise both cancel and confirm in a disposable profile.
+- Add an independent example in `tests/test_strategy.py` and follow [the comparison protocol](AUDIT.md).
+
 ## Add a career without editing the scoring engine
 
 A career is a bilingual pack registered in one of the `public/fields-*.js` files. Copy a block such as `education`, change its permanent lowercase ID and author three units. To use a separate file, load it after `professions.js` and before `paths.js` in `public/index.html`. Include the file name in the form `fields-name.js` so the catalog test discovers it automatically. All public assets are bundled by the Windows build.

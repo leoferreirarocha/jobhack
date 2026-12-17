@@ -151,7 +151,7 @@ def pool(docs, allowed, names, extra):
     # another person's resume, a job title or the game's progression as a fact.
     declarations = {}
     for name in names:
-        for key in facts(name, extra):
+        for key in sorted(facts(name, extra)):
             declarations.setdefault(key, name)
     return [("profile", declarations)] + [
         (str(n), collect(text, extra)) for n, text in docs.items() if n in allowed
@@ -162,6 +162,12 @@ def select(pool, version, body, market, extra):
     owned = facts("\n".join(join_rows("experience", lines_of(body), YEAR)), extra)
     blocked = denied(body, extra)
     needed = dict(requirements.expand(market))
+    for family, _, _ in requirements.FAMILIES:
+        if set(family) & needed.keys() and not (
+            set(family) & needed.keys() & owned.keys()
+        ):
+            for k in family:
+                needed.setdefault(k, 0)
     selected = {}
     for origin, labels_by_key in pool:
         if origin == str(version):
@@ -206,7 +212,7 @@ def recover_roles(text, docs, allowed, market, extra):
         if n not in allowed:
             continue
         for head, bullets in experience(doc):
-            if identity(head):
+            if identity(head) and same_language(text, doc):
                 originals.setdefault(identity(head), []).extend(bullets)
     if not originals:
         return None
@@ -217,7 +223,15 @@ def recover_roles(text, docs, allowed, market, extra):
         for b in originals.get(identity(head), []):
             keys = set(facts(b, extra))
             if (
-                not (keys & set(needed)) - evidence
+                not (
+                    (keys & set(needed)) - evidence
+                    or (not bullets and keys and len(b) < 240)
+                    or (
+                        len(bullets) < 3
+                        and re.search(r"\b\d+\s+\w+", b)
+                        and len(b) < 240
+                    )
+                )
                 or keys & blocked
                 or CONTACT.search(b)
                 or fold(b) in fold(text)
@@ -269,7 +283,11 @@ def projects(docs, allowed, market, extra):
             ):
                 continue
             detail = " ".join(bullets)
-            if len(detail) > 500 or CONTACT.search(detail):
+            if (
+                len(detail) > 500
+                or CONTACT.search(detail)
+                or NEGATIVE.search(fold(detail))
+            ):
                 continue
             hits = set(facts(head[0] + " " + detail, extra)).intersection(needed)
             if not hits:
@@ -285,3 +303,111 @@ def projects(docs, allowed, market, extra):
                 ),
             )
     return sorted(candidates.values(), key=lambda p: -p["priority"])[:6]
+
+
+def consolidate(body, version, docs, allowed, market, extra):
+    """Collect verbatim facts under their original headings, never merge
+    education dates or proficiency levels into a different claim."""
+    others = allowed - {version}
+    text = recover_roles(body, docs, others, market, extra) or body
+    recovered = text != body
+    needed = set(dict(requirements.expand(market)))
+    denied_keys = denied(text, extra)
+    owned = set(facts(text, extra))
+    origins = []
+    for n, raw in docs.items():
+        if n not in others:
+            continue
+        kind = label = ""
+        for row in lines_of(raw)[1:]:
+            if heading(row):
+                kind, label = heading(row), row
+                continue
+            if (
+                kind not in ("education", "languages", "other")
+                or CONTACT.search(row)
+                or len(row) > 160
+            ):
+                continue
+            if kind == "other" and not re.search("certific|licen", fold(label)):
+                continue
+            if kind == "education" and (
+                not YEAR.search(row) or not re.search(r"\s[·|]\s", row)
+            ):
+                continue
+            if kind == "languages" and not re.search(
+                r"\b([abc][12]|fluent|fluente|native|nativ[oa]|advanced|avancad[oa])\b",
+                fold(row),
+            ):
+                continue
+            keys = set(facts(row, extra))
+            if (
+                not (keys & needed)
+                or keys & (owned | denied_keys)
+                or NEGATIVE.search(fold(row))
+            ):
+                continue
+            if kind == "education" and any(
+                heading(s) == "education" for s in lines_of(text)
+            ):
+                continue
+            text += "\n" + label + "\n" + row
+            owned.update(keys)
+            origins.append((n, row))
+    projects_for_job = projects(
+        docs, {n for n in others if same_language(body, docs[n])}, market, extra
+    )
+    projects_for_job = [
+        p
+        for p in projects_for_job
+        if not denied_keys.intersection(facts(p["detail"] + " " + p["name"], extra))
+    ]
+    return text, projects_for_job, recovered, origins
+
+
+def complete_source(raw, primary, extra):
+    """A specialized alternative may be only a portfolio fragment. Bring over
+    entire, distinct work blocks and missing sections from the chosen baseline."""
+    from .rewrite import paragraphs
+
+    if not primary or not same_language(primary, raw):
+        return raw
+
+    def blocks(body):
+        sections = {}
+        kind = None
+        for line in lines_of(body):
+            if heading(line):
+                kind = heading(line)
+                sections.setdefault(kind, [line])
+            elif kind:
+                sections[kind].append(line)
+        return sections
+
+    source, anchor = blocks(raw), blocks(primary)
+    for k in ("education", "languages", "experience"):
+        if k not in anchor:
+            continue
+        if k not in source:
+            raw += "\n" + "\n".join(anchor[k])
+        elif k == "experience":
+            old = fold(" ".join(source[k]))
+            for head, bullets in paragraphs(join_rows(k, anchor[k][1:], YEAR)):
+                tokens = re.split(r"\s[|·]\s", " ".join(head))
+                if (
+                    len(tokens) < 2
+                    or not YEAR.search(" ".join(head))
+                    or not bullets
+                    or fold(tokens[1]) in old
+                ):
+                    continue
+                raw += "\n" + "\n".join(
+                    [anchor[k][0], *head, *("- " + b for b in bullets)]
+                )
+    return raw
+
+
+def same_language(a, b):
+    from .structure import body_language
+
+    return body_language(a.splitlines(), "en") == body_language(b.splitlines(), "en")

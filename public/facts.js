@@ -65,7 +65,7 @@ function traceView(data) {
   const details = active
     .map(
       (x) =>
-        `<span>${esc(labelOf(x.skill))} <b>${x.origin === "profile" ? L("Profile", "Perfil") : sourceName(x.origin)}</b></span>`,
+        `<span>${esc(labelOf(x.skill))} <b>${x.origin === "profile" ? L("Profile", "Perfil") : sourceName(x.origin) + removeDoc(x.origin)}</b></span>`,
     )
     .join("");
   const related = trace.related
@@ -74,7 +74,7 @@ function traceView(data) {
         `<small>${esc(a + " → " + b + " · " + L("related tool only, no direct match", "ferramenta relacionada, sem correspondência direta"))}</small>`,
     )
     .join("");
-  return `${details ? `<div class="recovered"><strong>${L("Recovered for this role", "Recuperado para esta vaga")}</strong>${details}</div>` : ""}${related}${warning}`;
+  return `${decisionCard(data)}${details ? `<div class="recovered"><strong>${L("Recovered for this role", "Recuperado para esta vaga")}</strong>${details}</div>` : ""}${related}${warning}`;
 }
 function filterDocuments() {
   const host = $("#docShelf");
@@ -96,4 +96,34 @@ function gains(data) {
   const target = Math.min(100, a + 30);
   const label = L("Improvement target", "Meta de melhoria");
   return `<div class="gainTrack"><div>${badge(label + " " + target + "%", b >= target ? "good" : "")}${relative == null ? "" : `<span>${relative > 0 ? "+" : ""}${relative}% ${L("relative", "relativo")}</span>`}</div><div class="gainRail" aria-hidden="true"><i style="width:${Math.min(a, b)}%"></i><em style="left:${Math.min(a, b)}%;width:${Math.abs(b - a)}%" class="${b < a ? "down" : ""}"></em><b style="left:${target}%"></b></div></div>`;
+}
+function decisionCard(data) {
+  const t = data.trace;
+  const gap = data.after.reasons.filter((x) => !x.points).map((x) => x.skill);
+  const line = (label, items) =>
+    items?.length
+      ? `<div><dt>${label}</dt><dd>${items.map((x) => esc(labelOf(x))).join(" · ")}</dd></div>`
+      : "";
+  const warning =
+    t.repair === "review"
+      ? L(
+          "The one-page version lost evidence. Review before using. Automatic delivery is blocked.",
+          "A versão de uma página perdeu evidências. Revise antes de usar. O envio automático está bloqueado.",
+        )
+      : t.repair === "original"
+        ? L(
+            "Kept the original after testing less complete versions.",
+            "O original foi mantido após testar versões menos completas.",
+          )
+        : "";
+  return `${warning ? info(warning) : ""}<details class="strategyCard"><summary>${L("What changed", "O que mudou")} · ${data.manual ? L("edited text", "texto editado") : L("initial draft", "versão inicial")}</summary>
+ <dl>${line(L("Stronger evidence", "Maior destaque"), data.edits?.promoted)}
+ ${line(L("New coverage", "Novas correspondências"), t.gained)}
+ ${line(L("Top examples", "Experiências priorizadas"), t.featured)}
+ ${line(L("Best supported", "Mais bem documentados"), t.strengths)}
+ ${line(L("Lost emphasis", "Perderam destaque"), t.lost)}
+ ${line(L("Check separately", "Conferir à parte"), t.conditions)}
+ ${line(L("Open now", "Lacunas atuais"), gap.slice(0, 8))}</dl>
+ ${t.sources?.length ? t.sources.map((n) => sourceName(n) + removeDoc(n)).join(" ") : ""}
+ ${t.practice && gap.length ? `<aside><b>${L("Practice idea · excluded from PDF", "Sugestão de prática · fora do PDF")}</b><p>${esc(t.practice)}</p></aside>` : ""}</details>`;
 }
