@@ -592,7 +592,18 @@ const enums = {
 };
 const L = (en, pt) => (lang === "pt" ? pt : en);
 const t = (key) => L(key, Object.hasOwn(ptLabels, key) ? ptLabels[key] : key);
+Object.assign(ptLabels, {
+  "Below the main resume minimum": "Abaixo do mínimo do currículo principal",
+  "Final PDF below affinity target": "PDF final abaixo da meta de afinidade",
+  "Confirm a supporting example in the final PDF.":
+    "Confirme um exemplo no PDF final.",
+  "Review the tailored PDF before sending.":
+    "Confira o PDF adaptado antes do envio.",
+  "Review names and contact details in the selected versions.":
+    "Revise o nome e o contato nas versões selecionadas.",
+});
 function labelOf(value) {
+  if (value === "Afinidade") return L("Affinity", "Afinidade");
   if (!value) return value;
   if (lang === "pt")
     return Object.hasOwn(ptLabels, value) ? ptLabels[value] : value;

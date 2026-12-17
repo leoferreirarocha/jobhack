@@ -69,7 +69,7 @@ function atlas() {
  ${places.map((p, i) => `<button class="district" data-action="map-zone" data-id="${p.id}" style="left:${p.x}%;top:${p.y}%;--tone:${p.tint}"><span>${p.name}</span></button>`).join("")}
  <div class="traveler">${avatar()}</div></div>
  <div id="station" aria-live="polite"></div>
- ${journeyUI()}<div class="actions">${btn("city", L("City view", "Ver cidade"), "compass")}${btn("path-create", L("Mix specialties", "Combinar especializações"), "plus")}${btn("lab-kit", L("Equipment", "Equipamentos"), "star")}</div></div>`,
+ ${journeyUI()}<div class="actions">${btn("quest-story", L("Campaign", "Campanha"), "trophy")}${btn("city", L("City view", "Ver cidade"), "compass")}${btn("path-create", L("Mix specialties", "Combinar especializações"), "plus")}${btn("lab-kit", L("Equipment", "Equipamentos"), "star")}</div></div>`,
   );
   visit(here.id, heroKey());
 }

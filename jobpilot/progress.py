@@ -84,6 +84,8 @@ def award(db, key):
 
 
 def status(db):
+    from .campaign import chapters
+
     day = str(date.today())
     total = db.execute("SELECT coalesce(sum(points),0) FROM milestones").fetchone()[0]
     today = [
@@ -95,6 +97,7 @@ def status(db):
         for r in db.execute("SELECT action,count(*) FROM milestones GROUP BY action")
     }
     return dict(
+        chapters=chapters(db),
         level=total // 100 + 1,
         xp=total,
         today=today,

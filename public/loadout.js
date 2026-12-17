@@ -1,4 +1,4 @@
-// Fit is recognized term coverage. Reusing a document never changes an authorized mail plan.
+// Affinity and raw term coverage are separate signals. Reusing a document never changes an authorized mail plan.
 let cards = [],
   equipped = 0,
   loadoutBusy = false;
@@ -20,7 +20,26 @@ async function refreshDeck(draw = true) {
   if (bar) bar.outerHTML = quickDeck();
   const vault = $(".vaultEntry");
   if (vault) vault.outerHTML = collectionSummary();
-  if (view === "explore" && $("#list")) list();
+  if (view === "explore" && $("#list")) {
+    if (state.profile.affinityMode === "best") {
+      const fields = Object.fromEntries(new FormData($("#search")));
+      [result, tracked] = await Promise.all([
+        api("search", {
+          profile: { ...state.profile, signals: true },
+          version: equipped,
+        }),
+        api("search", {
+          profile: state.profile,
+          tracked: true,
+          version: equipped,
+        }),
+      ]);
+      if (view !== "explore") return;
+      render();
+      for (const k of ["roles", "place"])
+        $("#search").elements[k].value = fields[k];
+    } else list();
+  }
 }
 function quickDeck() {
   return `<div id="loadout"><div class="kitLogo">${glyph("bolt")}</div>
@@ -48,6 +67,10 @@ async function equipCV(num, job = "") {
     view === "explore" ? Object.fromEntries(new FormData($("#search"))) : null;
   try {
     await api("equipResume", { num: Number(num) });
+    if (state.profile.affinityMode && state.profile.affinityMode !== "equipped")
+      await api("filters", {
+        profile: { ...state.profile, affinityMode: "equipped" },
+      });
     await load();
     if (dialog.open) dialog.close();
     render();
@@ -73,26 +96,53 @@ function roundedCoverage(n, total) {
 }
 function comparisons(j) {
   if (j.partialIndex || (j.teaser && !j.score && j.score !== 0)) return [];
-  const keys = [
-    ...new Set([...(j.common || []), ...(j.gaps || []), ...(j.tags || [])]),
-  ];
-  if (!keys.length) return [];
-  const base = cards.find((c) => !c.num);
+  const market =
+    j.weights ||
+    [
+      ...new Set([...(j.common || []), ...(j.gaps || []), ...(j.tags || [])]),
+    ].map((k) => [k, 1]);
+  if (!market.length) return [];
+  const keys = market.map(([k]) => k),
+    total = market.reduce((v, [, w]) => v + w, 0),
+    base = cards.find((c) => !c.num);
   const score = (c) =>
-    roundedCoverage(keys.filter((k) => c.skills.has(k)).length, keys.length);
-  const original = base ? score(base) : null;
+    roundedCoverage(
+      market.reduce((v, [k, w]) => v + w * (c.quality[k] || 0), 0),
+      total * 100,
+    );
+  const count = (c) =>
+    roundedCoverage(keys.filter((k) => c.quality[k]).length, keys.length);
   return cards
     .map((c) => ({
       c,
       score: score(c),
-      delta: base ? score(c) - original : null,
-      added: keys.filter((k) => c.skills.has(k) && !base?.skills.has(k)),
-      missing: keys.filter((k) => base?.skills.has(k) && !c.skills.has(k)),
+      delta: base ? score(c) - score(base) : null,
+      terms: count(c),
+      coverageDelta: base ? count(c) - count(base) : null,
+      added: keys.filter((k) => (c.quality[k] || 0) > (base?.quality[k] || 0)),
+      missing: keys.filter(
+        (k) => (base?.quality[k] || 0) > (c.quality[k] || 0),
+      ),
     }))
-    .sort((a, b) => b.score - a.score || a.c.num - b.c.num);
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        Number(b.c.num === equipped) - Number(a.c.num === equipped) ||
+        a.c.num - b.c.num,
+    );
 }
 const diffLabel = (n) => (n == null ? "" : (n > 0 ? "+" : "") + n + " pp");
 function fitTip(j) {
+  if ((state.profile.affinityMode || "equipped") !== "equipped")
+    return cards.length > 1
+      ? btn(
+          "compare",
+          L("Compare resumes", "Comparar currículos"),
+          "file-text",
+          "text",
+          j.id,
+        )
+      : "";
   if (cards.length < 2) return "";
   const options = comparisons(j),
     best = options[0],
@@ -107,14 +157,23 @@ function comparisonUI(job) {
   if (!cards.length) return "";
   const choices = comparisons(job);
   return `<section class="panel stack compareCV"><div class="heading"><h3>${L("Resume comparison", "Comparar currículos")}</h3>${badge(choices.length + " CV")}</div>
- <small>${L("Percentage points (pp) compare term coverage with the main resume. A higher score does not predict an interview. Each comparison includes the equipped items. The selected resume is also used for new drafts.", "Pontos percentuais (pp) comparam a cobertura de termos com o currículo principal. A pontuação não prevê uma entrevista. A comparação inclui os itens equipados. O currículo escolhido também serve de base para novas versões.")}</small>
+ <small>${L("Affinity weighs terms, examples, and what appears first. Coverage counts unique terms. All rows include equipped items. Differences are in percentage points vs. main.", "Afinidade considera termos, exemplos e o que aparece primeiro. Cobertura conta os termos únicos. Todas as linhas incluem os itens equipados. Diferenças em pontos percentuais frente ao principal.")}</small>
+ ${choices.length > 1 && choices[0].score === choices.at(-1).score ? info(L("Tied on the evidence this posting asks for. Add a relevant example or try a different listing.", "Empate nos critérios deste anúncio. Inclua um exemplo relevante ou compare outra vaga.")) : ""}
  ${
    choices.length
      ? choices
          .map(
-           ({ c, score, delta, added, missing }) => `<div class="ranked">
+           ({
+             c,
+             score,
+             delta,
+             terms,
+             coverageDelta,
+             added,
+             missing,
+           }) => `<div class="ranked">
  <div><b>${esc(docTitle(c))}</b><div class="fitRail"><i style="width:${score}%"></i></div>
- <small>${added.length ? "＋ " + esc(added.join(", ")) : ""} ${missing.length ? "− " + esc(missing.join(", ")) : ""}</small></div>
+ <small>${L("Coverage", "Cobertura")} ${terms}% ${c.num && coverageDelta ? "(" + diffLabel(coverageDelta) + ")" : ""}</small> <small>${added.length ? "＋ " + esc(added.join(", ")) : ""} ${missing.length ? "− " + esc(missing.join(", ")) : ""}</small></div>
  <div class="rankScore">${score}%<small>${c.num ? diffLabel(delta) : L("Base", "Base")}</small></div>
  ${c.num === equipped ? badge(L("Active", "Ativo"), "good") : btn("switchJob", L("Use", "Usar"), "", "", c.num)}</div>`,
          )

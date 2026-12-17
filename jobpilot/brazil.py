@@ -17,6 +17,11 @@ GROUPS = {
         "afya": "Afya",
     },
     "health": {
+        "unimednacional": "Unimed Nacional",
+        "unimedpoa": "Unimed Porto Alegre",
+        "unimedcampinas": "Unimed Campinas",
+        "hospitalcare": "Hospital Care",
+        "hapvidandi": "Hapvida",
         "santacasa": "Santa Casa de Porto Alegre",
         "rededor": "Rede D'Or",
         "hospitaloswaldocruz": "Hospital Alemão Oswaldo Cruz",
@@ -44,6 +49,8 @@ GROUPS = {
         "vivara": "Vivara",
     },
     "industry": {
+        "votorantimcimentos": "Votorantim Cimentos",
+        "suzano": "Suzano",
         "ambev": "Ambev",
         "weg": "WEG",
         "unidas": "Unidas",
@@ -67,7 +74,7 @@ def page(slug, post=""):
         raise ValueError("Invalid career page.")
     url = f"https://{slug}.gupy.io/" + ("jobs/" + post if post else "")
     with urlopen(
-        Request(url, headers={"User-Agent": "JobHack/0.14.0"}), timeout=12
+        Request(url, headers={"User-Agent": "JobHack/0.15.0"}), timeout=12
     ) as response:
         raw = response.read(8_000_001)
     if len(raw) > 8_000_000:

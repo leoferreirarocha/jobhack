@@ -50,6 +50,26 @@ def clean(item, hero):
         raise ValueError("Enter a title and use HTTPS for links.")
     if card.get("due"):
         date.fromisoformat(card["due"])
+    if kind == "person":
+        history = item.get("history", [])
+        if not isinstance(history, list) or len(history) > 100:
+            raise ValueError("Check the contact log.")
+        card["history"] = []
+        for event in history:
+            if (
+                not isinstance(event, dict)
+                or event["kind"] not in ("intro", "reply", "call", "next", "closed")
+                or not isinstance(event["note"], str)
+                or len(event["note"]) > 600
+            ):
+                raise ValueError("Invalid contact entry.")
+            card["history"].append(
+                dict(
+                    kind=event["kind"],
+                    note=event["note"],
+                    day=date.fromisoformat(event["day"]).isoformat(),
+                )
+            )
     if kind == "quiz":
         options = [card[k].casefold() for k in ("answer", "b", "c")]
         if (
@@ -153,6 +173,23 @@ def action(service, data):
         hero = service.get(db, "activeClass", "")
         if op == "read":
             service.put(db, "alertsRead", int(data["n"]))
+        elif op == "log":
+            contact = next(
+                (x for x in items if x["kind"] == "person" and x["id"] == data["id"]),
+                None,
+            )
+            if not contact:
+                raise ValueError("Reopen this contact.")
+            contact.setdefault("history", []).append(
+                dict(
+                    kind=data["kind"],
+                    day=date.today().isoformat(),
+                    note=data.get("note", ""),
+                )
+            )
+            contact["due"] = data.get("due", "")
+            clean(contact, contact["hero"])
+            service.put(db, "workbench", items)
         elif op in ("save", "delete", "import"):
             if data.get("hero") != hero:
                 raise ValueError("Reopen this career.")
@@ -179,6 +216,8 @@ def action(service, data):
                     card = clean(data["card"], found["hero"] if found else hero)
                     if found:
                         card["id"] = found["id"]
+                        if card["kind"] == "person":
+                            card["history"] = found.get("history", [])
                     items.append(card)
             if len(items) > 350:
                 raise ValueError("Maximum 350 records.")

@@ -1,4 +1,4 @@
-# JobHack · 0.14.0 beta
+# JobHack · 0.15.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,12 +8,13 @@ Find jobs, build a one-page resume for a role or a single posting, and review in
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## What's new in 0.14
+## What's new in 0.15
 
-- **Career map** connects six regions to the 16 built-in career paths and custom characters. Pick a region, preview a specialty, then enter the career to switch workspaces. Finish a daily route for 35 bonus XP. No email or application is required.
-- **Equipment** lets you add a project, credential or language to one career. Confirm each entry, equip up to eight and choose a source resume from your collection. On job cards, the gear badge shows the gain in percentage points from the equipped entries alone.
-- **Resume studio** highlights the text behind each requirement, updates the comparison as you edit and suggests a next step. **Autopilot** can use this same analysis for eligible applications.
-- **Brazilian employers** groups 38 public Gupy boards by sector. **First contact** helps you research the team and write a short message. **Backup & restore** moves characters between PCs.
+- **Affinity** lets you filter and sort jobs using your main resume alone, the equipped resume with items or the best compatible version in your collection. The badge identifies the winning version for each listing.
+- **Optimizer** tests one-page drafts against a target. See which version won, which achievements it retained and which requirements still need evidence. **Craft a resume** lets you pick one source and up to eight confirmed items for a single posting.
+- **Autopilot** can use a separate entry minimum for your main resume and a final score target for the actual attachment. Existing plans keep their previous rules until you opt in.
+- **Campaign** adds four chapters with one-time XP rewards. **Market** counts missing skills and links back to openings. Contacts now include a local activity history and a next follow-up date.
+- **Brazilian employers** now includes 45 public Gupy boards. Hover or use the keyboard to see tips on tools such as the career map and 3D city. Press Escape to close a tip.
 
 ![Six regions and a career preview in the interactive map](map.png)
 
@@ -85,7 +86,26 @@ Under **PDF appearance**, choose Editorial, Classic or Minimal, then Arial, Geor
 
 ![Live one-page PDF and weighted evidence in the resume editor](evidence.png)
 
-The editor compares the source document with the current draft. A job title term weighs 5, an explicit requirement 4, an ordinary mention 2 and a preference 1. Repetition inside a job earns no extra points. For a group of openings, term weights follow posting frequency. The strongest 80 terms are considered. Recognized terms supply up to 80% of the score. The remaining 20% comes from context in achievements, projects, credentials or languages. A newly generated headline contributes nothing. Expand **How the score works** to check each line. The search list uses simpler shared-term coverage so its percentage can differ.
+The editor compares the source document with the current draft. A job title term weighs 5, an explicit requirement 4, an ordinary mention 2 and a preference 1. Repetition inside a job earns no extra points. For a group of openings, term weights follow posting frequency. The strongest 80 terms are considered. The same scoring rules apply to search and the editor. Search compares existing text. The editor measures the actual draft, which can change as the document fits on one page.
+
+| Criterion | Points per recognized term |
+| --- | ---: |
+| Present in the resume | 55 |
+| Supported by a work or project example, credential or language level | 25 |
+| In the first three examples or a documented credential or language level | 10 |
+| In the summary or first five recognized skills | 10 |
+
+The score is the weighted average across requirements. The generated headline and repeated mentions earn no extra points. Expand **How the score works** to check source excerpts. The four gauges show how much of the weighted demand meets each criterion. If a goal exceeds the share of supported requirements, the editor shows the gap. Text parsing can miss context or negation. Always review the examples.
+
+### Choose an optimization strategy
+
+Open **Optimizer** in search or the studio. Set a target from 1 to 100% (initially 85%). A manual draft remains available below target.
+
+![Local optimizer with the target set to 94 percent](optimizer.png)
+
+**Automatic** shortlists up to six distinct sources, including the main resume. The name and main email, when present, must match. Sources with more supported requirements rank first. Each gets a standard draft and a focused alternative if needed. **Maximum focus** compares both edits even after reaching the target. Focused editing can shorten a summary, promote a relevant project and remove repetitive bullet points while keeping achievements with their original employer. JobHack keeps the highest-scoring valid page. Open the trial list for the actual scores.
+
+**Equipped only** uses the selected source with the same fallback. **Standard edit** makes a single lighter pass. Use **Craft a resume** in a listing to override equipment for just that draft. None of these actions changes the main resume or an approved plan.
 
 JobHack selects existing achievements and ranks bullet points within their original roles. It uses local rules and a bilingual vocabulary. It does not translate the original resume, verify credentials or infer years of experience. Check that every statement is accurate. Keyword overlap measures shared terms. It cannot predict hiring probability. The PDF check verifies one page and readable text in order using a local parser. No check can guarantee acceptance by every applicant tracking system.
 
@@ -103,9 +123,9 @@ Open **Collection** from search, your profile or the resume editor. The main res
 
 ![Main resume and two collected versions on a sample profile](collection.png)
 
-Use **Search with** to change the document used for ranking and new drafts. The choice survives a restart. **Compare resumes** ranks your documents against a single posting. The bars measure the share of recognized job terms present in each resume. The comparison shows terms gained and lost relative to your main document. A suggested switch shows the gain over your current choice. A generated target headline alone cannot earn a match.
+Use **Search with** to equip one document. Open **Affinity** for the main-only or best-in-collection modes and a minimum percentage. A positive minimum hides unscored listings. The choice survives a restart. **Compare resumes** ranks your documents against a single posting. The bars show affinity with the same equipped items applied to each document. A separate coverage percentage counts unique terms. The comparison shows where evidence got stronger or weaker relative to your main document. A suggested switch shows the gain over your current choice. A generated target headline alone cannot earn a match.
 
-For example, in the fictional profile below, a manual edit documents experience with a sixth tool. Coverage moves from 83% to 100%, a gain of 17 percentage points. Reformatting the same evidence can leave a score unchanged. This score cannot predict a hiring decision. Always verify the experience before applying.
+In this fictional profile, a focused draft improves affinity from 85% to 87% with the same 83% coverage. An edit documenting experience with a sixth tool raises affinity to 94% and coverage to 100%. Reformatting the same evidence can leave a score unchanged. This score cannot predict a hiring decision. Always verify the experience before applying.
 
 ![A comparison showing an extra term and a 17 percentage point difference](comparison.png)
 
@@ -118,7 +138,7 @@ Use **Equipped PDF** inside the job to download a chosen version. Equipping a do
 3. **Save locally** is optional. It stores answers without encryption in that browser profile. To remove them use **Erase** in the extension. Resetting the desktop app leaves this separate browser data in place.
 4. On a trusted HTTPS form, select **Scan this page**. Review the domain, labels and values. Check the fields you want and choose **Fill selected fields**. The site can read those values as soon as they are filled. Attach the correct PDF and review the application yourself before submitting.
 
-The extension uses [temporary access to the current tab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It recognizes common Portuguese and English labels for basic contact details, profile links and a professional summary in visible, empty text fields. Embedded frames, unusual controls, file attachments, declarations and submission remain manual.
+The extension uses [temporary access to the current tab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It recognizes common Portuguese and English labels for basic contact details, state, area, school, profile links and a professional summary in visible, empty text fields. Embedded frames, unusual controls, file attachments, declarations and submission remain manual.
 
 ## Find game jobs
 
@@ -136,7 +156,7 @@ The game search stores additional listings on this device without changing the c
 
 ## Search and track
 
-**Job sources → Browse sources** offers 165 sources across Gupy, Greenhouse, Lever, Ashby, Workable, public GitHub communities, studio sites and RSS/Atom feeds. Filter by name, region, games or provider. You can also add individual boards using Gupy, Greenhouse, Lever, Ashby and Workable identifiers. For example, use `linear` for jobs.ashbyhq.com/linear. Connect only sources you need. Public feeds can change, rate-limit or close. Failed refreshes flag cached listings as stale. Existing profiles can add new boards from this catalog.
+**Job sources → Browse sources** offers 172 sources across Gupy, Greenhouse, Lever, Ashby, Workable, public GitHub communities, studio sites and RSS/Atom feeds. Filter by name, region, games or provider. You can also add individual boards using Gupy, Greenhouse, Lever, Ashby and Workable identifiers. For example, use `linear` for jobs.ashbyhq.com/linear. Connect only sources you need. Public feeds can change, rate-limit or close. Failed refreshes flag cached listings as stale. Existing profiles can add new boards from this catalog.
 
 Search titles are alternatives separated by commas. **Require all** applies to the full posting. City searches can include remote work in Brazil unless restricted. Salary filters are designed for monthly fixed pay quoted in Brazilian reais. Unclear periods, currencies and contracts require verification. **My jobs** tracks stage, notes and follow-up dates. **Reports** retains the last 50 runs. Use the original posting to confirm requirements and availability.
 
@@ -146,7 +166,7 @@ Search titles are alternatives separated by commas. **Require all** applies to t
 
 - Save distinct searches such as Game Designer and Software Engineer. Opening a saved search changes the current filters. The scheduled plan only changes when you save it in Autopilot.
 - Enable **Include related English and Portuguese titles** for selected role families. For instance, Game Designer can match Designer de Jogos. The app shows the alternative phrase. Specific titles that include a stack or seniority are not expanded automatically.
-- **Found today** means first seen on this computer today. The separate posting date filter excludes jobs with unknown dates. You can also exclude companies, hide tracked jobs and set a minimum percentage of common terms.
+- **Found today** means first seen on this computer today. The separate posting date filter excludes jobs with unknown dates. You can also exclude companies, hide tracked jobs and set a minimum affinity.
 - Open a job and choose **Compare resume and job excerpts** to inspect the context for each term. Review possible negations and qualifications. **Check resume before applying** tests the PDF and shows what the local parser extracted. It can also flag repeated bullets, missing contact details and long passages.
 - Use **Track** to set a follow-up date. **Follow-ups due** shows open tasks for today and earlier dates.
 
@@ -170,9 +190,13 @@ For a batch, enable and authorize the plan, use manual frequency if you want to 
 
 **Prepare a set of PDFs** creates up to five local drafts from your current equipment. It works with sending disabled. This is useful for preparing manual applications to portals.
 
-**Use the final PDF and its evidence for screening** is optional and takes precedence over both older attachment options. Saving the plan captures the source revision, confirmed equipped entries and style. Later changes to your equipment only affect the plan when you save it again. The pilot keeps the role, location, salary, source, email and domain rules. It applies the minimum match and plan thresholds to the tailored document, requires two distinct matches and at least one with supporting context, and verifies that one readable page can be exported. Review a simulation and the attachment preview before authorizing delivery.
+**Optimize each application** adds two separate checks. First, JobHack tests only the main resume against a minimum (initially 25%). Eligible email listings above or at this minimum can use the selected versions and confirmed items. The winning one-page PDF must reach the plan target, have two distinct matches and include at least one contextual example. Below-target results stay in review. A search minimum does not override these two checks. Pay, location, source, delivery and contact rules still apply.
 
-With this option off, the scheduled attachment uses the saved base and plan. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
+The plan captures the main resume, up to 100 explicitly selected revisions, equipment, filters and style. Only the top six distinct sources including the main resume reach PDF testing. Additions to your collection stay outside the authorization until you select them and save again. Removing an approved version pauses sending. Simulate first and check previews. No plan sends portal applications.
+
+With optimization off, **Use the final PDF and its evidence for screening** is optional and takes precedence over both older attachment options. Saving the plan captures the source revision, confirmed equipped entries and style. Later changes to your equipment only affect the plan when you save it again. The pilot keeps the role, location, salary, source, email and domain rules. It applies the minimum match and plan thresholds to the tailored document, requires two distinct matches and at least one with supporting context, and verifies that one readable page can be exported. Review a simulation and the attachment preview before authorizing delivery.
+
+With both screening options off, the scheduled attachment uses the saved base and plan. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
 
 Automatic applications require separate authorization and a clear instruction to send a resume by email to one allowed domain. Forms and special instructions require manual review. Inspect the preview before authorizing. Enabling **Tailor a one-page PDF for each application** takes priority over bullet reordering. Saving a resume or connecting sources pauses automatic applications until you authorize them again. An accepted SMTP request does not prove receipt or review.
 

@@ -24,6 +24,9 @@ from . import (
     brazil,
     fit,
     workkit,
+    optimizer,
+    searchlab,
+    campaign,
 )
 from .discovery import evidence
 from .onepage import tailor, TOO_LONG, MISSING, audit
@@ -182,6 +185,7 @@ class Service:
                 progress=progress.status(db),
                 roster=paths.view(self, db),
                 kit=workkit.records(self, db),
+                optimization=self.get(db, "optimization", optimizer.DEFAULT),
                 tools=toolkit.view(self, db),
                 alerts=radar.recent(db),
                 catalog=DEFAULT_BOARDS | CATALOG,
@@ -256,16 +260,32 @@ class Service:
             )
             for r in rows
         ]
-        filters = {} if tracked else profile
+        filters = (
+            {"affinityMode": profile.get("affinityMode", "equipped")}
+            if tracked
+            else profile
+        )
         base = self.get(db, "resume", "")
         if approved is not None:
             extra = terms(filters.get("extra", ""))
+            if "pool" in approved:
+                return searchlab.pilot_search(jobs, filters, approved, extra)
             collected = workkit.search_terms(approved["items"], approved["text"], extra)
             return find(
                 jobs, filters | dict(minMatch=""), approved["text"], known=collected
             )
         if version is None:
             return find(jobs, filters, base)
+        if profile.get("affinityMode") or profile.get("signals"):
+            return searchlab.search(
+                self,
+                db,
+                jobs,
+                filters,
+                version,
+                gaming,
+                terms(profile.get("extra", "")),
+            )
         if version:
             v = archive.lookup(db, version)
             body = career.facts(v["body"], v["title"])
@@ -287,6 +307,15 @@ class Service:
         return result
 
     def action(self, cmd, data):
+        if cmd == "chapter":
+            with self.connection() as db:
+                campaign.claim(db, int(data["number"]))
+                return dict(progress=progress.status(db), roster=paths.view(self, db))
+        if cmd == "optimization":
+            with self.connection() as db:
+                settings = optimizer.options(data)
+                self.put(db, "optimization", settings)
+                return settings
         if cmd == "contactFacts":
             with self.connection() as db:
                 job = self.job(db, data["id"])
@@ -349,19 +378,7 @@ class Service:
                         archive.lookup(db, number)
                     self.put(db, "equipped", number)
                     return {}
-                return {
-                    "gearKeys": sorted(
-                        workkit.item_terms(
-                            workkit.equipped(self, db),
-                            terms(self.get(db, "profile", {}).get("extra", "")),
-                        )
-                    ),
-                    "cards": career.deck(
-                        db,
-                        self.get(db, "resume", ""),
-                        terms(self.get(db, "profile", {}).get("extra", "")),
-                    ),
-                }
+                return searchlab.deck(self, db)
 
         if cmd in ("versions", "version", "archivePdf", "forgetVersion", "saveVersion"):
             with self.connection() as db:
@@ -369,11 +386,20 @@ class Service:
                     return archive.listing(db, data)
                 if cmd == "forgetVersion":
                     db.execute("PRAGMA secure_delete=ON")
-                    if self.get(db, "approvedKit", {}).get("version") == int(
-                        data["num"]
-                    ):
+                    approved = self.get(db, "approvedKit", {})
+                    if int(data["num"]) in [
+                        approved.get("version"),
+                        *(d["version"] for d in approved.get("pool", [])),
+                    ]:
                         plan = self.get(db, "plan", DEFAULT_PLAN.copy())
-                        self.put(db, "plan", plan | dict(send=False, smart=False))
+                        self.put(
+                            db,
+                            "plan",
+                            plan
+                            | dict(
+                                send=False, smart=False, optimizer=False, approvedIds=[]
+                            ),
+                        )
                         self.put(db, "approvedKit", {})
                     db.execute("DELETE FROM versions WHERE num=?", (int(data["num"]),))
                     if self.get(db, "equipped", 0) == int(data["num"]):
@@ -511,7 +537,10 @@ class Service:
                     spec = self.get(db, "approvedKit", {})
                     if not spec:
                         raise ValueError("Save the plan again.")
-                    preview, final = fit.prepare(job, plan, spec, terms(extra))
+                    preview, final, reason = optimizer.prepare(
+                        job, plan, spec, terms(extra), preview=True
+                    )
+                    preview["screening"] = reason
                     return preview | dict(
                         style=plan.get("style"),
                         message=delivery.message_for(
@@ -538,7 +567,11 @@ class Service:
                     target = job["title"]
                     sample = 1
                 else:
-                    result = self.search(db, profile, version=material["version"])
+                    result = self.search(
+                        db,
+                        {"affinityMode": "equipped", **profile},
+                        version=material["version"],
+                    )
                     sample = sum(not r.get("partialIndex") for r in result["items"])
                     if not sample:
                         raise ValueError("No matching jobs. Adjust your filters.")
@@ -546,13 +579,16 @@ class Service:
                     roles = terms(profile["roles"])
                     target = roles[0] if roles else ""
                 style = progress.options(self.get(db, "settings", {}))["style"]
-                out = fit.generate(
+                out = optimizer.manual(
+                    self,
+                    db,
                     material,
                     target,
                     market,
                     self.get(db, "language", "en"),
                     style,
                     extra,
+                    data.get("recipe"),
                 )
                 progress.award(db, "draft")
                 source = job if data.get("id") else career.role_job(target)
@@ -648,6 +684,7 @@ class Service:
                 plan = self.get(db, "plan", DEFAULT_PLAN.copy())
                 plan["send"] = False
                 plan["smart"] = False
+                plan.update(optimizer=False, approvedIds=[])
                 self.put(db, "plan", plan)
             if cmd in {"catalog", "board"}:
                 current_plan = self.get(db, "plan", DEFAULT_PLAN.copy())
@@ -711,9 +748,12 @@ class Service:
                     self.put(db, "secret", "")
                 plan["smart"] = data.get("smart") is True
                 approved = {}
+                if data.get("optimizer") is True:
+                    approved = optimizer.snapshot(self, db, data, plan)
                 if plan["smart"]:
                     plan["tailored"] = True
-                    approved = workkit.material(self, db)
+                    if not approved:
+                        approved = workkit.material(self, db)
                     if not approved["text"].strip():
                         raise ValueError("Add a resume first.")
                     plan["sourceVersion"] = approved["version"]
@@ -894,7 +934,10 @@ class Service:
                     db, "profile", DEFAULT_FILTERS
                 )
                 if mode == "sync":
-                    profile = self.get(db, "profile", DEFAULT_FILTERS)
+                    profile = {
+                        "affinityMode": "equipped",
+                        **self.get(db, "profile", DEFAULT_FILTERS),
+                    }
                 secret = self.get(db, "secret")
                 resume = self.get(db, "resume", "")
                 approved = (
@@ -969,18 +1012,23 @@ class Service:
                     and job.get("recipient")
                     and not job.get("stale")
                     and not job.get("teaser")
+                    and not job.get("partialIndex")
                     and job.get("source") != "manual"
                 ):
                     try:
-                        prepared, job = fit.prepare(
+                        prepared, job, failure = optimizer.prepare(
                             job, plan, approved, terms(profile.get("extra", ""))
                         )
-                        if job["score"] is None or job["score"] < int(
-                            profile.get("minMatch") or 0
-                        ):
-                            failure = "Cobertura abaixo do mínimo ou indisponível"
-                        elif not job["proofCount"]:
-                            failure = "Confirm a supporting example in the final PDF."
+                        if not failure:
+                            if job["score"] is None or (
+                                not plan.get("optimizer")
+                                and job["score"] < int(profile.get("minMatch") or 0)
+                            ):
+                                failure = "Cobertura abaixo do mínimo ou indisponível"
+                            elif not job.get("proofCount"):
+                                failure = (
+                                    "Confirm a supporting example in the final PDF."
+                                )
                     except ValueError:
                         failure = "Review the tailored PDF before sending."
                 elif (
@@ -1009,6 +1057,7 @@ class Service:
                             ticket=ticket if not reason else "",
                             score=job["score"],
                             analysis=fit.brief(prepared),
+                            baseScore=job.get("baseScore"),
                         )
                     )
                     continue
@@ -1092,6 +1141,7 @@ class Service:
                         reason=reason,
                         score=job["score"],
                         analysis=fit.brief(prepared),
+                        baseScore=job.get("baseScore"),
                         url=job["url"],
                         recipient=job["recipient"],
                     )

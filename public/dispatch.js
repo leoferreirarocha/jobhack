@@ -73,7 +73,7 @@ function drawQueue() {
      .map(
        (
          r,
-       ) => `<div class="panel stack"><b>${esc(r.title)}</b><small>${esc(r.company)} · ${r.analysis ? displayScore(r.analysis.before) + " → " + displayScore(r.score) + " · " + r.analysis.proof + " " + L("with context", "com contexto") : displayScore(r.score)}</small>
+       ) => `<div class="panel stack"><b>${esc(r.title)}</b><small>${esc(r.company)} · ${r.analysis?.goal ? esc(sourceName(r.analysis.selected)) + " · " + L("Main", "Principal") + " " + displayScore(r.analysis.base) + " · " + L("Goal", "Meta") + " " + r.analysis.goal + "% · " : ""}${r.analysis ? displayScore(r.analysis.before) + " → " + displayScore(r.score) + " · " + r.analysis.proof + " " + L("with context", "com contexto") : displayScore(r.score)}</small>
  ${r.reason ? info(labelOf(r.reason)) : q.enabled ? check("ticket", r.recipient, q.chosen.has(r.ticket), r.ticket) : `<span>${esc(r.recipient)}</span>`}
  <div class="actions">${r.url ? link(r.url, t("View original")) : ""}${state.resume && r.reason === "Portal ou instruções manuais" ? btn("pick", t("Tailor resume"), "file-text", "primary", r.id) : ""}${state.resume ? btn("preview", t("Current preview"), "file-text", "", r.id) : ""}${btn("versions", L("History", "Histórico"), "book-open", "", r.id)}</div></div>`,
      )

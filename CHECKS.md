@@ -1,6 +1,12 @@
-# 0.14.0 beta · Release checks
+# 0.15.0 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Affinity and optimization
+
+Run `python -m unittest tests.test_optimizer` to check negative phrases, title exclusion, leading skill positions, two resumes with identical terms but different evidence, focused cuts, the three search modes, duplicate sources, one-page output, per-job selection, frozen approvals and both score gates. A fake transport verifies the attachment for each of two different jobs. Tests also cover one-time recipes, chapter rewards and contact history.
+
+In the browser suite, check hover and keyboard help, the filtered empty state, the optimizer, different coverage and affinity deltas, crafted drafts, plan persistence, chapter claims and the contact timeline. Run `python tests/check_fill.py` in the Playwright environment to exercise the unpacked extension on a local fixture. No external form is submitted.
 
 ## Career map, resumes and delivery
 

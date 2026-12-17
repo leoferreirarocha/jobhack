@@ -31,7 +31,7 @@ async function switchLanguage() {
 function resumePanel() {
   return `<section class="studio panel"><div><span class="eyebrow">${L("RESUME STUDIO", "ESTÚDIO DE CURRÍCULO")} · A4</span><h2>${L("One page, tailored to your next role", "Uma página para o seu próximo cargo")}</h2>
   <p>${L("Choose a posting or use the most frequent requirements in your search. Review the edits before exporting.", "Escolha uma vaga ou use os requisitos mais frequentes da busca. Revise as alterações antes de exportar.")}</p>
-  <div class="actions">${state.resume ? btn("fitCV", L("Create a version", "Criar versão"), "sparkles", "primary") : info(L("Start by saving your resume below.", "Comece salvando o currículo abaixo."))}${btn("manual", t("Paste listing"), "plus")}${btn("lab-kit", L("Equipment", "Equipamento"), "star")}</div></div>
+  <div class="actions">${state.resume ? btn("fitCV", L("Create a version", "Criar versão"), "sparkles", "primary") : info(L("Start by saving your resume below.", "Comece salvando o currículo abaixo."))}${btn("manual", t("Paste listing"), "plus")}${btn("lab-kit", L("Equipment", "Equipamento"), "star")}${btn("opt-open", L("Optimizer", "Otimizador"), "sparkles")}</div></div>
   <div aria-hidden="true" class="paper"><b></b><i></i><i></i><b></b><i></i><i></i><i></i><b></b><i></i><i></i></div></section>`;
 }
 function resumeOptions() {
@@ -62,7 +62,7 @@ function resumeOptions() {
   box.oninput = show;
   show();
 }
-async function adapt(area) {
+async function adapt(area, recipe = null) {
   if (!state.resume) return navigate("cv");
   if (area && !state.profile.roles)
     return modal(
@@ -70,7 +70,14 @@ async function adapt(area) {
       btn("nav", t("Find jobs"), "search", "primary", "explore"),
     );
   await saveStyle;
-  const d = await api("draft", area ? {} : { id: activeJob.id });
+  const trigger = dialog.querySelector("button:disabled");
+  if (trigger) trigger.setAttribute("aria-busy", "true");
+  let d;
+  try {
+    d = await api("draft", area ? {} : { id: activeJob.id, recipe });
+  } finally {
+    trigger?.removeAttribute("aria-busy");
+  }
   await refreshDeck();
   editorDraft(
     d,
@@ -168,7 +175,7 @@ function outreach() {
  <p>${L("We look for public recruiting addresses in matching listings and on the same employer board. Review each source. Introductions use separate emails without attachments.", "Buscamos endereços públicos de recrutamento nas vagas compatíveis e no painel da mesma empresa. Confira cada fonte. As apresentações usam e-mails individuais, sem anexos.")}</p>
  ${info(L("Save SMTP settings and allowed domains in Autopilot. Automatic applications can stay off. Requires at least two shared terms.", "Salve SMTP e domínios autorizados em Piloto automático. As candidaturas automáticas podem ficar desligadas. Exige pelo menos dois termos em comum."))}
  <div class="actions">${btn("nav", t("Autopilot"), "settings", "", "auto")}${btn("prospect", L("Find contacts", "Buscar contatos"), "search")}</div>
- <small>${L("Minimum match", "Cobertura mínima")} ${state.plan.threshold}% · ${L("Daily outreach cap", "Limite diário de contatos")} ${Math.min(10, state.plan.cap)}</small></section><div class="stack" id="prospects">${L("Looking for contacts…", "Buscando contatos…")}</div>
+ <small>${L("Minimum match", "Cobertura mínima")} ${state.plan.threshold}% · ${L("Daily outreach cap", "Limite diário de contatos")} ${Math.min(10, state.plan.cap)}</small></section>${contactOverview(toolCards("person"))}<div class="stack" id="prospects">${L("Looking for contacts…", "Buscando contatos…")}</div>
  <section class="panel"><h3>${L("Outreach history", "Histórico de contatos")}</h3>${state.introductions.map((r) => `<p>${esc(r.company)} · ${esc(r.address)} · ${stamp(r.at)} · ${esc(labelOf(r.status))}</p>`).join("") || "—"}</section></div>`;
 }
 async function prospect() {

@@ -1,8 +1,8 @@
 function filterAdditions(p) {
   return `<div class="grid">
  <label>${L("Posting date", "Data da publicação")}<select name="days">${["", 1, 3, 7, 14, 30, 90].map((d) => `<option value="${d}" ${Number(d) === Number(p.days || 0) ? "selected" : ""}>${d ? (d === 1 ? L("Today", "Hoje") : L("Last " + d + " days", "Últimos " + d + " dias")) : L("Any date", "Qualquer data")}</option>`).join("")}</select></label>
- ${input(L("Minimum keyword match (%)", "Cobertura mínima de termos (%)"), "minMatch", p.minMatch || "", "0", "number", 'min="0" max="100"')}
  </div>
+ ${affinityFilters(p)}
  ${input(L("Exclude companies (comma-separated)", "Excluir empresas (separadas por vírgula)"), "companies", p.companies || "")}
  ${check("equivalent", L("Include related English and Portuguese titles", "Incluir cargos equivalentes em português e inglês"), p.equivalent)}
  ${check("newOnly", L("Only jobs discovered today", "Somente vagas descobertas hoje"), p.newOnly)}

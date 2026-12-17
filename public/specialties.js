@@ -345,7 +345,14 @@ const learned = () =>
     (k) => k.startsWith("node_") || k.startsWith("path_"),
   ).length;
 const growth = () =>
-  Math.min(4, Math.floor(state.progress.xp / 175) + Math.floor(learned() / 3));
+  Math.min(
+    4,
+    Math.floor(state.progress.xp / 175) +
+      Math.floor(learned() / 3) +
+      Math.floor(
+        (state.progress.chapters?.filter((c) => c.claimed).length || 0) / 2,
+      ),
+  );
 function trainingBar() {
   return `<div class="dojoBar">${btn("tree", L("Skill tree", "Habilidades") + " · " + completedNodes() + "/9", "star")}${btn("week", L("Weekly", "Semanais"), "calendar-days")}${btn("levels", L("Bosses", "Chefes"), "trophy")}</div>`;
 }

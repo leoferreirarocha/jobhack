@@ -12,7 +12,7 @@ async function smartPreview(id) {
   const sample = await api("preview", { id });
   modal(
     t("Preview with current settings"),
-    `<div class="stack workbench">${sample.analysis ? fitDisplay(sample.analysis) : ""}<div class="info pre">${esc(sample.message)}</div>
+    `<div class="stack workbench">${sample.screening ? info(labelOf(sample.screening)) : ""}${sample.analysis ? fitDisplay(sample.analysis) : ""}<div class="info pre">${esc(sample.message)}</div>
  ${splitEditor(`<label>${t("Resume the plan would use")}<textarea id="draft" data-version-job="${esc(id)}" data-style="${esc(JSON.stringify(sample.style || {}))}" readonly rows="14">${esc(sample.text)}</textarea></label>`, "draft")}
  <div class="actions">${btn("pdf", t("Download PDF"), "download", "primary")}${btn("queue", L("Review queue", "Revisar fila"), "arrow-left")}</div></div>`,
   );

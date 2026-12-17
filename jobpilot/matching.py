@@ -294,7 +294,7 @@ def suggestions(result):
     ]
 
 
-def find(jobs, profile, resume, *, known=None, gaming=False):
+def find(jobs, profile, resume, *, known=None, gaming=False, ranker=None):
     roles, omit, places, extra = [
         terms(profile.get(k, "")) for k in ("roles", "omit", "place", "extra")
     ]
@@ -416,6 +416,8 @@ def find(jobs, profile, resume, *, known=None, gaming=False):
             and not (job.get("teaser") and not job["text"])
             else None,
         )
+        if ranker:
+            ranker(job, info)
         if threshold and (info["score"] is None or info["score"] < threshold):
             continue
         seen.add(key)
@@ -427,6 +429,8 @@ def find(jobs, profile, resume, *, known=None, gaming=False):
     def relevance(item):
         # Smooth tiny samples so a single incidental match cannot dominate the list.
         coverage = len(item["common"]) / (len(item["common"]) + len(item["gaps"]) + 4)
+        if ranker:
+            coverage = (item["score"] or 0) / 100
         age = item["age"]
         # Keep older evidence available. A seven-day posting gets a modest advantage.
         decay = 1.0 if age is None else 1.0 + 0.12 / (1 + age / 7)

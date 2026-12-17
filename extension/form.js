@@ -15,20 +15,28 @@ function applicationFields(expected = null, picks = null) {
       .replace(/\s+/g, " ")
       .trim();
   const aliases = {
-    full: "name|full name|legal name|nome|nome completo|your name|candidate name|applicant name",
-    first: "first name|given name|primeiro nome|your first name|firstname",
-    last: "last name|family name|surname|sobrenome|lastname",
+    full: "name|full name|nome|nome completo|your name|candidate name|applicant name",
+    first:
+      "first name|given name|primeiro nome|nome proprio|candidate first name|your first name|firstname",
+    last: "last name|family name|surname|candidate last name|sobrenome|lastname",
     email:
       "email|e mail|email address|endereco de e mail|contact email|seu email|your email",
     phone:
       "phone|phone number|mobile|mobile phone|mobile number|telefone|telefone celular|celular|whatsapp",
-    city: "city|current city|cidade|cidade atual|cidade de residencia",
+    city: "city|current city|cidade|cidade atual|cidade de residencia|localidade cidade|city of residence|location city|municipio",
+    region:
+      "state|region|province|estado|uf|estado de residencia|state province|state region",
+    school:
+      "school|school name|university|university name|institution|institution name|universidade|instituicao de ensino|faculdade|nome da instituicao|college university",
+    field:
+      "field of study|area of study|major|degree subject|area de estudo|curso|area de formacao|nome do curso",
     country: "country|pais|country of residence|pais de residencia",
     linkedin:
-      "linkedin|linkedin url|linkedin profile|linkedin profile url|perfil linkedin|link do linkedin",
-    github: "github|github url|github profile|perfil github",
+      "linkedin|linkedin url|linkedin profile|linkedin profile url|perfil linkedin|link do linkedin|urls linkedin|linkedin profile link|linkedin public profile url|perfil do linkedin",
+    github:
+      "github|github url|github profile|perfil github|urls github|github profile url|link github",
     portfolio:
-      "portfolio|portfolio link|website|personal website|portfolio url|site pessoal",
+      "portfolio|portfolio link|website|personal website|urls portfolio|link do portfolio|site portfolio|portfolio url|site pessoal",
     pitch:
       "cover letter|carta de apresentacao|professional summary|resumo profissional|fale sobre voce|tell us about yourself|bio",
   };
@@ -52,6 +60,11 @@ function applicationFields(expected = null, picks = null) {
     const label = (
       el.labels?.[0]?.innerText ||
       el.getAttribute("aria-label") ||
+      (el.getAttribute("aria-labelledby") || "")
+        .split(/\s+/)
+        .map((id) => document.getElementById(id)?.innerText || "")
+        .join(" ")
+        .trim() ||
       el.placeholder ||
       el.name ||
       el.id ||
@@ -59,10 +72,14 @@ function applicationFields(expected = null, picks = null) {
     )
       .trim()
       .slice(0, 110);
-    const key = norm(label).replace(
-      / (required|obrigatorio|obrigatoria|optional|opcional)$/,
-      "",
-    );
+    const key = norm(
+      label
+        .replace(/([a-z])([A-Z])/g, "$1 $2")
+        .replace(/^(?:candidate|applicant|application)[_.\[]/i, ""),
+    )
+      .replace(/\blinked in\b/g, "linkedin")
+      .replace(/\bgit hub\b/g, "github")
+      .replace(/ (required|obrigatorio|obrigatoria|optional|opcional)$/, "");
     const kind = Object.keys(aliases).find((k) =>
       aliases[k].split("|").includes(key),
     );

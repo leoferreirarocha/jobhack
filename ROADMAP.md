@@ -1,13 +1,13 @@
 # JobHack roadmap
 
-## 0.14 beta
+## 0.15 beta
 
-The career map, equipment, encrypted saves, Gupy employer pages and evidence checks are available. See [Modules](MODULES.md) for the extension points.
+The optimizer, affinity filters, approved per-job resume selection, campaign, market gaps and contact history are available. See [Modules](MODULES.md) for the extension points.
 
 Next priorities for a solo maintainer
 
 1. Establish a small public set of fictional resumes across occupations. Test one-page readability, dates, omissions, skill-level qualifiers and unsupported claims with every release.
-2. Measure unique open roles by sector and state. Test the public employer adapters against layout changes. Add explicit reasons for remote eligibility and compare a shortlist of alternative resumes before the pilot runs.
+2. Measure unique open roles by sector and state. Test the public employer adapters against layout changes. Add explicit reasons for remote eligibility and measure scoring speed on larger collections.
 3. Add more scenarios per skill, schedule delayed reviews and test whether practice transfers to a new task. Ask practitioners in each field to review ambiguous choices.
 4. Offer an optional digest of changes and follow-ups, scoped per character. Add more languages through separate content packs.
 5. Keep contribution exchange file-based until a hosted service can support abuse reporting, verification, account deletion and moderation.

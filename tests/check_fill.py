@@ -28,7 +28,7 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
         page.route(
             "https://application.example.org/**",
             lambda r: r.fulfill(
-                content_type="text/html",
+                content_type="text/html; charset=utf-8",
                 body="""
         <form onsubmit="window.submitted=true;return false">
         <label>Nome completo *<input id="n"></label>
@@ -37,6 +37,11 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
         <label>Telefone<input type="tel" id="phone"></label>
         <label>GitHub<input id="gh"></label>
         <label>Professional summary<textarea id="bio"></textarea></label>
+        <span id="schoolName">Instituição de ensino</span>
+        <input id="edu" aria-labelledby="schoolName">
+        <input id="urls" name="urls[LinkedIn]">
+        <input id="region" name="candidate_state">
+        <label>Área de formação<input id="major"></label>
         <label hidden>Email<input></label>
         <label>Consent<input type="checkbox"></label>
         <label>Salary<input></label><label>Password<input type="hidden"></label>
@@ -73,6 +78,10 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
             "github": "https://example.org/demo",
             "pitch": "Fictional summary",
             "city": "New city",
+            "region": "Example state",
+            "school": "Example College",
+            "field": "Design",
+            "linkedin": "https://example.org/sample",
         }.items():
             pop.fill("#value-" + k, value)
         pop.click("#save")
@@ -81,21 +90,25 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
         pop.wait_for_timeout(250)
         print(pop.locator("#notice").inner_text())
         pop.wait_for_selector("#rows input")
-        assert pop.locator("#rows input").count() == 5
+        assert pop.locator("#rows input").count() == 9
         assert pop.locator("#rows input:checked").count() == 0
         assert page.input_value("#n") == ""
-        for i in [0, 1, 2, 4]:
+        for i in [0, 1, 2, 4, 5, 6, 7, 8]:
             pop.locator("#rows input").nth(i).check()
         page.evaluate("document.querySelector('#phone').value='Typed after review'")
         page.bring_to_front()
         pop.evaluate("document.querySelector('#fill').click()")
-        pop.wait_for_selector("#notice:has-text('3 / 4')")
+        pop.wait_for_selector("#notice:has-text('7 / 8')")
         assert page.input_value("#n") == "Sample Example"
         assert page.input_value("#em") == "test@example.org"
         assert page.input_value("#filled") == "Already here"
         assert page.input_value("#phone") == "Typed after review"
         assert page.input_value("#bio") == "Fictional summary"
         assert page.input_value("#gh") == ""
+        assert page.input_value("#region") == "Example state"
+        assert page.input_value("#edu") == "Example College"
+        assert page.input_value("#major") == "Design"
+        assert page.input_value("#urls") == "https://example.org/sample"
         assert not page.evaluate("!!window.submitted")
         assert not page.locator("input[type=checkbox]").is_checked()
         print("Extension fixture passed, no form submitted.")

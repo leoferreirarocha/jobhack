@@ -17,6 +17,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from .matching import ALIASES, fold, skills
 from .proof import ACTION, SPECIFIC
+from .focus import focus_sections, focus_examples
 from .structure import clean_title, parse, preferences, section_name
 
 HEADINGS = {
@@ -263,12 +264,12 @@ def positive(resume, keys=()):
     return result
 
 
-def tailor(resume, target, market, lang="en", style=None):
+def tailor(resume, target, market, lang="en", style=None, *, focused=False):
     with LOCK:
-        return _tailor(resume, target, market, lang, preferences(style))
+        return _tailor(resume, target, market, lang, preferences(style), focused)
 
 
-def _tailor(resume, target, market, lang, style):
+def _tailor(resume, target, market, lang, style, focused):
     lines = lines_of(resume)
     if len(lines) == 1 and len(lines[0]) > 90:
         raise ValueError(
@@ -334,7 +335,7 @@ def _tailor(resume, target, market, lang, style):
         phrases = [p.strip(" -") for p in re.split(r"[,|;•\n]", inventory)]
         fragments = {p: set(positive(p, weights)) for p in phrases if 1 < len(p) <= 42}
         for k in dict.fromkeys(ranked):
-            if k in language_keys:
+            if k in language_keys or (focused and len(order) >= 4 and k not in weights):
                 continue
             original = next(
                 (p for p, keys in fragments.items() if keys == {k}), pool[k]
@@ -343,7 +344,7 @@ def _tailor(resume, target, market, lang, style):
                 labels.append(original)
             if len(labels) == 14:
                 break
-        for phrase in fragments:
+        for phrase in () if focused and len(order) >= 4 else fragments:
             if len(labels) >= 14:
                 break
             if (
@@ -369,6 +370,8 @@ def _tailor(resume, target, market, lang, style):
             sections.insert(
                 pos, (section_name("skills", pt), "skills", [" | ".join(labels)])
             )
+    if focused and matches:
+        sections = focus_sections(sections, weights, positive)
     # Each group owns its role heading. A selected bullet always brings its context.
     groups = []
     for index, (name, kind, body) in enumerate(sections):
@@ -439,11 +442,14 @@ def _tailor(resume, target, market, lang, style):
             + 0.22 * bool(ACTION.search(fold(line)))
         )
 
-    candidates = []
-    for idx, g in enumerate(groups):
+    for g in groups:
         g["bullets"] = list(
             dict.fromkeys(sorted(g["bullets"], key=score, reverse=True))
         )
+    if matches:
+        focus_examples(groups, terms_on_line, weights, focused)
+    candidates = []
+    for idx, g in enumerate(groups):
         priority = {
             "experience": 4,
             "projects": 3,

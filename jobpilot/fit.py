@@ -1,7 +1,8 @@
 """Transparent job-specific priorities and evidence checks shared by drafts and mail."""
 
 import re
-from . import workkit
+from collections import Counter
+from . import workkit, affinity
 from .proof import ACTION, SPECIFIC
 from .matching import skills, fold
 from .onepage import heading, positive, lines_of, tailor, CONTACT
@@ -112,7 +113,7 @@ def measure(rows, market):
 
 
 def inspect(text, market, extra=(), title=""):
-    return measure(evidence(text, extra, title), market)
+    return affinity.inspect(text, market, extra, title)
 
 
 def grade(source, market, lang, extra):
@@ -121,12 +122,44 @@ def grade(source, market, lang, extra):
     return full, added, inspect(original, market, extra)
 
 
-def generate(source, target, market, lang, style, extra=()):
+def draft_changes(original, rendered, before, after):
+    """Describe only observable edits in this specific generated draft."""
+
+    def examples(body):
+        return [line for line in lines_of(body) if line.startswith("- ")]
+
+    old, new = examples(original), examples(rendered)
+    omitted = sum((Counter(old) - Counter(new)).values())
+    added = sum((Counter(new) - Counter(old)).values())
+    promoted = [
+        r["skill"]
+        for b, r in zip(before["reasons"], after["reasons"])
+        if r["points"] > b["points"]
+    ]
+    return dict(
+        omitted=omitted,
+        added=added,
+        reordered=old != new and not omitted and not added,
+        promoted=promoted,
+    )
+
+
+def generate(
+    source, target, market, lang, style, extra=(), *, focused=False, legacy=False
+):
     market = list(market)[:80]
     full, added, before = grade(source, market, lang, extra)
-    result = tailor(full, target, market, lang, style)
+    result = tailor(full, target, market, lang, style, focused=focused)
     after = inspect(result["text"], market, extra, target)
+    if legacy:
+        before = measure(evidence(source["text"], extra), market)
+        after = measure(evidence(result["text"], extra, target), market)
     result["analysis"] = dict(
+        edits=None
+        if legacy
+        else draft_changes(source["text"], result["text"], before, after),
+        initial=before.get("parts"),
+        focused=focused,
         before=before["score"],
         after=after,
         version=source["version"],
@@ -141,7 +174,9 @@ def generate(source, target, market, lang, style, extra=()):
 def prepare(job, plan, source, extra):
     weights = priorities(job, extra)
     lang = plan.get("language", "en")
-    draft = generate(source, job["title"], weights, lang, plan.get("style"), extra)
+    draft = generate(
+        source, job["title"], weights, lang, plan.get("style"), extra, legacy=True
+    )
     data = draft["analysis"]["after"]
     hits = [r["skill"] for r in data["reasons"] if r["evidence"]]
     return draft, job | dict(
@@ -158,6 +193,10 @@ def brief(draft):
     data = draft["analysis"]
     return dict(
         before=data["before"],
+        base=data.get("base"),
+        selected=data["version"],
+        goal=data.get("goal"),
+        tested=len(data.get("trials", [])),
         proof=sum(r["proof"] for r in data["after"]["reasons"]),
         count=data["after"]["count"],
         total=data["after"]["total"],

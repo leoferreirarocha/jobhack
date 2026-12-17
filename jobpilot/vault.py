@@ -36,6 +36,7 @@ KEYS = {
     "equipped",
     "searches",
     "workbench",
+    "optimization",
 }
 
 
@@ -100,6 +101,12 @@ def validate(state):
     ):
         raise ValueError()
     datetime.fromisoformat(state["at"])
+    if "optimization" in kv:
+        from .optimizer import options
+
+        if not isinstance(kv["optimization"], dict):
+            raise ValueError()
+        kv["optimization"] = options(kv["optimization"])
     roster = kv.get("roster", {})
     if (
         not isinstance(roster, dict)
@@ -247,7 +254,11 @@ def import_file(service, blob, password, confirm=""):
             service.put(db, key, value)
         plan = service.get(db, "plan")
         if plan:
-            service.put(db, "plan", plan | dict(send=False, smart=False))
+            service.put(
+                db,
+                "plan",
+                plan | dict(send=False, smart=False, optimizer=False, approvedIds=[]),
+            )
         service.put(db, "approvedKit", {})
         summary["safety"] = path.name
     return summary

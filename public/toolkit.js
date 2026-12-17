@@ -146,6 +146,7 @@ function toolCollection(kind) {
   modal(
     toolNames()[kind],
     `<div class="stack"><div class="actions">${toolHome()}${btn("tool-edit", L("Add", "Adicionar"), "plus", "primary", kind)}${kind === "gig" ? btn("tool-market", L("Search connected sources", "Buscar nas fontes"), "search") : ""}${kind === "quiz" && items.length >= 3 ? btn("tool-drill", L("Play", "Jogar"), "trophy", "", "quiz") : ""}</div>
+ ${kind === "person" ? contactOverview(items) : ""}
  ${kind === "quiz" ? info(L("Add three questions for a duel with this career. The second prompt tests the same answer in a different situation.", "Adicione três perguntas para duelar nesta carreira. A segunda pergunta testa a mesma resposta em outra situação.")) : ""}
  ${
    shared
@@ -162,7 +163,7 @@ function toolCollection(kind) {
          x,
        ) => `<div class="record"><div><b>${esc(x.name)}</b><small>${esc([x.company, x.address, x.tags].filter(Boolean).join(" · "))}</small>
  ${x.due ? badge(x.due + (x.due <= state.progress.day ? (kind === "gig" ? L(" · check deadline", " · conferir prazo") : L(" · follow up", " · retomar")) : ""), x.due <= state.progress.day ? "warm" : "") : ""}
- <p>${esc(x.text)}</p>${x.url ? link(x.url, L("Visit link", "Abrir link")) : ""}</div>${btn("tool-edit", L("Edit", "Editar"), "", "", "" + kind + ":" + x.id)}</div>`,
+ <p>${esc(x.text)}</p>${x.url ? link(x.url, L("Visit link", "Abrir link")) : ""}</div>${kind === "person" ? btn("quest-log", L("Timeline", "Histórico"), "calendar-days", "", x.id) : ""}${btn("tool-edit", L("Edit", "Editar"), "", "", "" + kind + ":" + x.id)}</div>`,
      )
      .join("") || empty(L("Nothing saved yet", "Nada salvo ainda"))
  }</div>`,
