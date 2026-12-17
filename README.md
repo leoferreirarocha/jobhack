@@ -1,4 +1,4 @@
-# JobHack · 0.17.0 beta
+# JobHack · 0.17.1 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,9 +8,17 @@ Find jobs, build a one-page resume for a role or a single posting, and review in
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## What's new in 0.17
+## What's new in 0.17.1
 
-1. Open a posting and choose a resume. **Tailor resume** uses the source displayed on the listing. The focused pass recovers relevant work and projects from compatible authored versions, with your profile declarations and equipment.
+Open a posting, select a resume and choose **Tailor resume**. JobHack reads the description and puts the skills section last. It keeps existing skills, adds relevant declared skills even without a work example and lists other requested tools on a **Role focus** line in that section. The rest of the text stays intact. Applying the same posting twice avoids duplicates. Choosing another posting refreshes the focus line.
+
+The parser recognizes English and Portuguese terms, common aliases and unfamiliar product names in explicit lists. Review the editable result for ambiguous terms. The focus line does not become experience, profile evidence or extra points. If the page overflows, the editor keeps all the text for you to shorten before saving.
+
+Batch drafts use the same behavior. Choose **Skills only** in a new optimized plan to use it there. Existing approvals stay unchanged. Choose **Full rewrite** on the posting for the earlier optimizer.
+
+## Full rewrite in 0.17
+
+1. Open a posting and choose a resume. **Full rewrite** uses the source displayed on the listing. The focused pass recovers relevant work and projects from compatible authored versions, with your profile declarations and equipment.
 2. Open **What changed** to inspect examples, emphasis, gaps and practice ideas. Select **Compare source** for the original wording. Edit any part and check the live PDF before saving. The optimizer can retry when the draft loses evidence.
 3. Remove a stored document with the trash button beside its name. Confirm the exact version. Deleting a document referenced in an approved plan pauses automatic delivery. Exported files and existing backups remain separate.
 
@@ -18,7 +26,7 @@ Read the [audit and reproducible benchmark](AUDIT.md) for results on 20 syntheti
 
 ## Features introduced in 0.16
 
-- **Tailor resume** now rewrites the summary and selected activities, ranks complete projects and work examples and restores relevant skills from your local profile. One click creates an editable, one-page draft. The entire drafting path works offline with cached postings and needs no language model.
+- **Full rewrite** rewrites the summary and selected activities, ranks complete projects and work examples and restores relevant skills from your local profile. One click creates an editable, one-page draft. The entire drafting path works offline with cached postings and needs no language model.
 - **Profile skills** stores up to 150 declarations. Add them once under **Resume** or **Collection**. Separate skills with commas or new lines and include qualifiers such as “basic SQL”. Only add skills you can demonstrate. The editor identifies which terms came from the profile or another version.
 - **Collection** has a filter for position, employer or revision number. **Delete** removes a single revision after confirmation. Your main resume and delivery history stay intact.
 - The app opens at **localhost** on a dynamically assigned port. Keep using the executable to open a session. The server binds only to the local loopback interface.

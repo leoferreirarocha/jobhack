@@ -62,7 +62,7 @@ function resumeOptions() {
   box.oninput = show;
   show();
 }
-async function adapt(area, recipe = null) {
+async function adapt(area, recipe = null, rewrite = false) {
   if (
     !state.resume &&
     !(area ? equipped : (recipe?.version ?? activeJob?.sourceNum ?? equipped))
@@ -85,6 +85,7 @@ async function adapt(area, recipe = null) {
         : {
             id: activeJob.id,
             recipe,
+            skillsOnly: !recipe && !rewrite,
             editor: true,
             sourceNum: activeJob.sourceNum ?? equipped,
           },
@@ -97,7 +98,7 @@ async function adapt(area, recipe = null) {
     d,
     d.job,
     area ? L("Role-based resume", "Currículo para a área") : activeJob.title,
-    `<div class="heading">${badge(L("Collected #", "Coletado #") + d.version, "good")}${removeDoc(d.version)}<small>${area ? d.sample + L(" listings", " vagas") : esc(activeJob.company)}</small>${!area && activeJob.url ? link(activeJob.url, t("View original")) : ""}<details class="checks"><summary>${L("Matches & omissions", "Termos e cortes")}</summary><div><h3>${L("Terms with resume evidence", "Termos com evidência no currículo")}</h3><div class="chips">${d.matched.map((k) => badge(k, "good")).join("") || L("No common terms detected.", "Nenhum termo em comum.")}</div></div>
+    `<div class="heading">${d.version ? badge(L("Collected #", "Coletado #") + d.version, "good") : info(L("All terms kept. Shorten the draft to fit one page before saving.", "Todos os termos foram mantidos. Encurte o texto para caber em uma página antes de salvar."))}${removeDoc(d.version)}<small>${area ? d.sample + L(" listings", " vagas") : esc(activeJob.company)}</small>${!area && activeJob.url ? link(activeJob.url, t("View original")) : ""}<details class="checks"><summary>${L("Matches & omissions", "Termos e cortes")}</summary><div><h3>${L("Terms with resume evidence", "Termos com evidência no currículo")}</h3><div class="chips">${d.matched.map((k) => badge(k, "good")).join("") || L("No common terms detected.", "Nenhum termo em comum.")}</div></div>
  <details><summary>${L("Requirements to verify", "Requisitos a verificar")} (${d.gaps.length})</summary><p>${d.gaps.map((x) => esc(labelOf(x))).join(", ")}</p></details>
  <details><summary>${L("Original lines replaced or omitted", "Linhas substituídas ou removidas")} (${d.omitted.length})</summary><div class="pre">${esc(d.omitted.join("\n"))}</div></details></details></div>${area && d.sample < 5 ? info(t("Small sample. Widen the search before drawing conclusions.")) : ""}`,
   );

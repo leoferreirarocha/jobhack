@@ -4,6 +4,17 @@ import re
 from datetime import date
 from .matching import fold
 
+FOCUS_PREFIX = ("Role focus · ", "Foco da vaga · ")
+
+
+def is_focus(row):
+    return row.lstrip().startswith(FOCUS_PREFIX)
+
+
+def without_focus(text):
+    return "\n".join(r for r in text.splitlines() if not is_focus(r))
+
+
 STYLE = {
     "font": "sans",
     "accent": "navy",

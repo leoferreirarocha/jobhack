@@ -81,6 +81,10 @@ const guideCopy = () => ({
     "Escolha uma vaga ou as competências mais frequentes da busca.",
   ),
   adapt: L(
+    "Add the required skills at the end. Keep the rest of your resume.",
+    "Acrescenta as habilidades exigidas ao final e mantém o restante do currículo.",
+  ),
+  fullRewrite: L(
     "Generate a one-page draft and see how its affinity changed.",
     "Gere uma versão de uma página e confira a mudança de afinidade.",
   ),

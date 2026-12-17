@@ -154,7 +154,7 @@ function optimizerPlan(p) {
  <small>${L("Profile skills included on save", "Competências do perfil incluídas ao salvar")} · ${esc(state.expertise.join(", ") || "—")}</small>
  <div class="grid">${input(L("Main resume minimum (%)", "Mínimo do currículo principal (%)"), "minimumBase", p.minimumBase ?? 25, "", "number", 'min="0" max="100" required')}
  ${input(L("Required final affinity (%)", "Meta obrigatória do PDF (%)"), "goal", p.optimizer ? p.threshold : state.optimization.goal, "", "number", 'min="1" max="100" required')}</div>
- <label>${L("Edit strategy", "Estratégia de edição")}<select name="strategy">${choicesFor({ auto: strategies().auto, max: strategies().max }, p.strategy || state.optimization.strategy)}</select></label>
+ <label>${L("Edit strategy", "Estratégia de edição")}<select name="strategy">${choicesFor({ skills: L("Skills only", "Apenas habilidades"), auto: strategies().auto, max: strategies().max }, p.strategy || "skills")}</select></label>
  <small>${L("First score the main resume alone. Below the minimum, skip generation. Below the final target, hold for review. Saving freezes the main resume, profile skills, selected versions and equipped items. New drafts require another approval.", "Primeiro avaliamos só o currículo principal. Abaixo do mínimo, pulamos a geração. Abaixo da meta final, a vaga fica para revisão. Salvar fixa o principal, as competências do perfil, as versões marcadas e os itens equipados. Novas versões exigem outra autorização.")}</small>
  <details open><summary>${L("Sources for this plan", "Fontes desta rotina")} · ${docs.length} ${L("compatible", "compatíveis")}</summary>
  <div class="actions">${badge(L("Main included", "Principal incluído"), "good")}${removeDoc(0)}${btn("opt-select", L("Select all", "Selecionar todas"), "", "", "all")}${btn("opt-select", L("Main only", "Só o principal"), "", "", "base")}</div>
@@ -186,6 +186,7 @@ function pilotInputs(form, data) {
   }
 }
 function editSummary(data) {
+  if (data.strategy === "skills") return "";
   const a = data.edits;
   if (!a || !data.after.total) return "";
   const notes = [];

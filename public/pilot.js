@@ -59,7 +59,7 @@ async function craftBatch() {
     try {
       const j = await api("job", { id });
       if (j.partialIndex) await api("posting", { id });
-      const d = await api("draft", { id });
+      const d = await api("draft", { id, skillsOnly: true });
       node.innerHTML = `<div class="record"><div><b>${esc(r.title)}</b>${esc(r.company)} · ${displayScore(d.analysis.after.score)}</div>${btn("originalFile", "PDF #" + d.version, "download", "", d.version)}${removeDoc(d.version)}${btn("versions", L("Review", "Revisar"), "book-open", "", id)}</div>`;
       playFX("book");
     } catch (e) {

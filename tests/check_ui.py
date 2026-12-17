@@ -255,7 +255,7 @@ with s.connection() as db:
         assert page.locator(".card .deleteDocument").count() >= 1
         assert page.locator("#loadout .deleteDocument").count() == 1
         click("dialog [data-action=detail]")
-        action("adapt")
+        action("fullRewrite")
         page.wait_for_selector("#draft")
         page.wait_for_selector("#paper-draft[data-state=ok] img")
         click("#paper-draft [data-action=zoomPaper]")
@@ -815,6 +815,13 @@ with s.connection() as db:
         click(".card [data-action=detail]")
         action("adapt")
         page.wait_for_selector("#draft")
+        page.wait_for_selector("#fitResult .skillsTail")
+        page.wait_for_selector("#paper-draft[data-state=ok] img")
+        latest = page.locator("#draft").input_value()
+        assert "Skills" in latest and latest.rfind("Skills") > latest.rfind(
+            "Experience"
+        )
+        snap("skillsTail")
         created = page.locator("dialog .heading .deleteDocument").first.get_attribute(
             "data-id"
         )

@@ -19,7 +19,7 @@ from .matching import ALIASES, fold, skills
 from .proof import ACTION, SPECIFIC
 from . import requirements
 from .focus import focus_sections, focus_examples
-from .structure import clean_title, parse, preferences, section_name
+from .structure import clean_title, parse, preferences, section_name, is_focus
 
 HEADINGS = {
     "summary": "summary|professional summary|professional profile|resumo de qualificações|síntese profissional|apresentação|profile|about|about me|career summary|resumo|resumo profissional|perfil|perfil profissional|sobre mim|sobre",
@@ -225,6 +225,8 @@ def positive(resume, keys=(), *, contextual=False):
     result = {}
     keys = set(keys)
     for line in lines_of(resume):
+        if is_focus(line):
+            continue
         norm = fold(line)
         for clause in re.split(r"[;]|[.!?]\s|,?\s+(?:but|mas|porem)\s+", norm):
             # Portuguese "no projeto" is not an English negation.

@@ -460,7 +460,7 @@ async function detail(id) {
  ${j.alternative ? info(L("Related title matched via ", "Cargo equivalente encontrado por ") + j.titleHit) : ""}
  ${j.stale || !j.active ? info(t("This listing may be outdated. Check that the role is still open.")) : ""}
  ${j.review ? info(t("Pay is unclear or on another time basis. Check the listing.")) : ""}
- <div class="actions" style="margin:0">${j.url ? link(j.url, t("View original")) : ""}${j.partialIndex ? "" : btn("adapt", t("Tailor resume"), "file-text", "primary") + (cards.length ? btn("opt-recipe", L("Craft", "Forjar"), "sparkles") : "")}${equipped ? btn("originalFile", L("Equipped PDF", "PDF equipado"), "download", "", equipped) + removeDoc(equipped) : ""}${btn("follow", t("Track"), "bookmark")}${btn("versions", L("Resume history", "Histórico de currículos"), "book-open", "", j.id)}</div>
+ <div class="actions" style="margin:0">${j.url ? link(j.url, t("View original")) : ""}${j.partialIndex ? "" : btn("adapt", t("Tailor resume"), "file-text", "primary") + btn("fullRewrite", L("Full rewrite", "Reescrita completa"), "sparkles", "text") + (cards.length ? btn("opt-recipe", L("Craft", "Forjar"), "sparkles") : "")}${equipped ? btn("originalFile", L("Equipped PDF", "PDF equipado"), "download", "", equipped) + removeDoc(equipped) : ""}${btn("follow", t("Track"), "bookmark")}${btn("versions", L("Resume history", "Histórico de currículos"), "book-open", "", j.id)}</div>
  ${state.settings.game ? btn("boss", L("Train for this interview", "Treinar para esta entrevista"), "trophy", "bossBtn", j.id) : ""}
  ${cards.length > 1 ? comparisonUI(j) : ""}
  <section class="panel"><h3>${j.score == null ? t("Keyword comparison") : j.score + L("% affinity", "% de afinidade") + " · " + sourceName(j.sourceNum) + removeDoc(j.sourceNum)}</h3>
@@ -852,6 +852,8 @@ async function handle(action, id) {
         render();
       }
       break;
+    case "fullRewrite":
+      return adapt(false, null, true);
     case "adapt":
       await adapt(false);
       break;

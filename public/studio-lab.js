@@ -18,6 +18,11 @@ function fitDisplay(data) {
         "Weights favor titles and required skills. 80% for supported terms, 20% for details in examples, languages or credentials. This cannot predict selection.",
         "O peso favorece o cargo e os requisitos. 80% pelos termos encontrados, 20% por detalhes nos exemplos, idiomas ou credenciais. A nota não prevê a seleção.",
       );
+  if (data.strategy === "skills" && !data.manual) {
+    const { addedSkills, postingSkills } = data.trace;
+    const terms = [...addedSkills, ...postingSkills];
+    return `<div class="signals skillsTail"><b>${L("Skills at the end", "Habilidades ao final")}</b><div class="chips">${terms.map((x) => badge(x, "good")).join("") || L("No new skills to add.", "Nenhuma habilidade nova para incluir.")}</div><small>${postingSkills.length ? L("Role focus lists additional requirements without assigning a proficiency level or changing your experience.", "Foco da vaga reúne os demais requisitos sem atribuir nível de domínio ou alterar sua experiência.") : L("The rest of your resume is unchanged.", "O restante do currículo foi preservado.")}</small></div>`;
+  }
   return `<div class="fitMeter"><div class="dial" style="--amount:${Number(report.score) || 0}%"><strong>${displayScore(report.score)}</strong></div>
  <div class="fitCopy"><small>${L("EVIDENCE SCORE", "NOTA DE EVIDÊNCIAS")} · ${sourceName(data.reference ?? data.version)}${removeDoc(data.reference ?? data.version)}</small>
  <b>${displayScore(data.before)} → ${displayScore(report.score)} ${delta ? badge((delta > 0 ? "+" : "") + delta + " pp", delta > 0 ? "good" : "warm") : ""}</b>

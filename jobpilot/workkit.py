@@ -84,9 +84,9 @@ def source(service, db):
         return service.get(db, "resume", ""), 0
     row = archive.lookup(db, version)
     # Remove the generated headline before re-targeting the document.
-    from .structure import clean_title
+    from .structure import clean_title, without_focus
 
-    lines = row["body"].splitlines()
+    lines = without_focus(row["body"]).splitlines()
     if len(lines) > 1 and fold(lines[1]) == fold(clean_title(row["title"])):
         del lines[1]
     return "\n".join(lines), version

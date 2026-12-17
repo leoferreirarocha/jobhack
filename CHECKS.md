@@ -1,6 +1,10 @@
-# 0.17.0 beta · Release checks
+# 0.17.1 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Skills-only tailoring
+
+Run `python -m unittest tests.test_skill_tail -v`. The posting button and batch drafts send `skillsOnly: true` to the draft action. Compare the source and stored PDF when .NET, Azure, API, JavaScript and React appear only in the description. The checks also cover declared skills without job history, unfamiliar tools, repeated adaptation, switching jobs, overflow and an optimized plan with frozen approvals. The browser suite exercises both **Tailor resume** and **Full rewrite**.
 
 ## End-to-end comparison
 

@@ -4,7 +4,7 @@ import re
 from hashlib import sha256
 from . import affinity, refinement, fit, workkit, requirements, knowledge
 from .matching import fold
-from .structure import clean_title
+from .structure import clean_title, without_focus
 
 DEFAULT = {"strategy": "auto", "goal": 85}
 LIMIT = 6
@@ -47,7 +47,7 @@ def same_person(base, body):
 
 
 def raw_body(body, title):
-    rows = body.splitlines()
+    rows = without_focus(body).splitlines()
     if len(rows) > 1 and fold(rows[1]) == fold(clean_title(title)):
         del rows[1]
     return "\n".join(rows)
@@ -90,7 +90,9 @@ def snapshot(service, db, data, plan):
         approvedIds=sorted(set(ids)),
         minimumBase=percent(data.get("minimumBase", 25)),
         threshold=percent(data.get("goal", 85), 1),
-        strategy="max" if data.get("strategy") == "max" else "auto",
+        strategy=data.get("strategy")
+        if data.get("strategy") in ("max", "skills")
+        else "auto",
     )
     if plan["minimumBase"] > plan["threshold"]:
         raise ValueError("The base minimum cannot exceed the target.")
@@ -335,22 +337,48 @@ def prepare(job, plan, source, extra, *, preview=False):
         reason = "Below the main resume minimum"
         if not preview:
             return None, job | dict(score=initial, baseScore=initial), reason
-    draft = optimize(
-        docs,
-        0,
-        source["items"],
-        job["title"],
-        market,
-        plan["language"],
-        plan["style"],
-        extra,
-        dict(strategy=plan["strategy"], goal=plan["threshold"]),
-        pool=knowledge.pool(docs, set(docs), source["expertise"], extra)
-        if modern
-        else None,
-        checks=requirements.checks(job),
-        archives=docs if modern else None,
-    )
+    if plan["strategy"] == "skills":
+        from .skill_tail import generate
+        from .onepage import export_pdf
+
+        choices = []
+        for n, _, _ in rank(docs, market, [], plan["language"], extra, 0)[:LIMIT]:
+            candidate = generate(
+                docs[n],
+                n,
+                job,
+                market,
+                source.get("expertise", []),
+                extra,
+                plan["language"],
+                plan["threshold"],
+            )
+            try:
+                export_pdf(candidate["text"], plan["style"])
+            except ValueError:
+                continue
+            choices.append(candidate)
+        if not choices:
+            raise ValueError("Review the tailored PDF before sending.")
+        draft = max(choices, key=lambda d: d["analysis"]["after"]["score"] or 0)
+        draft["analysis"]["base"] = initial
+    else:
+        draft = optimize(
+            docs,
+            0,
+            source["items"],
+            job["title"],
+            market,
+            plan["language"],
+            plan["style"],
+            extra,
+            dict(strategy=plan["strategy"], goal=plan["threshold"]),
+            pool=knowledge.pool(docs, set(docs), source["expertise"], extra)
+            if modern
+            else None,
+            checks=requirements.checks(job),
+            archives=docs if modern else None,
+        )
     data = draft["analysis"]
     data["trace"]["conditions"] = requirements.conditions(job)
     after = data["after"]

@@ -3,7 +3,7 @@
 import re
 from .matching import fold
 from .onepage import CONTACT, heading, lines_of, positive, YEAR
-from .structure import join_rows
+from .structure import join_rows, is_focus
 from . import requirements
 
 LIMIT = 150
@@ -89,6 +89,8 @@ def labels(body, extra):
     """Keep explicit skill qualifiers. Never promote an unqualified subset of a longer claim."""
     out = {}
     for row in body:
+        if is_focus(row):
+            continue
         for block in re.split(r"\s*(?:[|;•·])\s*|(?<=[.])\s+(?=[A-ZÀ-Ý])", row):
             if not block.strip() or NEGATIVE.search(fold(block)):
                 continue

@@ -27,6 +27,7 @@ from . import (
     knowledge,
     optimizer,
     searchlab,
+    skill_tail,
     campaign,
 )
 from .discovery import evidence
@@ -628,21 +629,57 @@ class Service:
                     roles = terms(profile["roles"])
                     target = roles[0] if roles else ""
                 style = progress.options(self.get(db, "settings", {}))["style"]
-                out = optimizer.manual(
-                    self,
-                    db,
-                    material,
-                    target,
-                    market,
-                    self.get(db, "language", "en"),
-                    style,
-                    extra,
-                    data.get("recipe"),
-                    job if data.get("id") else None,
+                skills_only = bool(
+                    data.get("id")
+                    and not data.get("recipe")
+                    and data.get("skillsOnly") is True
                 )
+                lang = self.get(db, "language", "en")
+                if skills_only:
+                    n = material["version"]
+                    # Preserve even an existing headline in a hand-edited copy.
+                    raw = archive.lookup(db, n)["body"] if n else material["text"]
+                    names = (
+                        knowledge.profile(self, db)
+                        if not n
+                        or optimizer.same_person(self.get(db, "resume", ""), raw)
+                        else []
+                    )
+                    out = skill_tail.generate(
+                        raw,
+                        n,
+                        job,
+                        market,
+                        names,
+                        extra,
+                        lang,
+                        self.get(db, "optimization", optimizer.DEFAULT)["goal"],
+                    )
+                else:
+                    out = optimizer.manual(
+                        self,
+                        db,
+                        material,
+                        target,
+                        market,
+                        lang,
+                        style,
+                        extra,
+                        data.get("recipe"),
+                        job if data.get("id") else None,
+                    )
                 progress.award(db, "draft")
                 source = job if data.get("id") else career.role_job(target)
-                number = career.craft(db, source, out, style, now())
+                try:
+                    number = career.craft(db, source, out, style, now())
+                except ValueError as exc:
+                    if not (
+                        skills_only and str(exc) == TOO_LONG and data.get("editor")
+                    ):
+                        raise
+                    # Keep all terms and the complete source in the editable draft.
+                    number = None
+                    out["pageCount"] = None
                 if data.get("editor") is True:
                     out["hud"] = dict(
                         progress=progress.status(db), roster=paths.view(self, db)
