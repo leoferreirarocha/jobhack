@@ -4,6 +4,8 @@
 
 | Change | Files and contracts |
 | --- | --- |
+| Reading and motion | `public/brief.js` groups posting data and reuses existing actions. `public/scroll.js` tracks visible sections and releases observers when panels change. `public/reader.css` owns responsive controls, sticky offsets and motion preferences. |
+| Browser integration | `extension/bridge.js` talks to a paired tab. `public/assistant.js` accepts only navigation or a draft from selected text. Keep all authorization in the main app. Update the asset list in `build.ps1` when adding extension files. |
 | Map art or paths | Edit `public/regions.js`. Each district has a stable ID, coordinates in percent, a color, career keys and an SVG landmark. New careers fall back to Crossroads. `public/expedition.js` draws the scene and connects stations to real tools. The 3D city lives separately in `world.js`. |
 | Art direction | `public/station.css` owns the map, item slots, progress and evidence gauges. Preserve the SVG coordinates in reduced motion. Replace local images under `public/` at the same relative URL. Keep artwork and currentColor icons local. Avoid external fonts or trackers. |
 | Daily route | Keep the four action IDs in `journey` aligned with the award rule in `jobpilot/progress.py`. Completing actions outside the map counts. Duplicate actions cannot grant the bonus twice on the same day. |

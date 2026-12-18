@@ -11,27 +11,39 @@
     </header>
     <h2 id="title"></h2>
     <p id="intro"></p>
+    <div id="notice" role="status"></div>
+    <section id="bridge">
+      <div class="row"><b id="signal"></b><button id="pair"></button></div>
+      <div id="shortcuts" hidden>
+        <div class="routes">
+          <button id="home"></button><button id="pilot"></button>
+          <button id="assistant"></button><button id="card"></button>
+        </div>
+        <button id="clip"></button>
+        <small id="selectionHint"></small>
+      </div>
+    </section>
+    <button id="scan" class="primary"></button>
+    <section id="preview" hidden>
+      <strong id="site"></strong>
+      <div id="rows"></div>
+      <button class="primary" id="fill"></button>
+    </section>
     <details id="profile">
       <summary id="summary"></summary>
       <div id="values"></div>
       <details>
         <summary id="importLabel"></summary>
-        <textarea id="transfer" rows="3" spellcheck="false"></textarea
-        ><button id="import"></button>
+        <textarea id="transfer" rows="3" spellcheck="false"></textarea>
+        <button id="import"></button>
       </details>
       <div class="row">
         <button id="save"></button><button id="erase"></button>
       </div>
       <p id="privacy"></p>
     </details>
-    <button id="scan" class="primary"></button>
-    <div id="notice" role="status"></div>
-    <section id="preview" hidden>
-      <strong id="site"></strong>
-      <div id="rows"></div>
-      <button class="primary" id="fill"></button>
-    </section>
     <script src="form.js"></script>
     <script src="popup.js"></script>
+    <script src="bridge.js"></script>
   </body>
 </html>

@@ -90,6 +90,22 @@ with s.connection() as db:
             page.locator(css).first.click()
 
         def action(a):
+            if (
+                a
+                in {
+                    "lab-kit",
+                    "assistant",
+                    "tree",
+                    "saveSearch",
+                    "savedSearches",
+                    "today",
+                }
+                and not page.locator("dialog").is_visible()
+            ):
+                if not page.locator(".moreTools[open]").count():
+                    click(".moreTools summary")
+            if a in {"fullRewrite", "opt-recipe"}:
+                click("dialog .foldout summary")
             click('[data-action="' + a + '"]')
 
         def nav(v):
@@ -111,12 +127,19 @@ with s.connection() as db:
         page.locator("[data-action=city]").first.focus()
         page.wait_for_selector("#jobGuide:has-text('3D city')")
         page.keyboard.press("Escape")
+        assert not page.locator(
+            ".signalConfig,.frequency,[data-action=opt-open]"
+        ).count()
+        nav("cv")
+        assert page.locator("[data-action=opt-open]").count() == 1
         action("opt-open")
         page.select_option("#optStrategy", "max")
         page.fill("#optGoal", "94")
         snap("optimizer")
         action("opt-save")
-        page.wait_for_selector('.signalConfig:has-text("94%")')
+        page.wait_for_selector("dialog", state="hidden")
+        assert page.evaluate("state.optimization.goal===94")
+        nav("explore")
         action("opt-filter")
         page.select_option("#affinityBox select", "best")
         page.fill("#affinityBox [name=minMatch]", "99")
@@ -249,6 +272,22 @@ with s.connection() as db:
         action("opt-apply")
         page.wait_for_selector('.signalFilter:has-text("Best in collection")')
         click('.card [data-action=detail]:text-is("Game Designer")')
+        page.wait_for_selector(".briefDock")
+        snap("reader")
+        assert page.locator(".postingCopy mark").count() >= 4
+        assert page.locator(".briefDock [data-action=adapt]").is_visible()
+        assert not page.locator(".briefDock [data-action=fullRewrite]").is_visible()
+        page.evaluate("dialog.scrollTop=125")
+        page.wait_for_function(
+            "parseFloat(document.querySelector('.brief').style.getPropertyValue('--skyY'))>0"
+        )
+        assert page.evaluate(
+            "getComputedStyle(document.querySelector('.briefDock')).position==='sticky'"
+        )
+        click('dialog [data-action=brief-jump][data-id="2"]')
+        page.wait_for_selector('.briefTabs [data-id="2"][aria-current=step]')
+        action("brief-compare")
+        page.wait_for_selector("#compareSheet .ranked")
         action("evidence")
         page.wait_for_selector("text=Compare the evidence")
         assert page.locator("dialog .deleteDocument").count() >= 1
@@ -452,8 +491,14 @@ with s.connection() as db:
         assert page.locator("#plan [name=skillsOnly]").is_checked()
         page.check("#plan [name=optimizer]")
         assert page.locator("#plan [name=strategy]").input_value() == "skills"
+        assert page.input_value("#plan [name=minimumBase]") == "30"
+        assert page.input_value("#plan [name=goal]") == "50"
+        assert "30%" in page.locator("#pilotRule").inner_text()
         page.fill("#plan [name=minimumBase]", "40")
+        page.fill("#plan [name=goal]", "39")
+        assert page.locator("#pilotRule.invalid").count() == 1
         page.fill("#plan [name=goal]", "88")
+        assert "88%" in page.locator("#pilotRule:not(.invalid)").inner_text()
         click("#plan [data-action=opt-select][data-id=all]")
         page.locator(".optimizerPlan").scroll_into_view_if_needed()
         assert (
@@ -507,6 +552,34 @@ with s.connection() as db:
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(460)
         snap("mobile")
+        click(".card [data-action=detail]")
+        page.wait_for_selector(".briefTabs")
+        assert page.evaluate("dialog.scrollWidth<=dialog.clientWidth+1")
+        snap("readerMobile")
+        page.emulate_media(reduced_motion="reduce")
+        page.evaluate("""() => {
+          const description="Sobre a vaga. Requisitos: " + ("Unity, design & QA <img src=x>\\n".repeat(72));
+          document.querySelector(".postingCopy").innerHTML=briefDescription({...activeJob,text:description});
+        }""")
+        assert not page.locator(".postingCopy img").count()
+        page.wait_for_selector(".postingCopy h4")
+        click('.briefTabs [data-id="1"]')
+        page.wait_for_selector('.briefTabs [aria-current=step][data-id="1"]')
+        page.wait_for_selector(".mobileTailor button")
+        assert page.evaluate(
+            "document.querySelector('.brief').style.getPropertyValue('--skyY')==='0px'"
+        )
+        assert page.evaluate("dialog.scrollWidth<=dialog.clientWidth+1")
+        snap("longMobile")
+        click(".mobileTailor button")
+        page.wait_for_selector("#draft")
+        page.wait_for_selector("#paper-draft[data-state=ok]")
+        assert page.evaluate("dialog.scrollWidth<=dialog.clientWidth+1")
+        snap("editorMobile")
+        action("brief-back")
+        page.wait_for_selector(".briefDock")
+        action("close")
+        page.emulate_media(reduced_motion="no-preference")
         action("gameJobs")
         page.wait_for_selector(".gameStrip")
         click("button[data-id='Desenvolvedor Godot']")
@@ -852,6 +925,10 @@ with s.connection() as db:
             "Experience"
         )
         snap("skillsTail")
+        action("brief-back")
+        page.wait_for_selector(".briefDock")
+        action("adapt")
+        page.wait_for_selector("#draft")
         created = page.locator("dialog .heading .deleteDocument").first.get_attribute(
             "data-id"
         )

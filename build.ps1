@@ -7,6 +7,6 @@ if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 $extensionFolder = Join-Path $Output "extension"
 New-Item -ItemType Directory -Path $extensionFolder -Force | Out-Null
-foreach ($asset in "manifest.json","popup.html","popup.css","popup.js","form.js") {
+foreach ($asset in "manifest.json","popup.html","popup.css","popup.js","bridge.js","form.js") {
     Copy-Item -LiteralPath (Join-Path "extension" $asset) -Destination $extensionFolder -Force
 }

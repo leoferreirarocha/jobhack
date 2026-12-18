@@ -137,17 +137,49 @@ document.addEventListener("input", (e) => {
   if (["cvText", "draft"].includes(e.target.id)) refreshPaper(e.target.id);
 });
 function editorDraft(d, job, title, notes = "") {
+  const sourceJob = activeJob?.id === job;
+  const compact = d.analysis?.strategy === "skills";
+  const breakdown = d.analysis
+    ? `<section id="fitResult">${fitDisplay(d.analysis)}</section>`
+    : "";
   modal(
     title,
-    `<div class="stack workbench">
- ${notes}
- ${d.analysis ? `<section id="fitResult">${fitDisplay(d.analysis)}</section>` : ""}
+    `<div class="stack workbench draftDesk">
+    <div class="deskTools">
+      ${sourceJob ? btn("brief-back", L("Back to job", "Voltar à vaga"), "arrow-left", "text", job) : ""}
+      ${job ? btn("saveVersion", L("Save version", "Salvar versão"), "bookmark") : ""}
+      ${btn("pdf", t("Download PDF"), "download", "primary")}
+    </div>
+    ${notes}
+    ${compact ? breakdown : ""}
  ${splitEditor(`<label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-auto-skills="${esc(JSON.stringify(d.autoSkills || []))}" data-version-job="${esc(job)}" data-style="${esc(JSON.stringify(d.style))}" rows="18" maxlength="65000">${esc(d.text)}</textarea></label>`, "draft")}
- <div class="actions mainTools">${job ? btn("saveVersion", L("Save version", "Salvar versão"), "bookmark", "primary") : ""}${btn("pdf", t("Download PDF"), "download", job ? "" : "primary")}${btn("txt", L("Download TXT", "Baixar TXT"), "file-text")}${job ? btn("versions", L("History", "Histórico"), "book-open", "", job) : ""}${btn("original", L("Compare source", "Ver currículo de origem"), "book-open")}</div>
- <small>${job ? L("PDF downloads also save a private copy for this job. Autopilot follows its saved plan.", "Baixar o PDF também guarda uma cópia privada para esta vaga. A rotina usa o plano salvo.") : ""}</small>
- <div id="original" hidden class="pre">${removeDoc(d.analysis?.reference ?? 0)}${esc(d.referenceText ?? state.resume)}</div>${auditPanel("draft")}
+ <div class="actions mainTools">
+  ${btn("audit", L("Check PDF", "Verificar PDF"), "list-checks", "text", "draft")}
+  ${btn("original", L("Compare source", "Ver currículo de origem"), "book-open", "text")}
+  ${job ? btn("versions", L("History", "Histórico"), "calendar-days", "text", job) : ""}
+  ${btn("previewPdf", L("Open PDF", "Abrir PDF"), "file-text", "text", "draft")}
+  ${btn("txt", L("Download TXT", "Baixar TXT"), "download", "text")}
+ </div>
+ <div id="original" hidden class="pre">${removeDoc(d.analysis?.reference ?? 0)}${esc(d.referenceText ?? state.resume)}</div>
+ <div id="audit-draft"></div>
+ ${!compact ? breakdown : ""}
+ <small>${job ? L("PDF downloads also save a private copy. Autopilot uses your saved plan.", "Baixar o PDF também guarda uma cópia privada. O piloto usa a rotina salva.") : ""}</small>
  </div>`,
   );
+  const toolbar = $(".deskTools");
+  const topBar = dialog.querySelector(".top");
+  const alignToolbar = () =>
+    toolbar.style.setProperty(
+      "--editor-head",
+      Math.ceil(topBar.getBoundingClientRect().height) + "px",
+    );
+  const sizing = new ResizeObserver(alignToolbar);
+  sizing.observe(topBar);
+  alignToolbar();
+  stopBookMotion = () => {
+    sizing.disconnect();
+    stopBookMotion = () => {};
+  };
   refreshPaper("draft", 0);
   if (d.analysis) {
     liveFit(d);

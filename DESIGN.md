@@ -1,4 +1,10 @@
-# Design decisions for JobHack 0.10
+# Design decisions for JobHack
+
+## Reading a posting in 0.18
+
+The three chapters follow decisions a candidate makes. Which requirements match? What does the company actually say? What can I do next? On desktop a sticky panel keeps the selected document and tailoring action beside the description. On a phone a shortcut reappears when the action scrolls out of reach.
+
+The [5S showcase](https://www.awwwards.com/sites/5s) inspired the image-led opening. The [Chrome scrollytelling guide](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-behaviors/scrollytelling?hl=en) informed the sticky chapters and scroll-linked transitions. The skyline moves behind the job header, the reading line follows scroll position and the current chapter lights up. Desktop snapping uses proximity between chapters. Readers can pause between them, select text or navigate by keyboard. Reduced motion disables the animated transitions and snapping.
 
 ## Start with a job
 

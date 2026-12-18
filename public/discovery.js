@@ -22,7 +22,7 @@ function searchTools() {
   const count = result.items.filter(
     (j) => j.firstSeen === result.today && !j.stale,
   ).length;
-  return `<div class="queryTools">${gamesButton()}${btn("saveSearch", L("Save search", "Salvar busca"), "bookmark", "")}
+  return `<div class="queryTools">${btn("saveSearch", L("Save search", "Salvar busca"), "bookmark", "")}
  ${btn("savedSearches", L("Saved searches", "Buscas salvas") + " (" + Object.keys(state.searches).length + ")", "list-checks")}
  ${btn("today", L("Found today", "Descobertas hoje") + " · " + count, "sparkles", state.profile.newOnly ? "primary" : "")}
  ${due ? btn("due", L("Follow-ups due", "Retornos pendentes") + " · " + due, "calendar-days", "attention") : ""}</div>`;

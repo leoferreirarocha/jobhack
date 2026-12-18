@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
-import json
+import json, os, subprocess, sys
 
 folder = Path(__file__).resolve().parents[1] / "extension"
 assert "host_permissions" not in json.loads((folder / "manifest.json").read_text())
@@ -112,5 +112,123 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
         assert not page.evaluate("!!window.submitted")
         assert not page.locator("input[type=checkbox]").is_checked()
         print("Extension fixture passed, no form submitted.")
+        # Use the real local server with a disposable database and a separate tab.
+        root = folder.parent
+        py = os.environ.get("JOBHACK_PYTHON", sys.executable)
+        db = str(Path(temp) / "test-app")
+        subprocess.run(
+            [
+                py,
+                "-c",
+                r"""
+import sys
+from jobpilot.service import Service
+s=Service(sys.argv[1])
+s.action("resume",{"text":"Robin Demo Example\n+1 555 111 2222 | robin@example.org\nProfessional summary\nSample designer working with game studios.\nSkills\nUnity, C#"})
+with s.connection() as db:
+ db.execute("DELETE FROM boards")
+""",
+                db,
+            ],
+            cwd=root,
+            check=True,
+        )
+        app = subprocess.Popen(
+            [py, "app.py", "--test", db], cwd=root, stdout=subprocess.PIPE, text=True
+        )
+        try:
+            desk = ctx.new_page()
+            desk.goto(app.stdout.readline().strip())
+            desk.wait_for_selector("html[data-jobhack-desk]", timeout=12000)
+
+            def grant(active):
+                active.bring_to_front()
+                tabs = browser.send("Target.getTargets", {"filter": [{"type": "tab"}]})[
+                    "targetInfos"
+                ]
+                browser.send(
+                    "Extensions.triggerAction",
+                    dict(
+                        id=eid,
+                        targetId=next(
+                            t["targetId"] for t in tabs if t["url"] == active.url
+                        ),
+                    ),
+                )
+                active.wait_for_timeout(350)
+                active.bring_to_front()
+
+            grant(desk)
+            # Keep a popup document available for checks after a tab switches.
+            panel = ctx.new_page()
+            panel.goto("chrome-extension://" + eid + "/popup.html")
+            panel.set_default_timeout(5000)
+
+            def press(button):
+                panel.evaluate("id=>document.getElementById(id).click()", button)
+
+            desk.bring_to_front()
+            press("pair")
+            panel.wait_for_selector("#shortcuts")
+            link = panel.evaluate("JSON.parse(localStorage.desk)")
+            assert set(link) == {"origin", "instance", "id"} and link[
+                "origin"
+            ] == desk.evaluate("location.origin")
+            panel.wait_for_selector("#pilot:has-text('Sending off')")
+            press("assistant")
+            desk.wait_for_selector("#transferFields", timeout=4500)
+            press("card")
+            panel.wait_for_selector("#notice:has-text('Card read')")
+            assert panel.input_value("#value-first") == "Robin"
+            assert panel.input_value("#value-last") == "Demo Example"
+            assert panel.input_value("#value-phone") == "+1 555 111 2222"
+            assert "Sample designer" in panel.input_value("#value-pitch")
+            assert (
+                panel.evaluate("JSON.parse(localStorage.answers).full")
+                == "Sample Example"
+            )
+            press("pilot")
+            panel.wait_for_selector("#notice:has-text('Finish editing')")
+            desk.click('dialog [data-action="close"]')
+            press("pilot")
+            desk.wait_for_selector("#plan", timeout=5000)
+            desk.fill("#plan [name=threshold]", "73")
+            press("pilot")
+            desk.wait_for_timeout(400)
+            assert desk.input_value("#plan [name=threshold]") == "73"
+            page.evaluate("""() => {
+                history.pushState({},'', '/offer/3?token=sample#private');
+                document.title="UX Designer";
+                const p=document.createElement("p");
+                p.textContent="Design a dashboard <b>example</b>";
+                document.body.append(p);
+                getSelection().selectAllChildren(p);
+            }""")
+            grant(page)
+            press("clip")
+            desk.wait_for_selector("#manual", timeout=5000)
+            assert desk.input_value("#manual [name=title]") == "UX Designer"
+            assert (
+                desk.input_value("#manual [name=text]")
+                == "Design a dashboard <b>example</b>"
+            )
+            assert (
+                desk.input_value("#manual [name=url]")
+                == "https://application.example.org/offer/3"
+            )
+            assert desk.input_value("#manual [name=company]") == ""
+            assert desk.input_value("#plan [name=threshold]") == "73"
+            assert not page.evaluate("!!window.submitted")
+            desk.reload()
+            desk.wait_for_selector("html[data-jobhack-desk]")
+            press("home")
+            panel.wait_for_selector("#notice:has-text('connect its local tab again')")
+            assert panel.evaluate("!localStorage.desk")
+            print(
+                "Local connection, contact card, unsaved plan, selection and stale connection passed."
+            )
+        finally:
+            app.terminate()
+            app.wait(timeout=10)
     finally:
         ctx.close()

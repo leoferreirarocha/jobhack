@@ -1,6 +1,12 @@
-# 0.17.2 beta · Release checks
+# 0.18.0 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Job reader and shortcuts
+
+- In `tests/check_ui.py`, check the home screen for an affinity filter without an optimization target. Open a posting and jump to the last section. Compare the score, expand rewrite tools, edit and download a PDF. Check both a short posting and a long one on a 390 px screen. Reduced motion keeps section navigation and the mobile tailoring shortcut.
+- Enable optimization in a disposable plan, check 30 and 50, enter an invalid range, then save 40 and 88 with sending off. `tests/test_optimizer.py` also runs a two-stage 30/50 skills plan against two fictional jobs with mocked delivery.
+- Run `python tests/check_fill.py` with Playwright Chromium installed. The extension and local server use temporary profiles. Check reviewed fields, tab connection, unsaved changes, transfer of selected text as plain text and invalidation after reload.
 
 ## Skills-only tailoring
 

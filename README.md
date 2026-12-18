@@ -1,4 +1,4 @@
-# JobHack · 0.17.2 beta
+# JobHack · 0.18.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,7 +8,17 @@ Find jobs, tailor a resume for a role or a single posting, and review introducti
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## What's new in 0.17.2
+## What's new in 0.18.0
+
+**Open a job → check the fit → tailor.** Use the three section shortcuts to move between the match, the original description and the team or interview tools. Select the source resume beside **Tailor resume**. Open **More resume options** for full rewrites and custom drafts. The editor keeps the PDF next to the text on wide screens. Use **Back to job** to return to the listing.
+
+![Requirements, job text and resume choice in a fictional game design listing](reader.png)
+
+**Find jobs** keeps the affinity filter. Saved searches, equipment and the form assistant live in **Search tools**. For a manual rewrite target use **Resume → Optimizer**. In **Autopilot**, enable **Optimize each application** to choose two independent cutoffs. A new configuration starts at 30% for the main resume and 50% for the tailored PDF. The preview explains each change before saving. Existing authorized plans keep their own rules.
+
+**JobHack Fill** can now bring selected job text into a draft, read a reviewed contact card and take you to your local Autopilot settings. See [browser setup](#optional-browser-assistant). All browser shortcuts are optional.
+
+## Tailoring and PDFs
 
 Open a posting and choose **Tailor resume**. JobHack adds the skills it detects in the description to the existing skills list at the end of the document, using the same separators. **Full rewrite** remains available separately. Batch drafts and tailored Autopilot attachments use the same list format.
 
@@ -124,7 +134,7 @@ The score is the weighted average across requirements. The generated headline an
 
 ### Choose an optimization strategy
 
-Open **Optimizer** in search or the studio. Set a target from 1 to 100% (initially 85%). A manual draft remains available below target.
+Open **Resume → Optimizer**. Set a target from 1 to 100% (initially 85%). A manual draft remains available below target.
 
 ![Local optimizer with the target set to 94 percent](optimizer.png)
 
@@ -161,11 +171,13 @@ Use **Equipped PDF** inside the job to download a chosen version. Equipping a do
 ## Optional browser assistant
 
 1. Keep the extracted **extension** folder beside JobHack.exe. Open the extensions manager in [Microsoft Edge](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading) or Chrome. Enable **Developer mode**, select **Load unpacked** and choose that folder.
-2. In **Form assistant**, review the contact card and copy it. This uses the system clipboard. Open JobHack Fill on the employer form, expand **My answers**, paste the card and select **Import for review**. You can also enter answers by hand.
+2. On the running JobHack tab, click the extension and **Connect tab**. **Contact card** opens a draft from the main resume. Review the name, phone, links and summary. Open the extension again and choose **Read card**. Nonempty values replace the matching fields in the popup for review. Alternatively use **Search tools → Form assistant** to copy the reviewed card via the system clipboard and paste it into **My answers → Paste from JobHack**. You can also enter answers by hand.
 3. **Save locally** is optional. It stores answers without encryption in that browser profile. To remove them use **Erase** in the extension. Resetting the desktop app leaves this separate browser data in place.
 4. On a trusted HTTPS form, select **Scan this page**. Review the domain, labels and values. Check the fields you want and choose **Fill selected fields**. The site can read those values as soon as they are filled. Attach the correct PDF and review the application yourself before submitting.
 
-The extension uses [temporary access to the current tab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It recognizes common Portuguese and English labels for basic contact details, state, area, school, profile links and a professional summary in visible, empty text fields. Embedded frames, unusual controls, file attachments, declarations and submission remain manual.
+The paired shortcuts work in the same browser profile. **Open JobHack** focuses the current app. **Autopilot** shows whether sending is enabled in the plan and opens its controls. Edit rules, simulate or approve delivery in the app itself. On an HTTPS job page, highlight up to 50,000 characters and choose **Clip selected listing**. Check the page title and company and verify the link before analysis. The shortcut strips query parameters and fragments, so you may need to restore the public job ID on some sites.
+
+**Disconnect** drops the shortcut. Pair again after closing or reloading the app. The extension stores a tab ID, local origin and temporary page identifier. It does not store the launch token. The extension uses [temporary access to the current tab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It recognizes common Portuguese and English labels for basic contact details, state, area, school, profile links and a professional summary in visible, empty text fields. Embedded frames, unusual controls, file attachments, declarations and submission remain manual.
 
 ## Find game jobs
 
@@ -217,7 +229,7 @@ For a batch, enable and authorize the plan, use manual frequency if you want to 
 
 **Prepare a set of PDFs** creates up to five local drafts from your current equipment. It works with sending disabled. This is useful for preparing manual applications to portals.
 
-**Optimize each application** adds two separate checks. First, JobHack tests only the main resume against a minimum (initially 25%). Eligible email listings above or at this minimum can use the selected versions and confirmed items. The winning PDF must reach the plan target, have two distinct matches and include at least one contextual example. Below-target results stay in review. A search minimum does not override these two checks. Pay, location, source, delivery and contact rules still apply.
+**Optimize each application** adds two separate checks. First, JobHack tests only the main resume against a minimum (initially 30% in the app). Eligible email listings above or at this minimum can use the selected versions and confirmed items. The winning PDF must reach the plan target (initially 50% in the app), have two distinct matches and include at least one contextual example. Below-target results stay in review. A search minimum does not override these two checks. Pay, location, source, delivery and contact rules still apply.
 
 The plan captures the main resume, up to 100 explicitly selected revisions, the declared profile skills shown at save time, equipment, filters and style. Unselected workbench projects are excluded from scheduled delivery. Changes to the declarations do not update a saved approval. Save again to adopt new settings. Plans saved before 0.16 do not acquire profile declarations automatically. Only the top six distinct sources including the main resume reach PDF testing. Additions to your collection stay outside the authorization until you select them and save again. Removing an approved version pauses sending. Simulate first and check previews. No plan sends portal applications.
 

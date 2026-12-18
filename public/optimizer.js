@@ -25,16 +25,17 @@ function affinityFilters(p) {
 }
 function affinityStrip() {
   if (!cards.length) return "";
-  const p = state.profile,
-    o = state.optimization,
-    matched = result.items.filter(
-      (j) => j.score != null && j.score >= o.goal,
-    ).length;
-  return `<section class="signalStrip">
- ${btn("opt-filter", L("Affinity", "Afinidade") + " ≥ " + (p.minMatch || 0) + "% · " + modesOfFit()[p.affinityMode || "equipped"], "sliders-horizontal", "signalFilter")}
- <div class="frequency" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i class="${i < Math.round((12 * matched) / Math.max(1, result.items.length)) ? "lit" : ""}"></i>`).join("")}</div>
- <small>${matched} ${L("at target", "na meta")}</small>
- ${btn("opt-open", L("Optimizer", "Otimizador") + " · " + o.goal + "%", "sparkles", "signalConfig")}</section>`;
+  const p = state.profile;
+  return btn(
+    "opt-filter",
+    L("Affinity", "Afinidade") +
+      (Number(p.minMatch) > 0 ? " ≥ " + p.minMatch + "%" : "") +
+      (p.affinityMode && p.affinityMode !== "equipped"
+        ? " · " + modesOfFit()[p.affinityMode]
+        : ""),
+    "sliders-horizontal",
+    "signalFilter",
+  );
 }
 function filterAffinity() {
   const p = state.profile;
@@ -153,8 +154,9 @@ function optimizerPlan(p) {
  <div class="planPool stack">
  <small>${L("Tailored PDFs combine requested skills in one list. Review the preview before enabling delivery.", "Os PDFs adaptados reúnem as habilidades pedidas em uma lista única. Confira a prévia antes de ativar os envios.")}</small>
  <small>${L("Profile skills included on save", "Competências do perfil incluídas ao salvar")} · ${esc(state.expertise.join(", ") || "—")}</small>
- <div class="grid">${input(L("Main resume minimum (%)", "Mínimo do currículo principal (%)"), "minimumBase", p.minimumBase ?? 25, "", "number", 'min="0" max="100" required')}
- ${input(L("Required final affinity (%)", "Meta obrigatória do PDF (%)"), "goal", p.optimizer ? p.threshold : state.optimization.goal, "", "number", 'min="1" max="100" required')}</div>
+ <div class="pilotSteps">${input(L("01   Base resume ≥ (%)", "01   Currículo base ≥ (%)"), "minimumBase", p.minimumBase ?? 30, "", "number", 'min="0" max="100" required')}
+ ${icon("arrow-right")}${input(L("02   Final PDF ≥ (%)", "02   PDF final ≥ (%)"), "goal", p.optimizer ? p.threshold : 50, "", "number", 'min="1" max="100" required')}</div>
+ <output id="pilotRule" aria-live="polite"></output>
  <label>${L("Edit strategy", "Estratégia de edição")}<select name="strategy">${choicesFor({ skills: L("Skills only", "Apenas habilidades"), auto: strategies().auto, max: strategies().max }, p.strategy || "skills")}</select></label>
  <small>${L("First score the main resume alone. Below the minimum, skip generation. Below the final target, hold for review. Saving freezes the main resume, profile skills, selected versions and equipped items. New drafts require another approval.", "Primeiro avaliamos só o currículo principal. Abaixo do mínimo, pulamos a geração. Abaixo da meta final, a vaga fica para revisão. Salvar fixa o principal, as competências do perfil, as versões marcadas e os itens equipados. Novas versões exigem outra autorização.")}</small>
  <details open><summary>${L("Sources for this plan", "Fontes desta rotina")} · ${docs.length} ${L("compatible", "compatíveis")}</summary>
@@ -168,7 +170,43 @@ function syncOptimizerFields(form) {
   for (const el of form.querySelectorAll(".planPool input,.planPool select"))
     el.disabled = !active;
   form.elements.threshold.disabled = active;
+  updateRule(form);
 }
+function updateRule(form) {
+  const slot = form.querySelector("#pilotRule");
+  if (!slot) return;
+  const a = form.elements.minimumBase.valueAsNumber,
+    b = form.elements.goal.valueAsNumber;
+  const valid =
+    Number.isInteger(a) &&
+    Number.isInteger(b) &&
+    a >= 0 &&
+    a <= b &&
+    b <= 100 &&
+    b >= 1;
+  slot.classList.toggle("invalid", !valid);
+  slot.textContent = valid
+    ? L(
+        "Adapt from " +
+          a +
+          "% base match. Eligible to send from " +
+          b +
+          "% after tailoring, subject to the other rules.",
+        "Adapta a partir de " +
+          a +
+          "% na base. Pode enviar com " +
+          b +
+          "% ou mais no PDF, se cumprir as demais regras.",
+      )
+    : L(
+        "Use whole percentages up to 100. The final minimum must be at least the base minimum.",
+        "Use percentuais inteiros até 100. O mínimo final deve ser igual ou superior ao inicial.",
+      );
+}
+document.addEventListener("input", (e) => {
+  if (e.target.matches("#plan [name=minimumBase],#plan [name=goal]"))
+    updateRule(e.target.form);
+});
 document.addEventListener("change", (e) => {
   if (e.target.name === "optimizer") syncOptimizerFields(e.target.form);
 });
@@ -250,7 +288,6 @@ function signalSummary(data) {
       L("Focus", "Destaque"),
     ];
   const trials = data.trials || [];
-  const good = data.after.score != null && data.after.score >= data.goal;
   return `<div class="signals"><div class="signalParts">${Object.entries(parts)
     .map(
       ([key, value], i) =>
@@ -258,10 +295,9 @@ function signalSummary(data) {
     )
     .join("")}</div>
  ${gains(data)}${traceView(data)}${editSummary(data)}
- ${!good && parts.coverage < data.goal ? info(L("Even with perfect placement, the terms in this text support at most ", "Mesmo com o melhor posicionamento, os termos deste texto permitem no máximo ") + parts.coverage + "%. " + L("Only add experience you can document.", "Inclua apenas experiências que possa demonstrar.")) : ""}
  ${
    trials.length
-     ? `<details class="trials"><summary>${badge(L("Goal", "Meta") + " " + data.goal + "%", good ? "good" : "warm")} ${good ? L("Reached", "Atingida") : L("Below target", "Abaixo da meta")} · ${L("Source", "Fonte")} ${sourceName(data.version)} · ${data.focused ? L("Focused", "Focada") : L("Standard", "Padrão")} · ${trials.length} ${L("tests", "testes")}</summary>
+     ? `<details class="trials"><summary>${L("Compared versions", "Versões comparadas")} · ${L("Source", "Fonte")} ${sourceName(data.version)} · ${data.focused ? L("Focused", "Focada") : L("Standard", "Padrão")} · ${trials.length} ${L("tests", "testes")}</summary>
  <p>${L("Main before tailoring", "Principal antes da adaptação")} ${displayScore(data.base)}${removeDoc(0)} · ${data.considered} ${L("sources", "fontes")} · ${data.distinct} ${L("distinct", "distintas")}</p>
  ${trials.map((trial) => `<div class="proofRow"><b>${sourceName(trial.version)}${removeDoc(trial.version)} · ${trial.repair ? L("Recheck", "Revisão") : trial.deep ? L("Focused", "Focada") : L("Standard", "Padrão")}</b><span>${trial.error ? esc(labelOf(trial.error)) : displayScore(trial.before) + " → " + displayScore(trial.score) + " · " + trial.proof + " " + L("with context", "com contexto")}</span></div>`).join("")}
  <small>${L("Tests reflect the generated files. The gauges reflect your current edits.", "Os testes usam os arquivos gerados. Os medidores acompanham sua edição atual.")}</small></details>`

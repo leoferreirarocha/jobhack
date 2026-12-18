@@ -18,9 +18,12 @@ function fitDisplay(data) {
         "Weights favor titles and required skills. 80% for supported terms, 20% for details in examples, languages or credentials. This cannot predict selection.",
         "O peso favorece o cargo e os requisitos. 80% pelos termos encontrados, 20% por detalhes nos exemplos, idiomas ou credenciais. A nota não prevê a seleção.",
       );
-  if (data.strategy === "skills" && !data.manual) {
-    const terms = data.trace.addedSkills;
-    return `<div class="signals skillsTail"><b>${L("Skills at the end", "Habilidades ao final")}</b><div class="chips">${terms.map((x) => badge(x, "good")).join("") || L("No new skills to add.", "Nenhuma habilidade nova para incluir.")}</div><small>${L("The rest of your resume is unchanged.", "O restante do currículo foi preservado.")}</small></div>`;
+  if (data.strategy === "skills") {
+    const terms = data.trace.addedSkills || [];
+    return `<details class="skillsTail" ${terms.length && terms.length <= 7 && !data.manual ? "open" : ""}>
+    <summary>${data.manual ? L("Initial changes", "Alterações iniciais") : L("Skills added", "Habilidades incluídas")} · ${terms.length}</summary>
+    <div class="chips">${terms.map((x) => badge(x, "good")).join("") || L("No new skills to add.", "Nenhuma habilidade nova para incluir.")}</div>
+    ${data.manual ? `<small>${L("Updated evidence score", "Afinidade após a edição")} · ${displayScore(report.score)}</small>` : ""}</details>`;
   }
   return `<div class="fitMeter"><div class="dial" style="--amount:${Number(report.score) || 0}%"><strong>${displayScore(report.score)}</strong></div>
  <div class="fitCopy"><small>${L("EVIDENCE SCORE", "NOTA DE EVIDÊNCIAS")} · ${sourceName(data.reference ?? data.version)}${removeDoc(data.reference ?? data.version)}</small>

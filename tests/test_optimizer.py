@@ -276,6 +276,15 @@ class OptimizerTests(TestCase):
         self.call("plan", DEFAULT_PLAN)
         self.assertEqual(self.call("preview", dict(id=role["id"]))["text"], MAIN)
 
+    def test_two_stage_skills_plan(self):
+        # Exercise the UI defaults with the actual draft generator and a fake transport.
+        self.call("plan", self.plan | dict(strategy="skills", minimumBase=30, goal=50))
+        rows = self.s.cycle("queue")["rows"]
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(r["ticket"] for r in rows), rows)
+        self.assertEqual(self.s.cycle("run")["sent"], 2)
+        self.assertEqual(self.tx.call_count, 2)
+
     def test_floor_stops_before_any_pdf_generation(self):
         self.call("plan", self.plan | dict(minimumBase=60))
         with patch(

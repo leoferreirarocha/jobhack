@@ -99,3 +99,40 @@ button:hover {
 #language {
   padding: 4px 11px;
 }
+
+#bridge {
+  background: linear-gradient(112deg, #32203d, #201e33);
+  border: 1px solid #48304c;
+}
+#pair {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.routes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 12px 0 6px;
+}
+#clip {
+  width: 100%;
+  color: #ff96cb;
+}
+#selectionHint {
+  display: block;
+  color: #c3bcd6;
+  margin-top: 8px;
+}
+#notice:not(:empty) {
+  position: sticky;
+  top: 0;
+  background: #13111e;
+  padding: 9px 0;
+  z-index: 1;
+}
+#shortcuts button {
+  font-size: 13px;
+}
+#preview:not([hidden]) {
+  border: 1px solid #4e796b;
+}

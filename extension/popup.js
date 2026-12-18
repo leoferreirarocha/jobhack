@@ -73,14 +73,19 @@ $("erase").onclick = () => {
   localStorage.removeItem("answers");
   location.reload();
 };
+function importValues(data) {
+  if (!data || typeof data !== "object") throw Error();
+  for (const [k, box] of Object.entries(fields))
+    if (typeof data[k] === "string")
+      box.value = data[k].slice(0, box.maxLength);
+  $("preview").hidden = true;
+  $("profile").open = true;
+}
 $("import").onclick = () => {
   try {
     const data = JSON.parse($("transfer").value);
     if (data.format !== "JobHack Fill 1") throw Error();
-    for (const [k, box] of Object.entries(fields))
-      if (typeof data.fields[k] === "string")
-        box.value = data.fields[k].slice(0, box.maxLength);
-    $("preview").hidden = true;
+    importValues(data.fields);
     $("transfer").value = "";
     notice(
       L(

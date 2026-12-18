@@ -12,6 +12,14 @@ const guideCopy = () => ({
     "Explore the 3D city. Drag to rotate and select a district for its missions.",
     "Arraste para girar a cidade 3D. Escolha um distrito para ver suas missões.",
   ),
+  "brief-back": L(
+    "Return to this job and its requirements.",
+    "Volte à vaga e aos requisitos.",
+  ),
+  "brief-compare": L(
+    "Check scores and coverage for the resumes in your collection.",
+    "Veja a afinidade e a cobertura dos currículos da coleção.",
+  ),
   "opt-open": L(
     "Set a target and decide how much the optimizer can change your resume.",
     "Defina a meta e quanto o otimizador pode alterar seu currículo.",

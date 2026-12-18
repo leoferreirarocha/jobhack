@@ -46,8 +46,10 @@ function quickDeck() {
  <label>${L("Search with", "Buscar com")}<select id="docChoice" ${cards.length ? "" : "disabled"}>
  ${cards.length && !cards.some((c) => !c.num) ? '<option value="0">' + L("No resume", "Sem currículo") + "</option>" : ""}
  ${cards.length ? cards.map((c) => `<option value="${c.num}" ${c.num === equipped ? "selected" : ""}>${esc(docTitle(c))}</option>`).join("") : `<option>${L("Add a resume", "Adicione um currículo")}</option>`}</select></label>${currentCV() ? removeDoc(equipped) : ""}
- ${btn("lab-kit", L("Equipment", "Equipamento") + " · " + state.kit.filter((i) => i.on).length, "star", "gearJump")}
- ${btn("library", L("Collection", "Coleção") + " · " + cards.length, "book-open", "openKit")}
+ ${btn("library", L("Collection", "Coleção") + " · " + cards.length, "book-open", "openKit")}</div>`;
+}
+function deckTools() {
+  return `<div class="deckExtras">${btn("lab-kit", L("Equipment", "Equipamento") + " · " + state.kit.filter((i) => i.on).length, "star", "gearJump")}
  ${state.settings.game ? btn("tree", L("Skills", "Habilidades"), "star", "treeBtn") : ""}
  ${btn("assistant", L("Form assistant", "Assistente de formulários"), "bolt", "kitAssist")}</div>`;
 }
