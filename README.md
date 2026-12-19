@@ -1,4 +1,4 @@
-# JobHack · 0.18.0 beta
+# JobHack · 0.19.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,7 +8,23 @@ Find jobs, tailor a resume for a role or a single posting, and review introducti
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## What's new in 0.18.0
+## What's new in 0.19.0
+
+**Bring in a job without copying it.** Connect the [browser assistant](#optional-browser-assistant) on the JobHack tab. Open one HTTPS listing and choose **Import full job**. The browser looks for [JobPosting data](https://schema.org/JobPosting) and recognizable page sections. Review the employer, title, description, location, work model and public link before saving. If the page has several jobs or hides its details, select a passage and use **Clip selected listing** instead.
+
+![JobHack Fill popup connected to the local app](fill.png)
+
+**Browse with ← and →** inside a job. The counter follows the filtered sort order. A focused form control keeps its native arrow keys. Choose **Compare changes** in the resume editor for a side-by-side view of the source and current text. Turn off **Changes only** to see surrounding lines. Large documents may be compared in blocks.
+
+![Fictional draft compared with its source](changes.png)
+
+**Track results.** When you change a job to Applied, Interview or Offer, record the resume used and adjust your profession label. Under **My jobs → Application performance**, group by resume, employer or profession. Each job counts once. Interview rates count only recorded interviews. Closing a job or stopping tracking preserves its history. Removing a PDF leaves its number in the report. Older records can have an unknown date or resume. An email accepted by the SMTP server links the exact local PDF to that job. Acceptance is not proof of delivery to the inbox.
+
+**Stay on top of follow-ups.** The bell combines listing changes with jobs and recruiter contacts due today, overdue or coming up within seven days. Record an activity or change a reminder from there. This dashboard runs inside JobHack. It sends no messages or system notifications.
+
+**Personalize your season.** Open the profile for monthly goals and four city palettes. Progress counts distinct days of searching, drafting, practice and follow-up. Goals persist at the monthly reset. The skyline gains lights as the account levels up. Blue hour unlocks at level 2, Solar flare at 3 and Aurora at 5. The game's motion preference and the system reduced-motion setting control screen transitions.
+
+## Reading jobs
 
 **Open a job → check the fit → tailor.** Use the three section shortcuts to move between the match, the original description and the team or interview tools. Select the source resume beside **Tailor resume**. Open **More resume options** for full rewrites and custom drafts. The editor keeps the PDF next to the text on wide screens. Use **Back to job** to return to the listing.
 
@@ -175,7 +191,7 @@ Use **Equipped PDF** inside the job to download a chosen version. Equipping a do
 3. **Save locally** is optional. It stores answers without encryption in that browser profile. To remove them use **Erase** in the extension. Resetting the desktop app leaves this separate browser data in place.
 4. On a trusted HTTPS form, select **Scan this page**. Review the domain, labels and values. Check the fields you want and choose **Fill selected fields**. The site can read those values as soon as they are filled. Attach the correct PDF and review the application yourself before submitting.
 
-The paired shortcuts work in the same browser profile. **Open JobHack** focuses the current app. **Autopilot** shows whether sending is enabled in the plan and opens its controls. Edit rules, simulate or approve delivery in the app itself. On an HTTPS job page, highlight up to 50,000 characters and choose **Clip selected listing**. Check the page title and company and verify the link before analysis. The shortcut strips query parameters and fragments, so you may need to restore the public job ID on some sites.
+The separate extension ZIP can also be extracted anywhere you keep the folder. Choose the folder containing manifest.json. If upgrading an unpacked extension, replace its files and reload it in the browser extensions manager. Reconnect the app tab. The paired shortcuts work in the same browser profile. **Open JobHack** focuses the current app. **Autopilot** shows whether sending is enabled in the plan and opens its controls. Edit rules, simulate or approve delivery in the app itself. On an HTTPS job page, highlight up to 50,000 characters and choose **Clip selected listing**. Check the page title and company and verify the link before analysis. The selection shortcut strips query parameters and fragments. Full import keeps a short list of public job ID parameters. Verify the public link on sites that use other parameters. The first 50,000 characters fit the local editor. Longer imports show a warning.
 
 **Disconnect** drops the shortcut. Pair again after closing or reloading the app. The extension stores a tab ID, local origin and temporary page identifier. It does not store the launch token. The extension uses [temporary access to the current tab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It recognizes common Portuguese and English labels for basic contact details, state, area, school, profile links and a professional summary in visible, empty text fields. Embedded frames, unusual controls, file attachments, declarations and submission remain manual.
 

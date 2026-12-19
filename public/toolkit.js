@@ -217,6 +217,7 @@ function editCard(id) {
 async function commitTool(payload) {
   state.tools = await api("toolkit", { ...payload, hero: heroKey() });
   if ($(".pathDock")) $(".pathDock").outerHTML = careerDock();
+  refreshBell();
 }
 async function findScope(kind, limit = 50) {
   const world = kind === "world";

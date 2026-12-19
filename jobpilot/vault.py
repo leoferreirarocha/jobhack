@@ -37,6 +37,7 @@ KEYS = {
     "searches",
     "workbench",
     "optimization",
+    "season",
     "expertise",
     "ledgerOwner",
 }

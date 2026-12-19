@@ -226,6 +226,7 @@ function render() {
     refreshPaper("cvText", 0);
   }
   if (view === "explore" || view === "track") list();
+  else readingOrder = [];
   if (view === "outreach") prospect().catch(fail);
   if (view === "auto") syncOptimizerFields($("#plan"));
   afterRender();
@@ -246,6 +247,7 @@ function navigate(to) {
   limit = 16;
   render();
   window.scrollTo(0, 0);
+  sceneTransition();
 }
 function stats() {
   const n = (s) => tracked.items.filter((j) => j.status === s).length;
@@ -363,6 +365,7 @@ function list() {
     items.sort((a, b) => b.date.localeCompare(a.date));
   else if (sort === "Maior salário")
     items.sort((a, b) => (b.pay || 0) - (a.pay || 0));
+  readingOrder = items.map((item) => item.id);
   $("#list").innerHTML =
     items.slice(0, limit).map(card).join("") +
       (items.length > limit
@@ -425,7 +428,7 @@ async function applyFilters(profile, forceStudios = false) {
     await refreshStudios();
 }
 function track() {
-  return `<div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
+  return `<div class="trackStats">${outcomesButton()}</div><div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
 }
 function cv() {
   return `<div class="stack formpage">${resumePanel()}${collectionSummary()}${factsButton()}<div class="heading documentHead"><h2>${L("My documents", "Meus documentos")}</h2>${btn("versions", L("Resume history", "Histórico de currículos"), "book-open")}</div>${resumeStyle()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>
@@ -450,8 +453,9 @@ function market() {
    .join("")}</div></div>
  <div class="panel"><h3>${t("Reading these results")}</h3><p>${t("Each term counts once per job, including preferred qualifications. This sample reflects your sources and filters. Add custom terms to expand the vocabulary.")}</p></div></div></div>`;
 }
-async function detail(id) {
+async function detail(id, previous = null) {
   const full = await readPosting(id);
+  if (previous && (!dialog.open || !previous.isConnected)) return;
   const item =
     (view === "track" ? tracked : result).items.find((j) => j.id === id) ||
     tracked.items.find((j) => j.id === id) ||
@@ -467,9 +471,10 @@ function follow() {
     t("Track job"),
     `<form id="follow" class="stack"><h3>${esc(j.company)} · ${esc(j.title)}</h3>
  <label>${t("Stage")}<select name="status">${options(stages, j.status || "Salva")}</select></label>
- ${input(t("Follow-up date"), "follow", j.follow, "", "date")}<label>${t("Notes and professional contact")}<textarea name="note" rows="5" maxlength="4000">${esc(j.note)}</textarea></label>
+ ${followFields(j)}${input(t("Follow-up date"), "follow", j.follow, "", "date")}<label>${t("Notes and professional contact")}<textarea name="note" rows="5" maxlength="4000">${esc(j.note)}</textarea></label>
  <div class="heading"><button class="primary">${t("Save changes")}</button>${j.status ? btn("untrack", t("Stop tracking"), "trash-2", "danger", j.id) : ""}</div></form>`,
   );
+  toggleApplicationFields();
 }
 function manual() {
   modal(
@@ -606,6 +611,7 @@ function privacy() {
  <h3>${t("Remove my data")}</h3><p>${t("Also clears delivery records and the schedule. Downloaded PDFs and reports remain in their destination folders.")}</p>${btn("reset", t("Erase local data"), "trash-2", "danger")}</section>`;
 }
 async function handle(action, id) {
+  if (action.startsWith("pulse-")) return pulseAction(action.slice(6), id);
   if (action === "brief-back") return confirmDraftClose() && detail(id);
   if (action.startsWith("brief-")) return briefAction(action, id);
   if (action === "facts") return factsPanel();
@@ -808,6 +814,8 @@ async function handle(action, id) {
         strict: false,
       });
       break;
+    case "turnJob":
+      return turnJob(Number(id));
     case "detail":
       await detail(id);
       break;
@@ -851,7 +859,7 @@ async function handle(action, id) {
       await adapt(true);
       break;
     case "original":
-      $("#original").hidden = !$("#original").hidden;
+      switchDiff();
       break;
     case "contact":
       await teamPanel();
@@ -1037,6 +1045,9 @@ document.addEventListener("submit", async (e) => {
   if (submit) submit.disabled = true;
   try {
     switch (form.id) {
+      case "goalBook":
+        await saveGoals(form);
+        break;
       case "settings":
         for (const k of ["game", "sound", "shake", "motion"])
           data[k] = f.has(k);
@@ -1083,7 +1094,8 @@ document.addEventListener("submit", async (e) => {
         break;
       case "manual": {
         const job = await api("manual", data);
-        await api("track", { id: job.id, status: "Salva" });
+        if (!job.alreadyTracked)
+          await api("track", { id: job.id, status: "Salva" });
         await load();
         stage = "";
         navigate("track");

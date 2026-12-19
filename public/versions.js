@@ -147,6 +147,7 @@ function editorDraft(d, job, title, notes = "") {
     `<div class="stack workbench draftDesk">
     <div class="deskTools">
       ${sourceJob ? btn("brief-back", L("Back to job", "Voltar à vaga"), "arrow-left", "text", job) : ""}
+      ${btn("original", L("Compare changes", "Comparar alterações"), "book-open", "text")}
       ${job ? btn("saveVersion", L("Save version", "Salvar versão"), "bookmark") : ""}
       ${btn("pdf", t("Download PDF"), "download", "primary")}
     </div>
@@ -155,12 +156,16 @@ function editorDraft(d, job, title, notes = "") {
  ${splitEditor(`<label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-auto-skills="${esc(JSON.stringify(d.autoSkills || []))}" data-version-job="${esc(job)}" data-style="${esc(JSON.stringify(d.style))}" rows="18" maxlength="65000">${esc(d.text)}</textarea></label>`, "draft")}
  <div class="actions mainTools">
   ${btn("audit", L("Check PDF", "Verificar PDF"), "list-checks", "text", "draft")}
-  ${btn("original", L("Compare source", "Ver currículo de origem"), "book-open", "text")}
   ${job ? btn("versions", L("History", "Histórico"), "calendar-days", "text", job) : ""}
   ${btn("previewPdf", L("Open PDF", "Abrir PDF"), "file-text", "text", "draft")}
   ${btn("txt", L("Download TXT", "Baixar TXT"), "download", "text")}
  </div>
- <div id="original" hidden class="pre">${removeDoc(d.analysis?.reference ?? 0)}${esc(d.referenceText ?? state.resume)}</div>
+ <section id="original" hidden class="difference">
+ <div class="heading"><b class="diffCount" role="status"></b><label><input type="checkbox" checked> ${L("Changes only", "Só alterações")}</label></div>
+ <div class="splitRow splitHeader"><div>${L("Source", "Origem")} · ${sourceName(d.analysis?.reference ?? 0)} ${removeDoc(d.analysis?.reference ?? 0)}</div><div>${L("Current draft", "Versão atual")}</div></div>
+ <div class="splitRows" tabindex="0"></div>
+ <details><summary>${L("Original text", "Texto de origem")}</summary><div class="rawSource pre">${esc(d.referenceText ?? state.resume)}</div></details>
+ </section>
  <div id="audit-draft"></div>
  ${!compact ? breakdown : ""}
  <small>${job ? L("PDF downloads also save a private copy. Autopilot uses your saved plan.", "Baixar o PDF também guarda uma cópia privada. O piloto usa a rotina salva.") : ""}</small>

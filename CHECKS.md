@@ -1,6 +1,13 @@
-# 0.18.0 beta · Release checks
+# 0.19.0 beta · Release checks
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
+
+## Import, outcomes and seasons
+
+- Run `python tests/check_fill.py` with a temporary browser. It exercises one structured posting, an ambiguous page and a malformed JSON-LD page with an HTML fallback. A reviewed listing reaches the local job reader and PDF preview. The application fixture must receive no submission.
+- Run `node tests/review.cjs` to check that the change segments reconstruct both documents across 1,001 synthetic comparisons.
+- Run `python tests/check_ui.py`. Check arrow navigation, the select focus guard, comparison highlights updated during edits, an upcoming contact, profile goals, scene persistence and grouping by version, company and profession.
+- Run `python -m unittest tests.test_outcomes tests.test_optimizer` for legacy history, repeated imports, manual changes of stage, SMTP acceptance, unlocks and monthly day counting. Exact links require known resume numbers. Do not infer a historical PDF from the currently equipped version.
 
 ## Job reader and shortcuts
 

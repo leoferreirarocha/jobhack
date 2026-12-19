@@ -219,6 +219,75 @@ with s.connection() as db:
             assert desk.input_value("#manual [name=company]") == ""
             assert desk.input_value("#plan [name=threshold]") == "73"
             assert not page.evaluate("!!window.submitted")
+            desk.click('dialog [data-action="close"]')
+            page.evaluate("""() => {
+              const script=document.createElement('script');
+              script.type='application/ld+json';
+              script.textContent=JSON.stringify({'@graph':[{'@type':'Organization'},{'@type':'JobPosting', title:'Designer',
+              hiringOrganization:{name:'Sample Games'},description:'<h2>Overview</h2><p>Plan &amp; improve levels for the game.</p><script>ignored</script>',
+              jobLocationType:'TELECOMMUTE',applicantLocationRequirements:{name:'Brazil'},
+              baseSalary:{currency:'BRL',value:{minValue:3500,maxValue:6000,unitText:'MONTH'}},skills:['Unity','C#']}]});
+              document.head.append(script);
+              history.pushState({},'', '/jobs?currentJobId=4321&token=private#ignore');
+              getSelection().removeAllRanges()
+            }""")
+            if os.getenv("JOBHACK_SHOTS"):
+                destination = Path(os.environ["JOBHACK_SHOTS"])
+                destination.mkdir(exist_ok=True, parents=True)
+                panel.reload()
+                panel.wait_for_selector("#pilot:has-text('Sending off')")
+                panel.locator("body").screenshot(path=str(destination / "fill.png"))
+            page.bring_to_front()
+            press("capture")
+            desk.wait_for_selector(".importNote", timeout=4500)
+            assert desk.input_value("#manual [name=title]") == "Designer"
+            assert desk.input_value("#manual [name=company]") == "Sample Games"
+            assert desk.input_value("#manual [name=location]") == "Brazil"
+            assert desk.input_value("#manual [name=mode]") == "Remoto"
+            assert (
+                desk.input_value("#manual [name=url]")
+                == "https://application.example.org/jobs?currentJobId=4321"
+            )
+            desc = desk.input_value("#manual [name=text]")
+            assert (
+                all(
+                    s in desc
+                    for s in ("Plan & improve", "Unity, C#", "3500", "6000", "MONTH")
+                )
+                and "ignored" not in desc
+            )
+            assert not desk.evaluate("tracked.items.length")
+            desk.click('dialog [data-action="close"]')
+            page.evaluate("""() => {
+               document.querySelector('script[type="application/ld+json"]').textContent=JSON.stringify([{ "@type":"JobPosting","title":"QA" },{"@type":"JobPosting","title":"Engineer"}])
+            }""")
+            page.bring_to_front()
+            press("capture")
+            panel.wait_for_selector("#notice:has-text('Several jobs')")
+            assert not desk.is_visible("dialog")
+            page.evaluate("""() => {
+               document.querySelector('script[type="application/ld+json"]').textContent='malformed';
+               document.body.innerHTML='<main><h1>Developer</h1><div class="company-name">Sample Labs</div><div class="job-location">Porto</div><div class="job-description"><p>Build and test apps in the cloud.</p><form>ignore private form</form></div></main>';
+            }""")
+            page.bring_to_front()
+            press("capture")
+            desk.wait_for_selector("#manual", timeout=4500)
+            assert desk.input_value("#manual [name=company]") == "Sample Labs"
+            assert (
+                desk.input_value("#manual [name=text]")
+                == "Build and test apps in the cloud."
+            )
+            assert desk.input_value("#manual [name=title]") == "Developer"
+            desk.click("#manual button.primary")
+            desk.wait_for_selector(".briefDock", timeout=6500)
+            assert desk.evaluate(
+                'tracked.items.length===1 && activeJob.company==="Sample Labs"'
+            )
+            desk.click("dialog [data-action=adapt]")
+            desk.wait_for_selector("#paper-draft[data-state=ok]", timeout=7500)
+            print(
+                "Full import, ambiguity, HTML fallback, saved job and live draft passed."
+            )
             desk.reload()
             desk.wait_for_selector("html[data-jobhack-desk]")
             press("home")

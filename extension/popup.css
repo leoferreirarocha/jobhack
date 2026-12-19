@@ -100,6 +100,29 @@ button:hover {
   padding: 4px 11px;
 }
 
+#connectHint {
+  margin: 9px 0 2px;
+  font-size: 13px;
+}
+#capture {
+  margin: 12px 0 6px;
+}
+#capture:hover,
+#fill:hover {
+  background: #ff88c8;
+}
+#scan {
+  background: #202035;
+  color: #a8ffdf;
+  border: 1px solid #44756c;
+}
+#scan:hover {
+  background: #30364a;
+}
+.routes {
+  border-top: 1px solid #55415d;
+  padding-top: 12px;
+}
 #bridge {
   background: linear-gradient(112deg, #32203d, #201e33);
   border: 1px solid #48304c;

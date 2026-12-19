@@ -4,6 +4,10 @@
 
 | Change | Files and contracts |
 | --- | --- |
+| Browser import | `extension/posting.js` is a self-contained extractor. Keep it serializable and return a plain draft. Extend the fixture in `tests/check_fill.py` before changing a selector. |
+| Reading order and differences | `public/review.js` coordinates paging over the current sorted list and compares source and edited text in memory. `public/pulse.css` holds the related layouts. |
+| Application history | `jobpilot/outcomes.py` records first known stages, role labels and resume numbers per job. `public/pulse.js` groups these records on demand. Outcomes stay in the local job database alongside tracking, outside character backups. |
+| Monthly objectives | `jobpilot/seasons.py` counts milestones. `public/seasons.js` manages goals, unlocks, lights and transitions. Change both UI and server level gates when adding palettes. |
 | Reading and motion | `public/brief.js` groups posting data and reuses existing actions. `public/scroll.js` tracks visible sections and releases observers when panels change. `public/reader.css` owns responsive controls, sticky offsets and motion preferences. |
 | Browser integration | `extension/bridge.js` talks to a paired tab. `public/assistant.js` accepts only navigation or a draft from selected text. Keep all authorization in the main app. Update the asset list in `build.ps1` when adding extension files. |
 | Map art or paths | Edit `public/regions.js`. Each district has a stable ID, coordinates in percent, a color, career keys and an SVG landmark. New careers fall back to Crossroads. `public/expedition.js` draws the scene and connects stations to real tools. The 3D city lives separately in `world.js`. |

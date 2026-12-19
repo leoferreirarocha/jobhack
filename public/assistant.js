@@ -41,6 +41,7 @@ function assistantPanel() {
  <div class="pathHeader">${glyph("bolt")}<div><span>JOBHACK FILL</span><h2>${L("Your contact card", "Seu cartão de contato")}</h2></div></div>
  <ol class="fillSteps"><li>${L("In Edge or Chrome, open Extensions, enable developer mode and choose Load unpacked. Pick the extension folder beside JobHack.exe.", "No Edge ou Chrome, abra Extensões, ative o modo do desenvolvedor e clique em Carregar sem compactação. Escolha a pasta extension ao lado de JobHack.exe.")}</li>
  <li>${L("Review these details. In JobHack Fill, connect this tab and use Read card, or copy and paste the card into My answers.", "Confira os dados. No JobHack Fill, conecte esta aba e use Ler cartão ou copie e cole o cartão em Minhas respostas.")}</li>
+ <li>${L("On an HTTPS posting, choose Import full job to create a local draft. Review the company, description and link before saving.", "Em um anúncio HTTPS, clique em Importar vaga completa para criar um rascunho local. Confira a empresa, a descrição e o link antes de salvar.")}</li>
  <li>${L("Open the job form, scan it and check only the fields you want filled. Review and submit on the employer site.", "Abra o formulário, analise a página e marque só os campos desejados. Confira e envie pelo site da empresa.")}</li></ol>
  <div class="grid" id="transferFields">${Object.entries(values)
    .map(([k, [label, v]]) =>
@@ -107,9 +108,34 @@ function connectAssistant() {
         return;
       manual();
       const fields = $("#manual").elements;
-      fields.title.value = title.slice(0, 180);
+      fields.title.value = title.slice(0, 260);
       fields.text.value = text;
       fields.url.value = url;
+      if (request.method) {
+        fields.company.value = String(request.company || "").slice(0, 130);
+        fields.location.value = String(request.location || "").slice(0, 300);
+        if (modes.includes(request.mode)) fields.mode.value = request.mode;
+        const note = document.createElement("div");
+        note.className = "wide importNote";
+        note.textContent =
+          (request.method === "structured"
+            ? L("Structured job data", "Dados estruturados da vaga")
+            : L("Job page", "Página da vaga")) +
+          " · " +
+          new URL(url).hostname +
+          " · " +
+          (request.truncated
+            ? L(
+                "First 50,000 characters only. ",
+                "Somente os primeiros 50 mil caracteres. ",
+              )
+            : "") +
+          L(
+            "Review details and link before saving.",
+            "Confira os dados e o link antes de salvar.",
+          );
+        $("#manual").prepend(note);
+      }
       fields.company.focus();
     } else return;
     event.preventDefault();

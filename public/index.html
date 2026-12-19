@@ -50,6 +50,10 @@
     <link rel="stylesheet" href="/reader.css" />
     <script src="/brief.js" defer></script>
     <script src="/scroll.js" defer></script>
+    <link rel="stylesheet" href="/pulse.css" />
+    <script src="/pulse.js" defer></script>
+    <script src="/seasons.js" defer></script>
+    <script src="/review.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -65,6 +69,28 @@
         </button>
         <nav id="nav"></nav>
         <div class="tools">
+          <button
+            class="icon"
+            id="inbox"
+            data-action="pulse-inbox"
+            aria-label="Notifications"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="19"
+              height="19"
+              stroke="currentColor"
+              fill="none"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0M12 3V2"
+              />
+            </svg>
+          </button>
           <button
             class="icon"
             id="audio"

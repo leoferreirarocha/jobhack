@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "JobHack Fill",
-  "description": "Clip selected jobs to the local app, open Autopilot and review fields before filling. Never submits forms.",
-  "version": "0.18.0",
+  "description": "Import job listings, open local Autopilot settings and review answers before filling forms. You submit the application.",
+  "version": "0.19.0",
   "permissions": ["activeTab", "scripting"],
   "action": { "default_popup": "popup.html", "default_title": "JobHack Fill" }
 }

@@ -165,6 +165,8 @@ function navBar() {
 function refreshHud() {
   const o = state.settings,
     p = state.progress;
+  updateWorld();
+  refreshBell();
   document.documentElement.dataset.theme = o.theme;
   document.body.classList.toggle("quiet", !o.motion);
   document.body.classList.toggle("focusMode", !o.game);
@@ -182,8 +184,8 @@ function refreshHud() {
     : L("Enable sound", "Ativar som");
   $("#audio").setAttribute("aria-label", $("#audio").title);
   $("#localData").textContent = L(
-    "Local storage · JobHack 0.18.0 beta",
-    "Dados locais · JobHack 0.18.0 beta",
+    "Local storage · JobHack 0.19.0 beta",
+    "Dados locais · JobHack 0.19.0 beta",
   );
   if ($(".pathDock") && result) $(".pathDock").outerHTML = careerDock();
   if ($(".routeStrip") && state.settings.game)
@@ -300,7 +302,7 @@ function playerPanel() {
   modal(
     L("Player profile", "Perfil de jogador"),
     `<div class="stack">${experienceBar()}
- ${pathSummary()}${campaignLink()}${medals()}<div class="actions">${btn("map-open", L("Career map", "Mapa profissional"), "compass")}${btn("lab-kit", L("Equipment", "Equipamentos"), "star")}${btn("vault-open", L("Backup & restore", "Backup e restauração"), "download")}</div>${collectionSummary()}${factsButton()}${trainingBar()}<div class="actions playTools">${btn("inventory", L("Inventory", "Inventário"), "star")}${btn("city", L("Career city", "Cidade das carreiras"), "compass")}${btn("practice", L("Interview duel", "Duelo de entrevista"), "trophy", "primary")}</div><form id="character" class="stack">${input(L("Nickname · stays on this PC", "Apelido · fica apenas neste PC"), "nickname", o.nickname, L("Player One", "Jogador 1"), "text", 'maxlength="22"')}
+ ${pathSummary()}${seasonLink()}${campaignLink()}${medals()}<div class="actions">${btn("map-open", L("Career map", "Mapa profissional"), "compass")}${btn("lab-kit", L("Equipment", "Equipamentos"), "star")}${btn("vault-open", L("Backup & restore", "Backup e restauração"), "download")}</div>${collectionSummary()}${factsButton()}${trainingBar()}<div class="actions playTools">${btn("inventory", L("Inventory", "Inventário"), "star")}${btn("city", L("Career city", "Cidade das carreiras"), "compass")}${btn("practice", L("Interview duel", "Duelo de entrevista"), "trophy", "primary")}</div><form id="character" class="stack">${input(L("Nickname · stays on this PC", "Apelido · fica apenas neste PC"), "nickname", o.nickname, L("Player One", "Jogador 1"), "text", 'maxlength="22"')}
  <div class="faces">${faceNames.map((x, i) => `<label><input name="avatar" type="radio" aria-label="${x}" value="${x}" ${o.avatar === x ? "checked" : ""}>${avatar({ ...o, avatar: x })}</label>`).join("")}</div>
  <div class="swatches">${Object.entries(tint)
    .map(

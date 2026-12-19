@@ -284,6 +284,11 @@ class OptimizerTests(TestCase):
         self.assertTrue(all(r["ticket"] for r in rows), rows)
         self.assertEqual(self.s.cycle("run")["sent"], 2)
         self.assertEqual(self.tx.call_count, 2)
+        history = self.call("outcomes", {})
+        self.assertEqual(len(history), 2)
+        self.assertTrue(
+            all(r["accepted"] and r["available"] == r["version"] for r in history)
+        )
 
     def test_floor_stops_before_any_pdf_generation(self):
         self.call("plan", self.plan | dict(minimumBase=60))

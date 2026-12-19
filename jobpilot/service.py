@@ -29,6 +29,8 @@ from . import (
     searchlab,
     skill_tail,
     campaign,
+    outcomes,
+    seasons,
 )
 from .discovery import evidence
 from .onepage import tailor, TOO_LONG, MISSING, audit, document
@@ -109,8 +111,15 @@ class Service:
             CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, at TEXT, data TEXT);
             """)
             db.executescript(
-                archive.SCHEMA + career.SCHEMA + paths.SCHEMA + radar.SCHEMA
+                archive.SCHEMA
+                + career.SCHEMA
+                + paths.SCHEMA
+                + radar.SCHEMA
+                + outcomes.SCHEMA
             )
+            if not self.get(db, "outcomes_v1"):
+                outcomes.backfill(db)
+                self.put(db, "outcomes_v1", True)
             if not self.get(db, "discovery_v1"):
                 db.execute("INSERT OR IGNORE INTO discovery SELECT id,'' FROM jobs")
                 self.put(db, "discovery_v1", True)
@@ -192,6 +201,7 @@ class Service:
                 language=self.get(db, "language", "en"),
                 settings=progress.options(self.get(db, "settings", {})),
                 progress=progress.status(db),
+                season=seasons.season(db, self.get(db, "season", {})),
                 roster=paths.view(self, db),
                 kit=workkit.records(self, db),
                 expertise=knowledge.profile(self, db),
@@ -319,6 +329,13 @@ class Service:
         return result
 
     def action(self, cmd, data):
+        if cmd in ("outcomes", "season"):
+            with self.connection() as db:
+                if cmd == "outcomes":
+                    return outcomes.history(db)
+                if "goals" in data:
+                    return seasons.configure(self, db, data)
+                return seasons.season(db, self.get(db, "season", {}))
         if cmd == "chapter":
             with self.connection() as db:
                 campaign.claim(db, int(data["number"]))
@@ -511,6 +528,12 @@ class Service:
                         settings["tint"], 1
                     ):
                         settings["tint"] = "pink"
+                    if progress.status(db)["level"] < {
+                        "tide": 2,
+                        "ember": 3,
+                        "bloom": 5,
+                    }.get(settings["scene"], 1):
+                        settings["scene"] = "city"
                     if settings["gear"] not in progress.inventory(db):
                         settings["gear"] = "base"
                     self.put(db, "settings", settings)
@@ -578,7 +601,15 @@ class Service:
             if cmd == "filters":
                 self.put(db, "profile", data["profile"])
             elif cmd == "job":
-                return self.job(db, data["id"])
+                j = self.job(db, data["id"])
+                row = db.execute(
+                    "SELECT status,note,follow FROM track WHERE id=?", (j["id"],)
+                ).fetchone()
+                return (
+                    j
+                    | (dict(row) if row else {})
+                    | dict(outcome=outcomes.get(db, j["id"]))
+                )
             elif cmd == "preview":
                 job = self.job(db, data["id"])
                 if job.get("partialIndex"):
@@ -706,8 +737,9 @@ class Service:
                     "version": number,
                 }
             elif cmd == "track":
-                self.job(db, data["id"])
+                applied_job = self.job(db, data["id"])
                 if data["status"] in TRACK:
+                    outcomes.record(db, applied_job, data["status"], now(), data)
                     if data["status"] in TRACK[:4]:
                         progress.award(
                             db,
@@ -747,7 +779,13 @@ class Service:
                     )
                 )
                 self.save_jobs(db, [job])
-                return job
+                return job | dict(
+                    alreadyTracked=bool(
+                        db.execute(
+                            "SELECT 1 FROM track WHERE id=?", (job["id"],)
+                        ).fetchone()
+                    )
+                )
             elif cmd == "delete":
                 db.execute(
                     "UPDATE jobs SET active=0 WHERE id=? AND source='manual'",
@@ -928,6 +966,7 @@ class Service:
                     "game_sources",
                     "jobs",
                     "track",
+                    "outcomes",
                     "sent",
                     "reports",
                     "report_index",
@@ -1240,6 +1279,9 @@ class Service:
                                 """INSERT INTO track VALUES(?,'Candidatura','','')
                                         ON CONFLICT(id) DO UPDATE SET status='Candidatura'""",
                                 (job["id"],),
+                            )
+                            outcomes.record(
+                                db, job, "Candidatura", now(), accepted=version
                             )
                         reason = "Aceito pelo servidor"
                         count += 1

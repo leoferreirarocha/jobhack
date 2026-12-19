@@ -1,13 +1,18 @@
 // activeTab only: pin a single local document, never its launch URL or credentials.
 const linkLabels = {
+  connectHint: L(
+    "Start JobHack.exe, then open this extension in its local tab. You can still fill forms without connecting.",
+    "Abra o JobHack.exe e clique na extensão na aba local. O preenchimento também funciona sem conexão.",
+  ),
   home: L("Open JobHack", "Abrir JobHack"),
   pilot: L("Autopilot", "Piloto automático"),
   assistant: L("Contact card", "Cartão de contato"),
   card: L("Read card", "Ler cartão"),
+  capture: L("Import full job", "Importar vaga completa"),
   clip: L("Clip selected listing", "Levar seleção ao JobHack"),
   selectionHint: L(
-    "Select job text on an HTTPS page first. Review the link and company before saving.",
-    "Selecione o anúncio numa página HTTPS. Revise o link e a empresa antes de salvar.",
+    "Open one HTTPS job listing or select the relevant text. Review the draft in JobHack.",
+    "Abra uma vaga em HTTPS ou selecione só o trecho desejado. Revise o rascunho no JobHack.",
   ),
 };
 for (const [id, text] of Object.entries(linkLabels)) $(id).textContent = text;
@@ -41,6 +46,7 @@ async function showPilot(link) {
 const paintLink = () => {
   const linked = !!localStorage.desk;
   $("shortcuts").hidden = !linked;
+  $("connectHint").hidden = linked;
   $("signal").textContent = linked
     ? L("Local shortcut", "Atalho local")
     : L("On the JobHack tab", "Na aba do JobHack");
@@ -105,6 +111,27 @@ $("pair").onclick = async () => {
 };
 async function routeToDesk(action) {
   const request = { action };
+  if (action === "capture") {
+    try {
+      const { id } = await activeTab();
+      const job = await onTab(id, readJobPage);
+      if (job.error === "multiple")
+        return notice(
+          L(
+            "Several jobs found. Open a single listing or clip a selection.",
+            "Várias vagas encontradas. Abra uma ou importe o trecho selecionado.",
+          ),
+        );
+      Object.assign(request, job, { action: "clip" });
+    } catch {
+      return notice(
+        L(
+          "No complete listing found. Open its HTTPS page or select the description and clip it.",
+          "Não encontrei a vaga completa. Abra o anúncio em HTTPS ou selecione a descrição e importe o trecho.",
+        ),
+      );
+    }
+  }
   if (action === "clip") {
     try {
       const { id } = await activeTab();
@@ -191,7 +218,7 @@ async function routeToDesk(action) {
     reconnect();
   }
 }
-for (const key of ["home", "pilot", "assistant", "card", "clip"])
+for (const key of ["home", "pilot", "assistant", "card", "clip", "capture"])
   $(key).onclick = () => routeToDesk(key);
 
 paintLink();

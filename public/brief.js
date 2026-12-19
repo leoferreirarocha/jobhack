@@ -139,6 +139,7 @@ function paintBrief(j, company) {
     ${!j.partialIndex && cards.length ? `<div class="mobileTailor" hidden>${btn("adapt", t("Tailor resume"), "file-text", "primary")}</div>` : ""}
     </div>`,
   );
+  pageControls(j);
   bookMotion();
 }
 function briefAction(key, id) {

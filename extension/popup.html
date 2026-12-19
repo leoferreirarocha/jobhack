@@ -14,13 +14,15 @@
     <div id="notice" role="status"></div>
     <section id="bridge">
       <div class="row"><b id="signal"></b><button id="pair"></button></div>
+      <p id="connectHint"></p>
       <div id="shortcuts" hidden>
+        <button class="primary" id="capture"></button>
+        <button id="clip"></button>
+        <small id="selectionHint"></small>
         <div class="routes">
           <button id="home"></button><button id="pilot"></button>
           <button id="assistant"></button><button id="card"></button>
         </div>
-        <button id="clip"></button>
-        <small id="selectionHint"></small>
       </div>
     </section>
     <button id="scan" class="primary"></button>
@@ -44,6 +46,7 @@
     </details>
     <script src="form.js"></script>
     <script src="popup.js"></script>
+    <script src="posting.js"></script>
     <script src="bridge.js"></script>
   </body>
 </html>

@@ -48,6 +48,9 @@ def options(raw):
         "tint": raw.get("tint")
         if raw.get("tint") in ("pink", "cyan", "lime", "gold", "violet")
         else "pink",
+        "scene": raw.get("scene")
+        if raw.get("scene") in ("tide", "ember", "bloom")
+        else "city",
         "theme": "light" if raw.get("theme") == "light" else "dark",
         "sound": raw.get("sound") is not False,
         "motion": raw.get("motion") is not False,

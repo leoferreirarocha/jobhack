@@ -34,6 +34,7 @@ function mountScroll() {
   metro.setAttribute("aria-hidden", "true");
   metro.innerHTML = "<i></i><i></i><i></i>";
   if (state.settings.game) scene.append(metro);
+  cityLights(scene);
   let frame;
   function update() {
     if (frame) return;

@@ -20,10 +20,10 @@ const labels = {
 };
 const copy = {
   language: pt ? "EN" : "PT",
-  title: L("Review before filling", "Revise antes de preencher"),
+  title: L("From listing to application", "Da vaga à candidatura"),
   intro: L(
-    "Open a job form, then scan its blank fields. Nothing is submitted.",
-    "Abra um formulário de vaga e confira os campos vazios. Nada será enviado.",
+    "Import a listing or fill the fields you choose. You submit the application.",
+    "Importe o anúncio ou preencha os campos que escolher. O envio é feito por você.",
   ),
   summary: L("My answers", "Minhas respostas"),
   save: L("Save locally", "Salvar localmente"),
@@ -34,7 +34,7 @@ const copy = {
     "Saving stores these answers unencrypted in this browser profile. No cloud sync.",
     "As respostas salvas ficam sem criptografia neste perfil do navegador. Sem sincronização.",
   ),
-  scan: L("Scan this page", "Analisar esta página"),
+  scan: L("Scan application form", "Analisar formulário de candidatura"),
   fill: L("Fill selected fields", "Preencher selecionados"),
 };
 Object.entries(copy).forEach(([k, v]) => ($(k).textContent = v));

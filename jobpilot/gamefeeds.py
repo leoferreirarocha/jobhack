@@ -34,7 +34,7 @@ def brazil_studio(slug, name):
         raise ValueError("Unknown studio.")
     url = "https://www.67bits.com/careers"
     with urlopen(
-        Request(url, headers={"User-Agent": "JobHack/0.18.0"}), timeout=15
+        Request(url, headers={"User-Agent": "JobHack/0.19.0"}), timeout=15
     ) as r:
         html = r.read(2000001)
     if len(html) > 2000000:
@@ -74,7 +74,7 @@ def studio(slug, name):
         raise ValueError("Unknown board.")
     origin = "https://datalprojects.com"
     with urlopen(
-        Request(origin + "/careers", headers={"User-Agent": "JobHack/0.18.0"}),
+        Request(origin + "/careers", headers={"User-Agent": "JobHack/0.19.0"}),
         timeout=16,
     ) as r:
         raw = r.read(2100001)
@@ -117,7 +117,7 @@ def indie_links():
     # The RSS archive also includes closed jobs. Keep entries on the current board.
     with urlopen(
         Request(
-            "https://www.workwithindies.com/", headers={"User-Agent": "JobHack/0.18.0"}
+            "https://www.workwithindies.com/", headers={"User-Agent": "JobHack/0.19.0"}
         ),
         timeout=16,
     ) as r:
@@ -140,7 +140,7 @@ def read_feed(slug, name):
     request = Request(
         url,
         headers={
-            "User-Agent": "JobHack/0.18.0",
+            "User-Agent": "JobHack/0.19.0",
             "Accept": "application/atom+xml,application/rss+xml,application/xml,text/xml",
         },
     )
