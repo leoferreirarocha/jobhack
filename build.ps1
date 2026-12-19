@@ -10,3 +10,8 @@ New-Item -ItemType Directory -Path $extensionFolder -Force | Out-Null
 foreach ($asset in "manifest.json","popup.html","popup.css","popup.js","bridge.js","posting.js","form.js") {
     Copy-Item -LiteralPath (Join-Path "extension" $asset) -Destination $extensionFolder -Force
 }
+$iconFolder = Join-Path $extensionFolder "icons"
+New-Item -ItemType Directory -Path $iconFolder -Force | Out-Null
+Get-ChildItem -LiteralPath "extension/icons" -File -Filter "icon-*.png" |
+    Copy-Item -Destination $iconFolder -Force
+Copy-Item -LiteralPath "extension/icons/source.svg" -Destination $iconFolder -Force

@@ -16,6 +16,11 @@ header,
   align-items: center;
   justify-content: space-between;
 }
+header b img {
+  vertical-align: middle;
+  margin-right: 9px;
+  image-rendering: pixelated;
+}
 header b {
   font: italic 900 21px system-ui;
 }

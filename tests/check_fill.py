@@ -71,6 +71,16 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
             pop.goto("chrome-extension://" + eid + "/popup.html")
             page.bring_to_front()
         pop.set_default_timeout(4000)
+        manifest = pop.evaluate("chrome.runtime.getManifest()")
+        for mapping in (manifest["icons"], manifest["action"]["default_icon"]):
+            for size, path in mapping.items():
+                assert pop.evaluate("""async src => {
+                    const image = new Image();
+                    image.src = chrome.runtime.getURL(src);
+                    await image.decode();
+                    return [image.naturalWidth, image.naturalHeight];
+                }""", path) == [int(size), int(size)]
+        assert pop.locator("header img").evaluate("el=>el.naturalWidth===64")
         for k, value in {
             "full": "Sample Example",
             "email": "test@example.org",

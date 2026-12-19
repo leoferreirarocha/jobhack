@@ -1,4 +1,4 @@
-# JobHack · 0.19.0 beta
+# JobHack · 0.19.1 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -7,6 +7,10 @@ Find jobs, tailor a resume for a role or a single posting, and review introducti
 **Free to download and use.** No JobHack account, cloud AI subscription or API key is needed. Public listings need internet access. Optional email delivery uses your existing SMTP account.
 
 ![JobHack search results for three fictional game design roles](preview.png)
+
+## JobHack Fill 0.19.1
+
+![JobHack Fill](extension/icons/icon-48.png) The browser toolbar, extensions manager and popup now share the JobHack pixel briefcase. To update an unpacked copy, keep the same folder, replace its files with the contents of the extension ZIP, then click **Reload** on the JobHack Fill card. There are no permission changes.
 
 ## What's new in 0.19.0
 
