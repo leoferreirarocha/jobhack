@@ -181,6 +181,8 @@ def message_for(job, name, lang="en"):
 
 
 def deliver(job, plan, secret, pdf, reserve):
+    from .languages import filename
+
     message = EmailMessage()
     message["From"] = plan["sender"]
     message["To"] = recipient(job)
@@ -193,7 +195,7 @@ def deliver(job, plan, secret, pdf, reserve):
         pdf,
         maintype="application",
         subtype="pdf",
-        filename="Curriculo.pdf" if lang == "pt" else "Resume.pdf",
+        filename=filename(plan["name"], job["title"], lang),
     )
     transmit(message, plan, secret, reserve)
 

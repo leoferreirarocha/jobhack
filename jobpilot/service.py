@@ -31,13 +31,18 @@ from . import (
     campaign,
     outcomes,
     seasons,
+    languages,
+    companion,
+    signals,
+    launcher,
 )
+from .ranking_cache import Requirements
 from .discovery import evidence
 from .onepage import tailor, TOO_LONG, MISSING, audit, document
 from .catalog import CATALOG, STARTER, GAME_BOARDS
 from .games import game_search
 from .documents import MAX_TEXT, draft, export_pdf
-from .matching import analyze, channels, find, terms
+from .matching import analyze, find, terms
 from .sources import DEFAULT_BOARDS, listing, read_board
 
 DEFAULT_FILTERS = dict(
@@ -92,6 +97,7 @@ def now():
 
 class Service:
     def __init__(self, folder):
+        self.requirements = Requirements()
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         self.path = self.folder / "jobpilot.sqlite3"
@@ -218,6 +224,8 @@ class Service:
                         "SELECT * FROM introductions ORDER BY at DESC LIMIT 100"
                     )
                 ],
+                launcher=launcher.status(),
+                languageBases=languages.bases(self, db),
                 resume=self.get(db, "resume", ""),
                 plan=self.get(db, "plan", DEFAULT_PLAN),
                 hasSecret=bool(self.get(db, "secret")),
@@ -233,10 +241,16 @@ class Service:
             raise ValueError("Vaga indisponível. Atualize a lista.")
         job = json.loads(row[0])
         recipient = delivery.recipient(job)
-        contacts = channels(job)
+        contacts = signals.contacts(job)
         if recipient and recipient not in contacts:
             contacts.insert(0, recipient)
-        return job | dict(contacts=contacts, active=bool(row[1]), recipient=recipient)
+        return job | dict(
+            contacts=contacts,
+            active=bool(row[1]),
+            recipient=recipient,
+            postingLang=languages.posting(job),
+            duplicate=signals.duplicate(job, signals.history(db)),
+        )
 
     def save_jobs(self, db, jobs, visibility=1):
         jobs = list(jobs)
@@ -329,10 +343,14 @@ class Service:
         return result
 
     def action(self, cmd, data):
+        if cmd in companion.ACTIONS:
+            return companion.action(self, cmd, data, now)
         if cmd in ("outcomes", "season"):
             with self.connection() as db:
                 if cmd == "outcomes":
                     return outcomes.history(db)
+                if "reward" in data:
+                    return seasons.reward(self, db, data)
                 if "goals" in data:
                     return seasons.configure(self, db, data)
                 return seasons.season(db, self.get(db, "season", {}))
@@ -470,6 +488,15 @@ class Service:
                             ),
                         )
                         self.put(db, "approvedKit", {})
+                    self.put(
+                        db,
+                        "languageBases",
+                        {
+                            k: v
+                            for k, v in languages.bases(self, db).items()
+                            if v != num
+                        },
+                    )
                     db.execute("DELETE FROM versions WHERE num=?", (int(data["num"]),))
                     if self.get(db, "equipped", 0) == int(data["num"]):
                         self.put(db, "equipped", 0)
@@ -564,9 +591,21 @@ class Service:
                 return self.change(cmd, data)
         with self.connection() as db:
             if cmd == "search":
-                return self.search(
+                result = self.search(
                     db, data["profile"], data.get("tracked"), data.get("version")
                 )
+                if data["profile"].get("signals") and not data.get("tracked"):
+                    prior = signals.history(db)
+                    if prior.ids:
+                        for item in result["items"]:
+                            if item["id"] not in prior.ids and signals.duplicate(
+                                item, prior
+                            ):
+                                item["possibleDuplicate"] = True
+                    result["recommended"] = (
+                        signals.suggestions(db, result["items"]) if prior.ids else []
+                    )
+                return result
             if cmd == "report":
                 row = db.execute(
                     "SELECT id,at,data FROM reports WHERE id=?", (int(data["id"]),)
@@ -634,7 +673,9 @@ class Service:
                     return preview | dict(
                         style=plan.get("style"),
                         message=delivery.message_for(
-                            final, plan["name"], plan["language"]
+                            final,
+                            plan["name"],
+                            languages.approved(job, plan, spec)[0]["language"],
                         ),
                     )
                 match = find([job], {"extra": extra}, resume)["items"][0]
@@ -663,6 +704,12 @@ class Service:
                     job = self.job(db, data["id"])
                     if job.get("partialIndex"):
                         raise ValueError("Open the complete posting first.")
+                    if "sourceNum" not in data and not data.get("recipe"):
+                        n = languages.bases(self, db).get(languages.posting(job))
+                        if n and not material["version"]:
+                            source = optimizer.library(self, db, {n}).get(n)
+                            if source:
+                                material.update(version=n, text=source, pinned=True)
                     market = fit.priorities(job, extra)
                     target = job["title"]
                     sample = 1
@@ -685,6 +732,16 @@ class Service:
                     and data.get("skillsOnly") is True
                 )
                 lang = self.get(db, "language", "en")
+                doc_lang = next(
+                    (
+                        k
+                        for k, v in languages.bases(self, db).items()
+                        if v == material["version"]
+                    ),
+                    languages.document(material["text"]),
+                )
+                if doc_lang in {"pt", "en"} and data.get("id"):
+                    lang = doc_lang
                 if skills_only:
                     n = material["version"]
                     # Preserve even an existing headline in a hand-edited copy.
@@ -732,6 +789,8 @@ class Service:
                     out["deck"] = searchlab.deck(self, db)
                 return out | {
                     "sample": sample,
+                    "postingLang": languages.posting(source),
+                    "docLang": doc_lang,
                     "style": style,
                     "job": source["id"],
                     "version": number,
@@ -778,6 +837,7 @@ class Service:
                         now(),
                     )
                 )
+                job["publicLinks"] = data.get("publicLinks", [])[:30]
                 self.save_jobs(db, [job])
                 return job | dict(
                     alreadyTracked=bool(
@@ -838,6 +898,20 @@ class Service:
                     ) or (owner and owner != optimizer.identity_digest(data["text"])):
                         self.put(db, "expertise", [])
                     db.execute("DELETE FROM kv WHERE k='ledgerOwner'")
+                if not data["text"].strip() or (
+                    old_resume and not optimizer.same_person(old_resume, data["text"])
+                ):
+                    self.put(db, "languageBases", {})
+                if "language" in data:
+                    mapping = {
+                        k: v for k, v in self.get(db, "languageBases", {}).items() if v
+                    }
+                    if (
+                        data.get("language") in languages.TOKENS
+                        and data["text"].strip()
+                    ):
+                        mapping[data["language"]] = 0
+                    self.put(db, "languageBases", mapping)
                 self.put(db, "resume", data["text"].strip())
                 self.put(db, "approvedKit", {})
                 if data["text"].strip():
@@ -867,7 +941,11 @@ class Service:
             if cmd == "board":
                 slug = data["slug"].strip()
                 provider = data["provider"]
-                if provider not in (
+                if provider == "web":
+                    from .public_web import address
+
+                    slug = address(slug)
+                elif provider not in (
                     "lever",
                     "greenhouse",
                     "ashby",
@@ -912,6 +990,7 @@ class Service:
                 approved = {}
                 if data.get("optimizer") is True:
                     approved = optimizer.snapshot(self, db, data, plan)
+                    plan["useLanguages"] = bool(data.get("useLanguages"))
                 if plan["smart"]:
                     plan["tailored"] = True
                     if not approved:
@@ -951,6 +1030,8 @@ class Service:
                 self.put(db, "plan", plan)
                 self.put(db, "subscription", profile)
             if cmd == "reset":
+                self.requirements.clear()
+                languages.detect_posting.cache_clear()
                 if self.get(db, "plan", DEFAULT_PLAN)["cadence"] != "off":
                     delivery.schedule({"cadence": "off"})
                 db.execute("PRAGMA secure_delete=ON")
@@ -1072,6 +1153,7 @@ class Service:
     def review_jobs(self, items):
         # Reuse one connection, while still seeing reservations made earlier in this cycle.
         with self.connection() as db:
+            prior = signals.history(db)
             for item in items:
                 row = db.execute(
                     "SELECT body FROM jobs WHERE id=?", (item["id"],)
@@ -1085,7 +1167,25 @@ class Service:
                     "SELECT status FROM sent WHERE id=? OR fingerprint=?",
                     (job["id"], fingerprint),
                 ).fetchone()
+                if not previous and signals.duplicate(job, prior):
+                    previous = ("Possível duplicata",)
                 yield item, job, fingerprint, previous
+                if (
+                    not previous
+                    and db.execute(
+                        "SELECT 1 FROM sent WHERE id=?", (job["id"],)
+                    ).fetchone()
+                ):
+                    prior.add(
+                        dict(
+                            id=job["id"],
+                            source=job["source"],
+                            company=job["company"],
+                            title=job["title"],
+                            url=job["url"],
+                            status="Candidatura",
+                        )
+                    )
 
     def cycle(self, mode, tickets=None):
         with self.exclusive():
@@ -1264,7 +1364,13 @@ class Service:
                             pdf = export_pdf(attachment, plan.get("style"))
                         else:
                             pdf = pdf or export_pdf(resume, plan.get("style"))
-                        delivery.deliver(job, plan, secret, pdf, reserve)
+                        delivery.deliver(
+                            job,
+                            languages.approved(job, plan, approved or {})[0],
+                            secret,
+                            pdf,
+                            reserve,
+                        )
                         with self.connection() as db:
                             db.execute(
                                 "UPDATE versions SET origin='accepted' WHERE num=?",

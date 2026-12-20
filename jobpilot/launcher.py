@@ -1,0 +1,48 @@
+"""Optional per-user Windows deep link. The URI never reaches the command line."""
+
+import sys
+from pathlib import Path
+
+KEY = r"Software\Classes\jobhack"
+COMMAND = r"\shell\open\command"
+OWNER = "JobHack Desktop 1"
+
+
+def status():
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return "unsupported"
+    import winreg as reg
+
+    try:
+        root = reg.OpenKey(reg.HKEY_CURRENT_USER, KEY)
+    except FileNotFoundError:
+        return "off"
+    try:
+        with root:
+            if reg.QueryValueEx(root, "JobHackOwner")[0] != OWNER:
+                return "occupied"
+            return "on" if reg.QueryValue(root, COMMAND[1:]) == command() else "update"
+    except FileNotFoundError:
+        return "occupied"
+
+
+def command():
+    return f'"{Path(sys.executable).resolve()}" --open'
+
+
+def configure(enable):
+    current = status()
+    if current in {"unsupported", "occupied"}:
+        raise ValueError("JobHack shortcut unavailable.")
+    import winreg as reg
+
+    if enable:
+        with reg.CreateKey(reg.HKEY_CURRENT_USER, KEY) as root:
+            reg.SetValueEx(root, "", 0, reg.REG_SZ, "URL:JobHack")
+            reg.SetValueEx(root, "URL Protocol", 0, reg.REG_SZ, "")
+            reg.SetValueEx(root, "JobHackOwner", 0, reg.REG_SZ, OWNER)
+            reg.SetValue(root, COMMAND[1:], reg.REG_SZ, command())
+    elif current == "on":
+        for suffix in (COMMAND, r"\shell\open", r"\shell", ""):
+            reg.DeleteKey(reg.HKEY_CURRENT_USER, KEY + suffix)
+    return status()

@@ -40,7 +40,11 @@ function applicationFields(expected = null, picks = null) {
     pitch:
       "cover letter|carta de apresentacao|professional summary|resumo profissional|fale sobre voce|tell us about yourself|bio",
   };
-  const inputs = [...document.querySelectorAll("input, textarea")];
+  const recurrent =
+    /\b(?:experience|experiencia|years|anos|tools|ferramentas|notice period|aviso previo|availability|disponibilidade|portfolio|languages|idiomas|work authorization|autorizacao para trabalhar|why|por que|qual|como|have you|do you|are you|voce|relocation|mudanca|work model|modelo de trabalho)\b/;
+  const sensitive =
+    /\b(?:idade|age|salario|salary|pay|race|ethnicity|raca|ethnic|identidade|religiao|religion|birth|nascimento|health|medical|disability|disabilities|deficiencia|pcd|genero|gender|sexual|orientation|orientacao|veteran|veterano|passport|passaporte|cpf|rg|bank|banco|consent|consentimento|password|senha|token|access code|codigo|otp|ssn|tax|card|cartao)\b/;
+  const inputs = [...document.querySelectorAll("input, textarea, select")];
   const matches = [];
   let count = 0;
   inputs.forEach((el, i) => {
@@ -48,7 +52,15 @@ function applicationFields(expected = null, picks = null) {
       el.matches(":disabled,[readonly],[aria-disabled=true]") ||
       el.closest("[hidden],[inert],[aria-hidden=true]") ||
       el.value.trim() ||
-      !["text", "email", "tel", "url", "textarea"].includes(el.type)
+      ![
+        "text",
+        "email",
+        "tel",
+        "url",
+        "textarea",
+        "select-one",
+        "number",
+      ].includes(el.type)
     )
       return;
     if (
@@ -57,7 +69,7 @@ function applicationFields(expected = null, picks = null) {
       el.getBoundingClientRect().height < 10
     )
       return;
-    const label = (
+    const fullLabel = (
       el.labels?.[0]?.innerText ||
       el.getAttribute("aria-label") ||
       (el.getAttribute("aria-labelledby") || "")
@@ -69,9 +81,9 @@ function applicationFields(expected = null, picks = null) {
       el.name ||
       el.id ||
       ""
-    )
-      .trim()
-      .slice(0, 110);
+    ).trim();
+    if (fullLabel.length > 300) return;
+    const label = fullLabel;
     const key = norm(
       label
         .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -80,11 +92,11 @@ function applicationFields(expected = null, picks = null) {
       .replace(/\blinked in\b/g, "linkedin")
       .replace(/\bgit hub\b/g, "github")
       .replace(/ (required|obrigatorio|obrigatoria|optional|opcional)$/, "");
-    const kind = Object.keys(aliases).find((k) =>
+    let kind = Object.keys(aliases).find((k) =>
       aliases[k].split("|").includes(key),
     );
     if (
-      !kind ||
+      sensitive.test(key) ||
       /pass(word)?|secret|token|pin|credit|card|cvv|tax|ssn|otp|senha|cpf|race|birth|salary|salario|disabled|gender|genero|ethnic/.test(
         norm([el.name, el.id, el.autocomplete].join(" "))
           .split(" ")
@@ -94,8 +106,26 @@ function applicationFields(expected = null, picks = null) {
     )
       return;
     if (el.form?.querySelector("input[type=password]")) return;
+    if (
+      !kind &&
+      key.length >= 8 &&
+      /[?]|\b(?:availability|disponibilidade|experience|experiencia|years|anos|languages|idiomas|notice period|aviso previo)\b/.test(
+        label.toLowerCase(),
+      ) &&
+      recurrent.test(key) &&
+      !sensitive.test(norm(el.id + " " + el.name))
+    )
+      kind = "question:" + key;
+    if (!kind) return;
+    const options =
+      el.type === "select-one"
+        ? [...el.options]
+            .filter((o) => o.value && !o.disabled)
+            .map((o) => o.text.trim())
+            .slice(0, 100)
+        : null;
     if (!picks) {
-      matches.push({ i, label, kind });
+      matches.push({ i, label, kind, ...(options ? { options } : {}) });
       return;
     }
     const choice = picks.find(
@@ -108,17 +138,23 @@ function applicationFields(expected = null, picks = null) {
       (el.maxLength >= 0 && choice.value.length > el.maxLength)
     )
       return;
-    const prototype =
-      el.tagName === "TEXTAREA"
+    let fillValue = choice.value;
+    if (options) {
+      const opt = [...el.options].find(
+        (o) => o.value && !o.disabled && o.text.trim() === choice.value,
+      );
+      if (!opt) return;
+      fillValue = opt.value;
+    }
+    const prototype = options
+      ? HTMLSelectElement.prototype
+      : el.tagName === "TEXTAREA"
         ? HTMLTextAreaElement.prototype
         : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(prototype, "value").set.call(
-      el,
-      choice.value,
-    );
+    Object.getOwnPropertyDescriptor(prototype, "value").set.call(el, fillValue);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
-    if (el.value === choice.value) count++;
+    if (el.value === fillValue) count++;
   });
   return { url: location.href, matches, count };
 }

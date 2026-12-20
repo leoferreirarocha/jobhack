@@ -81,6 +81,7 @@ function assistantPanel() {
 // Only expose navigation and a draft form. Never take authorization or mail commands.
 function connectAssistant() {
   document.documentElement.dataset.jobhackDesk = crypto.randomUUID();
+  listenCompanion();
   document.addEventListener("jobhack-desk", (event) => {
     if (!event.cancelable || typeof event.detail !== "string" || dialog.open)
       return;
@@ -107,11 +108,15 @@ function connectAssistant() {
       )
         return;
       manual();
+      $("#manualFields").open = true;
       const fields = $("#manual").elements;
       fields.title.value = title.slice(0, 260);
       fields.text.value = text;
       fields.url.value = url;
       if (request.method) {
+        $("#manual").dataset.contacts = JSON.stringify(
+          request.publicLinks || [],
+        );
         fields.company.value = String(request.company || "").slice(0, 130);
         fields.location.value = String(request.location || "").slice(0, 300);
         if (modes.includes(request.mode)) fields.mode.value = request.mode;

@@ -144,7 +144,7 @@ function editorDraft(d, job, title, notes = "") {
     : "";
   modal(
     title,
-    `<div class="stack workbench draftDesk">
+    `<div class="stack workbench draftDesk">${languageHint(d.postingLang, d.docLang)}
     <div class="deskTools">
       ${sourceJob ? btn("brief-back", L("Back to job", "Voltar à vaga"), "arrow-left", "text", job) : ""}
       ${btn("original", L("Compare changes", "Comparar alterações"), "book-open", "text")}
@@ -153,7 +153,7 @@ function editorDraft(d, job, title, notes = "") {
     </div>
     ${notes}
     ${compact ? breakdown : ""}
- ${splitEditor(`<label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-auto-skills="${esc(JSON.stringify(d.autoSkills || []))}" data-version-job="${esc(job)}" data-style="${esc(JSON.stringify(d.style))}" rows="18" maxlength="65000">${esc(d.text)}</textarea></label>`, "draft")}
+ ${splitEditor(`<label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-role="${esc(title)}" data-auto-skills="${esc(JSON.stringify(d.autoSkills || []))}" data-version-job="${esc(job)}" data-style="${esc(JSON.stringify(d.style))}" rows="18" maxlength="65000">${esc(d.text)}</textarea></label>`, "draft")}
  <div class="actions mainTools">
   ${btn("audit", L("Check PDF", "Verificar PDF"), "list-checks", "text", "draft")}
   ${job ? btn("versions", L("History", "Histórico"), "calendar-days", "text", job) : ""}
@@ -215,7 +215,11 @@ async function snapshot(exporting = false) {
   progressFeedback();
 }
 async function originalFile(num) {
-  download(await api("archivePdf", { num }), "JobHack-" + num + ".pdf");
+  const [blob, file] = await Promise.all([
+    api("archivePdf", { num }),
+    api("fileName", { num }),
+  ]);
+  download(blob, file.name);
 }
 function originLabel(v) {
   return {

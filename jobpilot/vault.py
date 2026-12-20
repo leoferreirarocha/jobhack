@@ -28,6 +28,7 @@ TABLES = (
 MERGE = ("applied_once", "sent", "introductions")
 KEYS = {
     "resume",
+    "languageBases",
     "language",
     "settings",
     "roster",
@@ -165,6 +166,31 @@ def validate(state):
             workkit.check_item(entry["name"], entry["detail"])
         if sum(e["on"] for e in entries) > 8:
             raise ValueError()
+    from .languages import TOKENS
+
+    season = kv.get("season", {})
+    if (
+        not isinstance(season, dict)
+        or not isinstance(season.get("trophies", []), list)
+        or any(
+            not isinstance(t, str)
+            or len(t) > 30
+            or t.split("/")[-1] not in {"search", "draft", "practice", "follow"}
+            for t in season.get("trophies", [])
+        )
+        or (
+            season.get("equipped")
+            and season["equipped"] not in season.get("trophies", [])
+        )
+    ):
+        raise ValueError("Invalid season.")
+    bases = kv.get("languageBases", {})
+    valid = {0, *(row[0] for row in state["versions"])}
+    if not isinstance(bases, dict) or any(
+        code not in TOKENS or type(n) != int or n not in valid
+        for code, n in bases.items()
+    ):
+        raise ValueError("Invalid language bases.")
     if kv.get("equipped") and not any(
         row[0] == kv["equipped"] for row in state["versions"]
     ):

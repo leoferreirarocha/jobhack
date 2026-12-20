@@ -71,6 +71,7 @@ $("save").onclick = () => {
 };
 $("erase").onclick = () => {
   localStorage.removeItem("answers");
+  localStorage.removeItem("remembered");
   location.reload();
 };
 function importValues(data) {
@@ -132,6 +133,10 @@ $("scan").onclick = async () => {
     $("site").textContent = new URL(result.url).host;
     const profile = values();
     for (const field of result.matches) {
+      if (field.kind.startsWith("question:")) {
+        reviewAnswer(field, snapshot);
+        continue;
+      }
       const value = profile[field.kind];
       if (!value) continue;
       const row = document.createElement("label"),
@@ -160,7 +165,12 @@ $("scan").onclick = async () => {
   }
 };
 $("fill").onclick = async () => {
-  const picks = snapshot.items.filter((x) => x.box.checked).map((x) => x.field);
+  const picks = snapshot.items
+    .filter((x) => x.box.checked)
+    .map((x) =>
+      x.input ? { ...x.field, value: x.input.value.trim() } : x.field,
+    )
+    .filter((x) => x.value);
   if (!picks.length)
     return notice(
       L("Select at least one field.", "Selecione pelo menos um campo."),

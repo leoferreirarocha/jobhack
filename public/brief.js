@@ -79,6 +79,7 @@ function briefSource(j) {
   return `<aside class="briefDock">
     <div class="dockLabel"><span>${L("Your resume", "Seu currículo")}</span>${btn("versions", L("History", "Histórico"), "book-open", "text", j.id)}</div>
     ${cards.length ? `<div class="dockChoice"><select id="briefCV" aria-label="${L("Source resume", "Currículo de origem")}">${options}</select>${removeDoc(current)}</div>` : ""}
+    ${languageHint(j.postingLang, languageOf(current))}
     ${j.partialIndex ? "" : btn("adapt", cards.length ? t("Tailor resume") : t("Add resume"), "file-text", "primary")}
     <div class="dockLinks">${j.url ? link(j.url, t("View original")) : ""}${btn("follow", t("Track"), "bookmark")}</div>
     ${
@@ -128,7 +129,7 @@ function paintBrief(j, company) {
     <div class="reader">${briefSource(j)}
     <div class="briefTabsBody">
       <div class="briefNotices">
-      ${gameBadges(j)}${listingCaveat(j)}
+      ${duplicateNote(j.duplicate)}${gameBadges(j)}${listingCaveat(j)}
       ${j.partialIndex ? info(L("Full details unavailable. Check the employer site.", "Descrição indisponível. Consulte o site da empresa.")) : ""}
       ${j.alternative ? info(L("Related title matched via ", "Cargo equivalente encontrado por ") + j.titleHit) : ""}
       ${j.stale || !j.active ? info(t("This listing may be outdated. Check that the role is still open.")) : ""}

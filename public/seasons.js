@@ -10,6 +10,9 @@ function updateWorld() {
   const unlocked = worlds().find(
     ([id, lv]) => id === settings.scene && progress.level >= lv,
   );
+  document.body.dataset.specialty = settings.game
+    ? state.season?.equipped?.split("/")[1] || ""
+    : "";
   document.body.dataset.world =
     settings.game && unlocked ? unlocked[0] : "city";
   document.body.dataset.phase = settings.game
@@ -42,7 +45,9 @@ async function seasonPanel() {
     `<div class="stack seasons">
  <div class="historyHero"><small>${esc(month)}</small><h2>${data.completed}/4 · ${data.completed === 4 ? L("Season complete", "Temporada concluída") : L("Monthly objectives", "Objetivos do mês")}</h2>
  <p>${L("Each activity counts once a day. Your goals carry over when a new month starts.", "Cada atividade conta uma vez por dia. Suas metas continuam valendo no próximo mês.")}</p></div>
+ ${seasonGear(data)}
  <form id="goalBook" class="stack">
+ <label>${L("Specialization", "Especialização")}<select name="specialty">${choicesFor(specialtyTitles(), data.specialty)}</select></label>
  ${Object.entries(data.goals)
    .map(([key, n]) => {
      const done = data.done[key] || 0;
@@ -64,7 +69,11 @@ async function saveGoals(form) {
   const goals = Object.fromEntries(
     [...new FormData(form)].map(([k, v]) => [k, +v]),
   );
-  state.season = await api("season", { goals });
+  delete goals.specialty;
+  state.season = await api("season", {
+    goals,
+    specialty: form.elements.specialty.value,
+  });
   await seasonPanel();
   toast(L("Monthly goals saved.", "Metas do mês salvas."));
 }

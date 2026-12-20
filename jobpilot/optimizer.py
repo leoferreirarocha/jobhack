@@ -92,6 +92,8 @@ def snapshot(service, db, data, plan):
         raise ValueError("Review names and contact details in the selected versions.")
     if sum(len(x) for x in docs.values()) > 2_000_000:
         raise ValueError("Select fewer versions.")
+    from . import languages
+
     plan.update(
         smart=True,
         tailored=True,
@@ -111,6 +113,9 @@ def snapshot(service, db, data, plan):
         hero=service.get(db, "activeClass", ""),
         items=workkit.equipped(service, db),
         expertise=knowledge.profile(service, db),
+        languages={k: v for k, v in languages.bases(service, db).items() if v in docs}
+        if data.get("useLanguages")
+        else {},
         pool=[dict(version=k, text=v) for k, v in docs.items()],
     )
 
@@ -337,6 +342,9 @@ def prepare(job, plan, source, extra, *, preview=False):
             draft, job, source.get("expertise", []), extra, plan.get("language", "en")
         )
         return draft, final, ""
+    from . import languages
+
+    plan, source = languages.approved(job, plan, source)
     modern = "expertise" in source
     extra = knowledge.extra_terms(extra, source.get("expertise", []))
     market = (
@@ -394,6 +402,10 @@ def prepare(job, plan, source, extra, *, preview=False):
             draft, job, source.get("expertise", []), extra, plan["language"]
         )
     data = draft["analysis"]
+    if "selected" in source:
+        data.update(reference=source["selected"], version=source["selected"])
+    draft["postingLang"] = languages.posting(job)
+    draft["docLang"] = languages.document(draft["text"])
     data["trace"]["conditions"] = requirements.conditions(job)
     after = data["after"]
     hits = [r["supported"] for r in after["reasons"] if r["evidence"]]

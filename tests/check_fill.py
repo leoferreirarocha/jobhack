@@ -10,6 +10,7 @@ assert "host_permissions" not in json.loads((folder / "manifest.json").read_text
 assert set(json.loads((folder / "manifest.json").read_text())["permissions"]) == {
     "activeTab",
     "scripting",
+    "sidePanel",
 }
 with TemporaryDirectory() as temp, sync_playwright() as p:
     fixture = folder
@@ -74,12 +75,15 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
         manifest = pop.evaluate("chrome.runtime.getManifest()")
         for mapping in (manifest["icons"], manifest["action"]["default_icon"]):
             for size, path in mapping.items():
-                assert pop.evaluate("""async src => {
+                assert pop.evaluate(
+                    """async src => {
                     const image = new Image();
                     image.src = chrome.runtime.getURL(src);
                     await image.decode();
                     return [image.naturalWidth, image.naturalHeight];
-                }""", path) == [int(size), int(size)]
+                }""",
+                    path,
+                ) == [int(size), int(size)]
         assert pop.locator("header img").evaluate("el=>el.naturalWidth===64")
         for k, value in {
             "full": "Sample Example",
@@ -122,6 +126,27 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
         assert not page.evaluate("!!window.submitted")
         assert not page.locator("input[type=checkbox]").is_checked()
         print("Extension fixture passed, no form submitted.")
+        page.evaluate("""() => document.querySelector('form').insertAdjacentHTML('beforeend',
+        '<label>How many years of experience with SQL?<input type="number" id="years"></label><label>What is your salary expectation?<input id="private"></label>')""")
+        page.bring_to_front()
+        pop.evaluate("document.querySelector('#scan').click()")
+        pop.wait_for_selector(".question")
+        assert pop.locator(".question").count() == 1
+        pop.fill(".question input:not([type=checkbox])", "2")
+        pop.click(".question button")
+        assert not page.input_value("#years")
+        pop.reload()
+        page.bring_to_front()
+        pop.evaluate("document.querySelector('#scan').click()")
+        pop.wait_for_selector(".question")
+        assert pop.input_value(".question input:not([type=checkbox])") == "2"
+        assert not pop.locator(".question input[type=checkbox]").is_checked()
+        pop.check(".question input[type=checkbox]")
+        page.bring_to_front()
+        pop.evaluate("document.querySelector('#fill').click()")
+        pop.wait_for_selector("#notice:has-text('1 / 1')")
+        assert page.input_value("#years") == "2" and not page.input_value("#private")
+        print("Remembered answer reviewed, applied and isolated from sensitive fields.")
         # Use the real local server with a disposable database and a separate tab.
         root = folder.parent
         py = os.environ.get("JOBHACK_PYTHON", sys.executable)
@@ -173,6 +198,20 @@ with s.connection() as db:
             panel = ctx.new_page()
             panel.goto("chrome-extension://" + eid + "/popup.html")
             panel.set_default_timeout(5000)
+            assert panel.evaluate("typeof chrome.sidePanel.open==='function'")
+            assert (
+                panel.evaluate("chrome.runtime.getManifest().side_panel.default_path")
+                == "popup.html?side"
+            )
+            assert panel.evaluate(
+                "chrome.commands.getAll().then(cs=>cs.some(c=>c.name==='open-jobhack-panel'))"
+            )
+            side = ctx.new_page()
+            side.set_viewport_size({"width": 310, "height": 880})
+            side.goto("chrome-extension://" + eid + "/popup.html?side")
+            side.wait_for_selector("body.side")
+            assert not side.is_visible("#side")
+            assert side.evaluate("document.documentElement.scrollWidth<=innerWidth")
 
             def press(button):
                 panel.evaluate("id=>document.getElementById(id).click()", button)
@@ -248,6 +287,32 @@ with s.connection() as db:
                 panel.wait_for_selector("#pilot:has-text('Sending off')")
                 panel.locator("body").screenshot(path=str(destination / "fill.png"))
             page.bring_to_front()
+            page.evaluate(
+                """() => document.body.insertAdjacentHTML('beforeend','<div>Hiring manager <a href="https://www.linkedin.com/in/example-contact">Recruiter</a></div>')"""
+            )
+            side.evaluate("document.getElementById('match').click()")
+            side.wait_for_selector("#insights strong", timeout=6000)
+            assert side.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert page.locator("jobhack-affinity").count() == 1
+            side.close()
+            page.bring_to_front()
+            press("match")
+            panel.wait_for_selector("#insights strong")
+            assert page.locator("jobhack-affinity").count() == 1
+            assert panel.locator("#insights a").count() == 1
+            with desk.expect_download(timeout=10000) as received:
+                press("tailor")
+            pdf = received.value
+            assert pdf.suggested_filename == "Robin Example - Designer - Resume.pdf", (
+                pdf.suggested_filename
+            )
+            assert pdf.path().read_bytes().startswith(b"%PDF")
+            assert not page.evaluate("!!window.submitted")
+            assert not desk.evaluate("tracked.items.length")
+            assert desk.input_value("#plan [name=threshold]") == "73"
+            print(
+                "Listing badge, public hiring profile, tailored download and filename verified."
+            )
             press("capture")
             desk.wait_for_selector(".importNote", timeout=4500)
             assert desk.input_value("#manual [name=title]") == "Designer"

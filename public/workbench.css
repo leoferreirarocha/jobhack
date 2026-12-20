@@ -1,0 +1,344 @@
+/* Shared layouts for the desktop and narrow views. */
+.sourceRow,
+.sourceStatus,
+.localeLine,
+.presetRow,
+.pilotStart,
+.importTask,
+.localeHint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sourceRow,
+.pilotStart {
+  justify-content: space-between;
+}
+.sourceRow,
+.localeLine {
+  padding-block: 15px;
+  border-top: 1px solid var(--line);
+}
+.sourceRow > div:first-child,
+.sourceStatus .badge,
+.localeLine span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.sourceStatus {
+  flex: none;
+  max-width: 55%;
+  justify-content: end;
+}
+.sourceStatus .sourceRemove {
+  min-width: max-content;
+  flex: none;
+  padding: 9px 13px;
+  white-space: nowrap;
+  min-height: 40px;
+  color: var(--sub);
+}
+.sourceStatus .sourceRemove:hover {
+  color: var(--pink);
+  border-color: var(--pink);
+}
+.sourceRow strong {
+  display: inline-block;
+  margin-bottom: 4px;
+}
+.sourceRow small {
+  font-size: 12px;
+}
+#manualFields summary,
+.recs summary {
+  cursor: pointer;
+  color: var(--pink);
+  font-weight: 600;
+}
+#manualFields .grid {
+  margin-top: 16px;
+}
+.linkStart {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.linkStart small {
+  grid-column: 1/-1;
+}
+#imports {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  width: min(430px, calc(100% - 32px));
+  display: grid;
+  gap: 10px;
+  max-height: 45vh;
+  overflow: auto;
+  z-index: 120;
+}
+#imports[hidden] {
+  display: none;
+}
+.importTask {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--pink);
+  box-shadow: var(--pop);
+  padding: 16px;
+  background: var(--panel);
+  border-radius: 12px;
+}
+.importTask.done {
+  border-left-color: var(--mint);
+}
+.importTask.failed {
+  border-left-color: var(--gold);
+}
+.importTask > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.importTask p {
+  font-size: 13px;
+  margin: 5px 0;
+}
+.importTask strong,
+.importTask small {
+  display: block;
+}
+.importTask progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--pink);
+}
+.localeLine,
+.presetRow {
+  flex-wrap: wrap;
+}
+.localeLine span {
+  flex: 1;
+  color: var(--sub);
+}
+.localeHint {
+  color: var(--mint);
+  font-size: 13px;
+  gap: 6px;
+}
+.localeHint.different {
+  color: var(--gold);
+}
+.presetRow small {
+  flex-basis: 100%;
+}
+.presetRow button[aria-pressed="true"] {
+  border-color: var(--pink);
+  color: var(--pink);
+}
+.pilotStart,
+.medals,
+.recs {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(115deg, var(--panel) 40%, var(--pinkbg));
+}
+.pilotStart p {
+  margin: 6px 0 0;
+}
+.pilotStart small {
+  letter-spacing: 1.2px;
+  color: var(--pink);
+}
+.pilotStart > button {
+  flex-shrink: 0;
+}
+#nav button[data-id="auto"] {
+  color: var(--pink);
+  border: 1px solid var(--pinkbg);
+  background: var(--pinkbg);
+  gap: 6px;
+}
+#nav button[data-id="auto"]:is(:hover, .active) {
+  border-color: var(--pink);
+}
+#nav {
+  gap: 3px;
+}
+#nav button {
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+@media (min-width: 966px) and (max-width: 1300px) {
+  #nav button {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+  .mast {
+    gap: 7px;
+  }
+  .mast .tools {
+    gap: 3px;
+  }
+  .mast #player b,
+  .mast .brand img {
+    display: none;
+  }
+  .mast .brand {
+    font-size: 26px;
+  }
+}
+@media (max-width: 620px) {
+  .sourceRow,
+  .pilotStart {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .sourceStatus {
+    max-width: none;
+    justify-content: space-between;
+  }
+  .linkStart {
+    grid-template-columns: 1fr;
+  }
+  .localeLine span {
+    flex-basis: 60%;
+  }
+  .presetRow button {
+    flex: 1;
+    font-size: 13px;
+    padding: 8px;
+  }
+  .importTask {
+    flex-wrap: wrap;
+  }
+  .importTask > div {
+    flex-basis: 100%;
+  }
+}
+.recs {
+  margin-bottom: 18px;
+  padding: 14px 18px;
+}
+.recs .stack {
+  padding-top: 12px;
+}
+.recs button,
+.atlasJobs button {
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+dialog:has(.employerAtlas) {
+  width: min(820px, 94vw);
+}
+.atlasJobs {
+  display: grid;
+  gap: 8px;
+}
+.atlasJobs small {
+  display: block;
+  color: var(--sub);
+}
+.atlasJobs button b {
+  color: var(--mint);
+}
+.constellation {
+  position: relative;
+  min-height: 350px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 50%, var(--pinkbg), transparent 47%),
+    radial-gradient(var(--line) 1px, transparent 1px) 0 0/18px 18px,
+    var(--well);
+}
+.constellation svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.constellation line {
+  stroke: var(--pink);
+  stroke-dasharray: 1 1;
+  stroke-width: 0.28;
+  opacity: 0.7;
+}
+.constellation .planet {
+  position: absolute;
+  translate: -50% -50%;
+  gap: 5px;
+  width: 29%;
+  background: transparent;
+  border: 0;
+  flex-direction: column;
+  font-size: 13px;
+  padding: 0;
+  max-height: 100px;
+}
+.planet b {
+  border: 2px solid var(--mint);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: calc(38px + var(--weight));
+  box-shadow: 0 0 18px var(--green);
+  background: var(--panel);
+  color: var(--mint);
+}
+.planet[aria-pressed="true"] b {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: var(--well);
+  box-shadow: 0 0 30px var(--pinkbg);
+}
+.planet span {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  background: var(--well);
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+body[data-specialty="search"] {
+  --frame: #35c9ed;
+}
+body[data-specialty="draft"] {
+  --frame: #fc5ca7;
+}
+body[data-specialty="practice"] {
+  --frame: #ecb032;
+}
+body[data-specialty="follow"] {
+  --frame: #21b698;
+}
+body[data-specialty]:not([data-specialty=""]) :is(#player, .xpUser) .face {
+  outline: 2px solid var(--frame);
+  outline-offset: 2px;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--frame) 38%, transparent);
+}
+body.quiet *,
+body.quiet *::before,
+body.quiet *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+  backdrop-filter: none !important;
+}
+body.quiet .joblist .card {
+  opacity: 1 !important;
+  transform: none !important;
+}
+body.quiet.focusMode .scene:before {
+  display: none;
+}

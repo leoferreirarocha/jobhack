@@ -261,8 +261,30 @@ function readJobPage() {
       body.push(extra);
   const text = body.join("\n");
   return {
+    publicLinks: [
+      ...document.querySelectorAll(
+        'a[href^="mailto:"],a[href*="linkedin.com/in/"]',
+      ),
+    ]
+      .slice(0, 80)
+      .filter((a) => {
+        const nearby =
+          (a.parentElement?.innerText || a.textContent).slice(0, 320) +
+          " " +
+          a.href;
+        return (
+          /recruit|recrut|hiring manager|talent acquisition|hiring team|jobs@|careers@|vagas@|rh@/i.test(
+            nearby,
+          ) &&
+          !/privacy|privacidade|dpo@|accommodation|fraud|lgpd|accessibility|do not|não envie/i.test(
+            nearby,
+          )
+        );
+      })
+      .map((a) => a.href.split("?")[0].replace(/^mailto:/i, ""))
+      .slice(0, 6),
     title: title.slice(0, 260),
-    company: company.slice(0, 130),
+    company: plain(company).slice(0, 130),
     location: locationText.slice(0, 300),
     mode,
     url: url.href,

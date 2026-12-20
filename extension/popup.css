@@ -164,3 +164,75 @@ button:hover {
 #preview:not([hidden]) {
   border: 1px solid #4e796b;
 }
+
+body.side {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+body.side header {
+  position: sticky;
+  top: 0;
+  background: #13111e;
+  z-index: 2;
+  padding-block: 6px;
+}
+body.side #notice:not(:empty) {
+  top: 50px;
+}
+.routes.opener {
+  border: 0;
+  padding-top: 0;
+}
+#insights:not(:empty) {
+  padding: 12px;
+  border-radius: 10px;
+  background: #13111e;
+  overflow-wrap: anywhere;
+  margin: 10px 0;
+}
+#insights strong,
+#insights a {
+  display: block;
+  margin: 6px 0;
+  color: #9ffbe0;
+}
+#insights strong {
+  font-size: 18px;
+}
+#capture {
+  width: 100%;
+  margin-bottom: 6px;
+}
+#shortcuts .routes:last-child button:first-child + button {
+  grid-column: 1/-1;
+}
+#rows .question {
+  border-top: 1px solid #54405c;
+  padding-bottom: 12px;
+}
+.question select {
+  width: 100%;
+  font: inherit;
+  padding: 8px;
+}
+.question button {
+  font-size: 12px;
+  margin-top: 4px;
+  color: #ff96cb;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+@media (max-width: 340px) {
+  body.side {
+    padding: 10px;
+  }
+  header b {
+    font-size: 16px;
+  }
+  .routes {
+    grid-template-columns: 1fr;
+  }
+}

@@ -297,10 +297,10 @@ function explore() {
  </div></div></section><div class="wrap board">
  <form id="search" class="search"><label>${icon("search")}<input aria-label="${t("Job titles")}" name="roles" placeholder="${t("Job titles or keywords, comma-separated")}" value="${esc(p.roles)}"></label><label>${icon("map-pin")}<input aria-label="${t("Location")}" name="place" placeholder="${t("City or country")}" value="${esc(p.place)}"></label>
  ${btn("filters", t("Filters") + (count ? " (" + count + ")" : ""), "sliders-horizontal")}<button class="primary">${t("Search")}</button></form>
- <div class="deckRow">${quickDeck()}${affinityStrip()}${gamesButton()}
+ <div class="deckRow">${btn("manual", t("Add job"), "plus", "addListing")}${quickDeck()}${affinityStrip()}${gamesButton()}
  <details class="moreTools"><summary>${icon("sliders-horizontal")}${L("Search tools", "Opções de busca")}${icon("chevron-down")}</summary>
- <div class="drawer">${searchTools()}${deckTools()}</div></details></div>
- ${gameStrip()}${indexBar()}
+ <div class="drawer">${atlasLink()}${searchTools()}${deckTools()}</div></details></div>
+ ${gameStrip()}${indexBar()}${recommendations()}
  ${result.suggestions.length ? '<div class="actions" style="margin:-6px 0 22px"><small>' + L("Suggested fields", "Áreas com termos em comum") + "</small>" + result.suggestions.map((s) => btn("suggest", labelOf(s.name) + " · " + s.count, "", "", s.roles)).join("") + "</div>" : ""}
  ${state.boards.some((b) => b.error) ? "<p>" + L("Some sources failed. ", "Algumas fontes falharam. ") + btn("nav", t("Show details"), "", "text", "sources") + "</p>" : ""}
  <div class="layout"><section><div class="heading"><h2>${L("Job matches", "Vagas encontradas")} <span class="total">${result.items.length}</span></h2><select id="sort" class="sort" aria-label="${t("Sort")}">${options(["Relevância", "Afinidade", "Mais recentes", "Maior salário"], sort)}</select></div>
@@ -341,7 +341,7 @@ function card(j) {
  <div class="name"><button data-action="detail" data-id="${j.id}">${esc(j.title)}</button><div class="company">${esc(j.company)}${age ? " &nbsp;·&nbsp; " + age : ""}</div></div>
  ${j.score !== null ? `<b class="match ${j.score >= 60 ? "positive" : ""}">${j.score}% <small>${L("match", "afinidade")}</small></b>` : ""}<button aria-label="${mark ? t("Track") : t("Save")} ${L("job", "vaga")}" title="${mark ? t("Track") : t("Save")}" class="icon bookmark ${mark ? "on" : ""}" data-action="save" data-id="${j.id}">${icon(mark ? "circle-check" : "bookmark")}</button></div>
  <div class="meta"><span>${icon("map-pin")}${esc(labelOf(j.location))}</span><span>${icon("laptop")}${esc(labelOf(j.mode))}</span>${j.pay ? "<span>" + icon("banknote") + price(j.pay) + "</span>" : ""}</div>
- <div class="bottom"><div class="chips">${state.profile.affinityMode === "best" && j.score != null ? badge(L("Best", "Melhor") + " · " + sourceName(j.sourceNum), "good") + removeDoc(j.sourceNum) : j.score != null && j.sourceNum != null ? `<span class="cardSource">${icon("file-text")}${sourceName(j.sourceNum)}${removeDoc(j.sourceNum)}</span>` : ""}${j.gain ? badge("+" + j.gain + " pp · " + L("gear", "equipamento"), "good") : ""}${j.partialIndex ? badge(L("Open for requirements", "Abrir para ler requisitos"), "warm") : ""}${signalBadges(j)}${gameBadges(j)}${j.alternative ? badge(L("Related title", "Cargo equivalente")) : ""}${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
+ <div class="bottom"><div class="chips">${state.profile.affinityMode === "best" && j.score != null ? badge(L("Best", "Melhor") + " · " + sourceName(j.sourceNum), "good") + removeDoc(j.sourceNum) : j.score != null && j.sourceNum != null ? `<span class="cardSource">${icon("file-text")}${sourceName(j.sourceNum)}${removeDoc(j.sourceNum)}</span>` : ""}${j.gain ? badge("+" + j.gain + " pp · " + L("gear", "equipamento"), "good") : ""}${j.possibleDuplicate ? badge(L("Possible duplicate", "Possível duplicata"), "warm") : ""}${j.partialIndex ? badge(L("Open for requirements", "Abrir para ler requisitos"), "warm") : ""}${signalBadges(j)}${gameBadges(j)}${j.alternative ? badge(L("Related title", "Cargo equivalente")) : ""}${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
  ${j.kind !== "A confirmar" ? badge(j.kind) : ""}${j.level !== "Não informado" ? badge(j.level) : ""}${[
    ...j.common,
    ...j.gaps,
@@ -428,10 +428,10 @@ async function applyFilters(profile, forceStudios = false) {
     await refreshStudios();
 }
 function track() {
-  return `<div class="trackStats">${outcomesButton()}</div><div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
+  return `<div class="trackStats">${atlasLink()}${outcomesButton()}</div><div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
 }
 function cv() {
-  return `<div class="stack formpage">${resumePanel()}${collectionSummary()}${factsButton()}<div class="heading documentHead"><h2>${L("My documents", "Meus documentos")}</h2>${btn("versions", L("Resume history", "Histórico de currículos"), "book-open")}</div>${resumeStyle()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>
+  return `<div class="stack formpage">${resumePanel()}${baseLanguages()}${collectionSummary()}${factsButton()}<div class="heading documentHead"><h2>${L("My documents", "Meus documentos")}</h2>${btn("versions", L("Resume history", "Histórico de currículos"), "book-open")}</div>${resumeStyle()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>${mainLanguage()}
  <div class="file"><label>${t("Import PDF, DOCX or TXT · up to 6 MB")}<input id="file" type="file" accept=".pdf,.docx,.txt"></label></div>
  ${splitEditor(`<label>${t("Check the extracted text or paste your resume here")}<textarea id="cvText" maxlength="60000" rows="17" placeholder="${t("Name, contact, experience, projects, education and skills…")}">${esc(state.resume)}</textarea></label>`, "cvText")}
  <small>${t("Text stays on this PC. Check the order, name and contact details. Saving turns off automatic applications until you authorize them again.")}</small>
@@ -453,7 +453,7 @@ function market() {
    .join("")}</div></div>
  <div class="panel"><h3>${t("Reading these results")}</h3><p>${t("Each term counts once per job, including preferred qualifications. This sample reflects your sources and filters. Add custom terms to expand the vocabulary.")}</p></div></div></div>`;
 }
-async function detail(id, previous = null) {
+async function detail(id, previous = null, explicit = null) {
   const full = await readPosting(id);
   if (previous && (!dialog.open || !previous.isConnected)) return;
   const item =
@@ -462,6 +462,17 @@ async function detail(id, previous = null) {
     result.items.find((j) => j.id === id);
   activeJob = { ...item, ...full };
   const j = activeJob;
+  if (explicit !== null && explicit !== j.sourceNum && !j.partialIndex) {
+    const row = comparisons(j).find((o) => o.c.num === explicit);
+    j.sourceNum = explicit;
+    if (row) {
+      j.score = row.score;
+      const terms = (j.weights || []).map(([k]) => k);
+      const hit = (k) => k.split(" / ").some((t) => row.c.quality[t]);
+      j.common = terms.filter(hit);
+      j.gaps = terms.filter((k) => !hit(k));
+    }
+  }
   const company = state.boards.find((b) => b.id === j.source);
   paintBrief(j, company);
 }
@@ -476,26 +487,15 @@ function follow() {
   );
   toggleApplicationFields();
 }
-function manual() {
-  modal(
-    t("Add job"),
-    `<form id="manual" class="grid">
- ${input(t("Job title"), "title", "", "", "text", "required")}${input(t("Company"), "company", "", "", "text", "required")}
- ${input(t("Location"), "location", "", t("City or country"))}<label>${t("Work model")}<select name="mode"><option value="">${t("Detect from text")}</option>${options(modes)}</select></label>
- <div class="wide">${input(t("Job link"), "url", "", "https://…", "url")}</div>
- <label class="wide">${t("Full description")}<textarea rows="9" name="text" maxlength="50000" required></textarea></label>
- <button class="primary">${t("Analyze job")}</button></form>`,
-  );
-}
 function sources() {
-  return `<div class="stack formpage">${brazilDeck()}${catalogPanel()}<section class="panel"><div class="heading"><h2>${t("Connected sources")}</h2>${btn("manual", t("Paste listing"), "plus")}</div>
+  return `<div class="stack formpage">${webSources()}${brazilDeck()}${catalogPanel()}<section class="panel"><div class="heading"><h2>${t("Connected sources")}</h2>${btn("manual", t("Add job"), "plus")}</div>
  <p>${t("For Brazil’s Sine service, open ")}<a href="https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/sistema-nacional-de-emprego-sine/portal-emprega-brasil" target="_blank" rel="noopener noreferrer">Portal Emprega Brasil</a>${t(" and paste a job here.")}</p><p>${t("Public employer and community boards. A refresh replaces old jobs from sources that responded. Verify the poster before sharing personal data.")}</p>
  ${state.boards
    .map(
      (
        b,
-     ) => `<div class="rule"></div><div class="heading"><div><strong>${esc(b.name)}</strong><br><small>${esc(b.id)} · ${stamp(b.updated) || t("Not checked yet")}</small></div>
- <div class="row">${badge(labelOf(b.error) || b.total + t(" jobs"), b.error ? "warm" : "good")}${btn("remove", t("Remove"), "trash-2", "icon", b.id)}</div></div>`,
+     ) => `<div class="sourceRow"><div><strong>${esc(b.name)}</strong><br><small>${esc(b.id.replace(/^web:/, ""))} · ${stamp(b.updated) || t("Not checked yet")}</small></div>
+ <div class="sourceStatus">${badge(labelOf(b.error) || b.total + t(" jobs"), b.error ? "warm" : "good")}${btn("remove", t("Remove"), "trash-2", "sourceRemove", b.id)}</div></div>`,
    )
    .join("")}</section>
  <form id="board" class="panel stack"><h2>${t("Connect another company")}</h2><p>${t("Use the careers page ID. For jobs.lever.co/ciandt enter ciandt. For job-boards.greenhouse.io/vtex enter vtex.")}</p>
@@ -525,7 +525,7 @@ function auto() {
       .filter(Boolean)
       .join(" · ");
   return `<form class="stack formpage" id="plan" autocomplete="off">
- ${dispatchCard()}
+ ${pilotStart(p)}${dispatchCard()}
  <div class="panel stack"><div class="heading"><h2>${t("Recurring search")}</h2>${badge(p.cadence === "off" ? t("Schedule off") : t("Schedule on"), p.cadence === "off" ? "" : "good")}</div>
  <div>${t("Saved plan filters")}<p>${esc(summary(saved))}</p>${JSON.stringify(f) !== JSON.stringify(saved) ? info(t("Saving will replace the previous filters with these. ") + summary(f)) : ""}</div>
  <div class="grid"><label>${t("Frequency")}<select id="cadence" name="cadence">${Object.entries(
@@ -611,6 +611,18 @@ function privacy() {
  <h3>${t("Remove my data")}</h3><p>${t("Also clears delivery records and the schedule. Downloaded PDFs and reports remain in their destination folders.")}</p>${btn("reset", t("Erase local data"), "trash-2", "danger")}</section>`;
 }
 async function handle(action, id) {
+  if (action.startsWith("inbox-")) return openImport(action, id);
+  if (action.startsWith("locale-")) return localeAction(action, id);
+  if (action.startsWith("atlas-")) return atlasAction(action, id);
+  if (action === "performance") return performancePreset(id);
+  if (action === "medal") {
+    state.season = await api("season", { reward: id });
+    refreshHud();
+    playFX("gear");
+    return seasonPanel();
+  }
+  if (action === "launcher") return toggleLauncher();
+  if (action === "pilot-start") return quickPlan();
   if (action.startsWith("pulse-")) return pulseAction(action.slice(6), id);
   if (action === "brief-back") return confirmDraftClose() && detail(id);
   if (action.startsWith("brief-")) return briefAction(action, id);
@@ -872,7 +884,12 @@ async function handle(action, id) {
     case "txt":
       download(
         new Blob([$("#draft").value], { type: "text/plain;charset=utf-8" }),
-        t("Resume.txt"),
+        (
+          await api("fileName", {
+            text: $("#draft").value,
+            title: $("#draft").dataset.role,
+          })
+        ).name.replace(/\.pdf$/, ".txt"),
       );
       $("#draft").defaultValue = $("#draft").value;
       break;
@@ -887,7 +904,7 @@ async function handle(action, id) {
           style: activeStyle(action === "pdf" ? "draft" : "cvText"),
           text: current,
         }),
-        t("Resume.pdf"),
+        (await api("fileName", { text: current })).name,
       );
       if (action === "pdf") field.defaultValue = current;
       break;
@@ -897,7 +914,7 @@ async function handle(action, id) {
     case "saveCV": {
       const text = $("#cvText").value.trim();
       if (!text) return state.resume ? forgetVersion(0) : undefined;
-      await api("resume", { text });
+      await api("resume", { text, language: $("#mainLanguage").value });
       await load();
       render();
       toast(
@@ -1093,6 +1110,8 @@ document.addEventListener("submit", async (e) => {
         toast(t("Tracking updated."));
         break;
       case "manual": {
+        if (!$("#manualFields").open) return enqueueLink(data.url);
+        data.publicLinks = JSON.parse(form.dataset.contacts || "[]");
         const job = await api("manual", data);
         if (!job.alreadyTracked)
           await api("track", { id: job.id, status: "Salva" });
@@ -1102,6 +1121,15 @@ document.addEventListener("submit", async (e) => {
         await detail(job.id);
         break;
       }
+      case "baseLocale":
+        await saveBaseLocale(form, data);
+        break;
+      case "webSource":
+        await api("connectURL", data);
+        await load();
+        render();
+        await sync();
+        break;
       case "board":
         await api("board", data);
         await load();

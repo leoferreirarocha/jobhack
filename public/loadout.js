@@ -80,7 +80,7 @@ async function equipCV(num, job = "") {
       for (const k of ["roles", "place"])
         $("#search").elements[k].value = inputs[k];
     playFX("gear");
-    if (job) await detail(job);
+    if (job) await detail(job, null, Number(num));
     else
       toast(
         L(

@@ -109,7 +109,7 @@ with s.connection() as db:
             click('[data-action="' + a + '"]')
 
         def nav(v):
-            if v in ("auto", "reports", "privacy", "sources"):
+            if v in ("reports", "privacy", "sources"):
                 action("extra")
             click('#nav [data-id="' + v + '"]')
 

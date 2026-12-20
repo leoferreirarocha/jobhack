@@ -2,6 +2,7 @@
 
 from . import affinity, fit, workkit, optimizer, career, knowledge
 from .matching import find, terms
+from . import languages
 from .requirements import SEP
 
 
@@ -17,10 +18,14 @@ def deck(service, db):
     items = workkit.equipped(service, db)
     docs = optimizer.library(service, db)
     cards = career.deck(db, base, extra)
+    vectors = {}
     for c in cards:
         text = docs[c["num"]]
+        c["docLang"] = languages.document(text)
         c["compatible"] = not c["num"] or optimizer.same_person(base, text)
-        c["quality"] = vector(text, items, extra)
+        if text not in vectors:
+            vectors[text] = vector(text, items, extra)
+        c["quality"] = vectors[text]
     return dict(gearKeys=sorted(workkit.item_terms(items, extra)), cards=cards)
 
 
@@ -41,6 +46,11 @@ def pilot_search(jobs, filters, source, extra):
     """Order the review queue using only the frozen main CV, before PDF testing."""
     extra = knowledge.extra_terms(extra, source.get("expertise", []))
     main = vector(source["text"], [], extra)
+    translated = {
+        r["version"]: vector(r["text"], [], extra)
+        for r in source.get("pool", [])
+        if r["version"] in source.get("languages", {}).values()
+    }
 
     def rank(job, item):
         market = (
@@ -52,12 +62,19 @@ def pilot_search(jobs, filters, source, extra):
                 else fit.classic_priorities(job, extra)
             )
         )
-        grade = score(main, market)
+        v = (
+            translated.get(
+                source.get("languages", {}).get(languages.posting(job)), main
+            )
+            if translated
+            else main
+        )
+        grade = score(v, market)
         item.update(
             score=grade,
             baseScore=grade,
-            common=[k for k, w in market if points(main, k)],
-            gaps=[k for k, w in market if not points(main, k)],
+            common=[k for k, w in market if points(v, k)],
+            gaps=[k for k, w in market if not points(v, k)],
         )
 
     return find(
@@ -67,8 +84,12 @@ def pilot_search(jobs, filters, source, extra):
 
 def search(service, db, jobs, filters, active, gaming, extra):
     mode = filters.get("affinityMode", "equipped")
+    bases = languages.bases(service, db)
     docs = optimizer.library(
-        service, db, None if mode == "best" else {active}, compatible=mode == "best"
+        service,
+        db,
+        None if mode == "best" else {active, *bases.values()},
+        compatible=mode == "best",
     )
     base = docs.get(0, "")
     if not docs or (mode == "base" and not base):
@@ -87,18 +108,29 @@ def search(service, db, jobs, filters, active, gaming, extra):
     for n in ordered:
         unique.setdefault(tuple(sorted(sources[n].items())), n)
     selected = raw if mode == "base" else sources[current]
+    raw_bases = {
+        n: (vector(docs[n], [], extra) if kit else sources[n])
+        for n in set(bases.values())
+        if n and n in docs
+    }
 
     def rank(job, item):
         if job.get("partialIndex") or (job.get("teaser") and not job["text"]):
             item.update(score=None, weights=[])
             return
-        market = fit.priorities(job, extra)
+        market = service.requirements.priorities(job, extra)
+        code = languages.posting(job)
+        item["postingLang"] = code
+        localized = bases.get(code)
         best = current
+        if mode == "equipped" and current == 0 and localized in docs:
+            best = localized
         if mode == "best" and market:
             best = max(unique.values(), key=lambda n: score(sources[n], market))
         if mode == "base":
-            best = 0
-        v = raw if mode == "base" else sources[best]
+            best = localized if localized in docs else 0
+        reference = raw_bases.get(localized, raw)
+        v = reference if mode == "base" else sources[best]
         grade = score(v, market) if best in docs else None
         matches = [k for k, w in market if points(v, k)]
         missing = [k for k, w in market if not points(v, k)]
@@ -108,7 +140,7 @@ def search(service, db, jobs, filters, active, gaming, extra):
             common=matches,
             gaps=missing,
             sourceNum=best,
-            baseScore=score(raw, market) if base else None,
+            baseScore=score(reference, market) if base else None,
             coverage=round(100 * len(matches) / len(market)) if market else None,
         )
         if kit and grade is not None and mode != "base" and best == current:

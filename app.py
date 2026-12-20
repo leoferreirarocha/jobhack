@@ -12,7 +12,7 @@ from threading import Thread
 from urllib.parse import unquote, urlsplit
 
 from jobpilot.archive import preview, preview_pages
-from jobpilot import vault
+from jobpilot import vault, launcher
 from jobpilot.documents import MAX_FILE, export_pdf, extract
 from jobpilot.service import Service, encode
 
@@ -132,6 +132,10 @@ class Page(BaseHTTPRequestHandler):
                     ) from None
                 return self.respond({"text": text})
             payload = json.loads(body)
+            if cmd == "launcher":
+                return self.respond(
+                    {"state": launcher.configure(payload["enable"] is True)}
+                )
             if cmd == "pages":
                 return self.respond(
                     preview_pages(
@@ -175,7 +179,7 @@ def main():
     mimetypes.add_type("image/svg+xml", ".svg")
     mimetypes.add_type("font/woff2", ".woff2")
     service = Service(folder)
-    if "--cycle" in sys.argv:
+    if sys.argv[1:] == ["--cycle"]:
         service.cycle("scheduled")
         return
     with ThreadingHTTPServer(("127.0.0.1", 0), Page) as server:

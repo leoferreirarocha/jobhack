@@ -1,4 +1,4 @@
-# JobHack · 0.19.1 beta
+# JobHack · 0.20.0 beta
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,9 +8,29 @@ Find jobs, tailor a resume for a role or a single posting, and review introducti
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## JobHack Fill 0.19.1
+## What's new in 0.20.0
 
-![JobHack Fill](extension/icons/icon-48.png) The browser toolbar, extensions manager and popup now share the JobHack pixel briefcase. To update an unpacked copy, keep the same folder, replace its files with the contents of the extension ZIP, then click **Reload** on the JobHack Fill card. There are no permission changes.
+**Paste a job URL and keep working.** In **Add job**, paste a public HTTPS listing and choose **Import job**. A progress card follows you between screens. Check **My jobs** for the saved result. JobHack reads structured postings and ordinary HTML without cookies or page scripts. Review imported details, especially pay, company and location. For a login wall or a page rendered only by JavaScript, open the job in your browser and use Fill, or expand the manual form.
+
+**Go beyond the catalog.** In **Job sources**, enter the URL of a Gupy, Greenhouse, Lever, Ashby or Workable board, an RSS or Atom feed or a page with JobPosting records. A generic feed uses its configured name when the employer is missing. Public web feeds require manual application review. Use public links without private access codes. URLs and extracted details are stored on your PC.
+
+**Keep a base per language.** Save the main resume, then open **Resume → Add language**. Upload another file, paste its text or select a compatible version with the same name and email. With the main resume active, a detected posting language can select a linked base. Explicit selections take priority. Detection covers English, Portuguese, Spanish, French and German, and short or mixed descriptions can remain unclassified. The original text stays in its own language. Downloads use a professional name such as `Alex Costa - Data Engineer - Resume.pdf`.
+
+**Autopilot** is in the main navigation. **Set up review mode** prepares a daily plan with a 30% starting match and 50% final target. Review it and save to schedule it. This shortcut leaves delivery off. In the optimizer, opt in to language bases to include their current copies in the approved plan. Subsequent edits require saving the plan again. Matching URLs and possible repeats across sites are held for review. Similar titles at the same company can describe different openings.
+
+**Find a pattern.** Interview recommendations use roles recorded in your own interview history. Open **My jobs → Company map** to explore companies grouped by listing count and filter by location, work model or role. The diagram is a company network. Each monthly specialization can earn a profile frame after reaching the selected goal on at least two different days. **Preferences** offers lightweight, balanced and full-effects presets.
+
+## JobHack Fill 0.20.0
+
+![JobHack Fill](extension/icons/icon-48.png) [Browser setup](#optional-browser-assistant)
+
+1. Reload the unpacked extension and pair the JobHack tab. Choose **Side panel** to keep the tools visible. **Alt+Shift+J** opens the panel for the current tab in supporting browsers. Check your browser's extension shortcuts if the key combination is taken.
+2. On an HTTPS posting choose **Show affinity on listing**. Review possible duplicates and public recruiting contacts in the panel. Only the score badge is shown on the page. A site can observe that an element has been added.
+3. **Download tailored PDF** requests the local skills adaptation and saves a copy in your JobHack history. Review the PDF, including all suggested skills, before attaching it. This action does not send an application.
+4. Scan a form to review supported recurring questions in English and Portuguese. **Remember on this device** stores an answer under the normalized question in the extension. Filling still requires selecting each field. Avoid saving sensitive answers. Forget a single answer under **My answers** or erase the whole local extension profile.
+5. **Open JobHack** returns to the paired tab. For a cold start, first choose **Preferences → Enable extension shortcut** in the Windows build. This optional per-user `jobhack://` handler launches the current executable and ignores URI data. Browsers may ask before opening it. Remove the shortcut in Preferences before moving the executable, or update it from the new build.
+
+The extension requests the [side panel permission](https://developer.chrome.com/docs/extensions/reference/api/sidePanel), [temporary tab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It requires no persistent host access.
 
 ## What's new in 0.19.0
 
@@ -249,7 +269,7 @@ For a batch, enable and authorize the plan, use manual frequency if you want to 
 
 **Prepare a set of PDFs** creates up to five local drafts from your current equipment. It works with sending disabled. This is useful for preparing manual applications to portals.
 
-**Optimize each application** adds two separate checks. First, JobHack tests only the main resume against a minimum (initially 30% in the app). Eligible email listings above or at this minimum can use the selected versions and confirmed items. The winning PDF must reach the plan target (initially 50% in the app), have two distinct matches and include at least one contextual example. Below-target results stay in review. A search minimum does not override these two checks. Pay, location, source, delivery and contact rules still apply.
+**Optimize each application** adds two separate checks. First, JobHack tests the main resume (or an explicitly authorized language base) against a minimum (initially 30% in the app). Eligible email listings above or at this minimum can use the selected versions and confirmed items. The winning PDF must reach the plan target (initially 50% in the app), have two distinct matches and include at least one contextual example. Below-target results stay in review. A search minimum does not override these two checks. Pay, location, source, delivery and contact rules still apply.
 
 The plan captures the main resume, up to 100 explicitly selected revisions, the declared profile skills shown at save time, equipment, filters and style. Unselected workbench projects are excluded from scheduled delivery. Changes to the declarations do not update a saved approval. Save again to adopt new settings. Plans saved before 0.16 do not acquire profile declarations automatically. Only the top six distinct sources including the main resume reach PDF testing. Additions to your collection stay outside the authorization until you select them and save again. Removing an approved version pauses sending. Simulate first and check previews. No plan sends portal applications.
 

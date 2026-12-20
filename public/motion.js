@@ -95,7 +95,7 @@ document.addEventListener(
 );
 function afterRender() {
   const scene = $(".scene");
-  if (scene && state.settings.game) {
+  if (scene && state.settings.game && motionOK()) {
     const sky = document.createElement("div");
     sky.className = "fireflies";
     sky.setAttribute("aria-hidden", "true");
@@ -133,7 +133,7 @@ function afterRender() {
 }
 let scrollFrame = 0;
 function shiftSky() {
-  if (scrollFrame) return;
+  if (scrollFrame || !motionOK() || view !== "explore") return;
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = 0;
     const scene = $(".scene");

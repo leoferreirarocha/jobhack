@@ -143,6 +143,8 @@ async function optAction(key, id) {
   if (key === "select") {
     for (const x of $("#approvedSources").querySelectorAll("input"))
       x.checked = id === "all";
+    const languages = $("#plan [name=useLanguages]");
+    if (languages) languages.checked = id === "all";
     return;
   }
 }
@@ -161,6 +163,7 @@ function optimizerPlan(p) {
  <small>${L("First score the main resume alone. Below the minimum, skip generation. Below the final target, hold for review. Saving freezes the main resume, profile skills, selected versions and equipped items. New drafts require another approval.", "Primeiro avaliamos só o currículo principal. Abaixo do mínimo, pulamos a geração. Abaixo da meta final, a vaga fica para revisão. Salvar fixa o principal, as competências do perfil, as versões marcadas e os itens equipados. Novas versões exigem outra autorização.")}</small>
  <details open><summary>${L("Sources for this plan", "Fontes desta rotina")} · ${docs.length} ${L("compatible", "compatíveis")}</summary>
  <div class="actions">${badge(L("Main included", "Principal incluído"), "good")}${removeDoc(0)}${btn("opt-select", L("Select all", "Selecionar todas"), "", "", "all")}${btn("opt-select", L("Main only", "Só o principal"), "", "", "base")}</div>
+ ${planLanguages(p)}
  <div id="approvedSources">${docs.map((c) => '<div class="docRow">' + check("approvedSource", docTitle(c), p.approvedIds?.includes(c.num), c.num) + removeDoc(c.num) + "</div>").join("")}</div></details>
  <small>${L("Up to 100 selections. The best six distinct sources including the main resume reach PDF testing. Two matches and one contextual example are required.", "Selecione até 100 versões. Até seis fontes distintas, incluindo o principal, chegam ao teste de PDF. Exigimos dois termos em comum e um exemplo contextualizado.")}</small></div></section>`;
 }
@@ -213,6 +216,14 @@ document.addEventListener("change", (e) => {
 function pilotInputs(form, data) {
   data.optimizer = form.has("optimizer");
   data.approvedIds = form.getAll("approvedSource").map(Number);
+  data.useLanguages = form.has("useLanguages");
+  if (data.useLanguages)
+    data.approvedIds = [
+      ...new Set([
+        ...data.approvedIds,
+        ...Object.values(state.languageBases).filter(Boolean),
+      ]),
+    ];
   if (data.optimizer) {
     data.threshold = data.goal;
     if (Number(data.minimumBase) > Number(data.goal))

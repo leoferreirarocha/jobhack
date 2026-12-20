@@ -87,7 +87,7 @@ def listing(source, company, title, location, text, url="", mode="", date="", ke
 
 def fetch(url):
     req = Request(
-        url, headers={"User-Agent": "JobHack/0.19.1", "Accept": "application/json"}
+        url, headers={"User-Agent": "JobHack/0.20.0", "Accept": "application/json"}
     )
     with urlopen(req, timeout=18) as response:
         raw = response.read(20_000_001)
@@ -248,6 +248,10 @@ ADAPTERS = {
 
 def read_board(source, name):
     provider, slug = source.split(":", 1)
+    if provider == "web":
+        from .importer import fetch as import_board
+
+        return import_board(slug, source, name)
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,70}", slug) or provider not in ADAPTERS:
         raise ValueError("Identificador de fonte inválido.")
     return list(ADAPTERS[provider](slug, name))

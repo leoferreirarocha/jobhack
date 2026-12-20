@@ -350,12 +350,13 @@ function makeCity(canvas) {
       gl.getExtension("WEBGL_lose_context")?.loseContext();
       return;
     }
-    frame = requestAnimationFrame(draw);
-    if (t - stamp < 32 || document.hidden) return;
+    frame = 0;
+    if (motionOK()) frame = requestAnimationFrame(draw);
+    if ((frame && t - stamp < 32) || document.hidden) return;
     stamp = t;
     const motion = motionOK();
     angle = motion ? angle + (target - angle) * 0.12 : target;
-    const scale = Math.min(devicePixelRatio, 1.6);
+    const scale = Math.min(devicePixelRatio, motion ? 1.6 : 1);
     const w = Math.max(1, Math.floor(canvas.clientWidth * scale)),
       h = Math.max(1, Math.floor(canvas.clientHeight * scale));
     const tick = [w, h, angle, tilt, zone, motion].join("|");
@@ -400,6 +401,23 @@ function makeCity(canvas) {
       pin.classList.toggle("earned", completed[i]);
     });
   }
+  function invalidate() {
+    if (!frame && !disposed) frame = requestAnimationFrame(draw);
+  }
+  const resize = new ResizeObserver(invalidate);
+  resize.observe(canvas);
+  const detach = new MutationObserver(() => {
+    if (!canvas.isConnected || !dialog.open) {
+      resize.disconnect();
+      detach.disconnect();
+      invalidate();
+    }
+  });
+  detach.observe(dialog, {
+    childList: true,
+    attributes: true,
+    attributeFilter: ["open"],
+  });
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     drag = { active: true, x: e.clientX, y: e.clientY, angle: target, tilt };
@@ -411,6 +429,7 @@ function makeCity(canvas) {
         1,
         Math.max(0.18, drag.tilt + (e.clientY - drag.y) * 0.006),
       );
+      invalidate();
       canvas.dataset.moved = "true";
     }
   };
@@ -420,6 +439,7 @@ function makeCity(canvas) {
       () => (drag = null);
   canvas.onkeydown = (e) => {
     if (["ArrowRight", "ArrowLeft"].includes(e.key)) {
+      invalidate();
       target += e.key === "ArrowRight" ? 0.3 : -0.3;
       e.preventDefault();
     }
@@ -438,6 +458,7 @@ function makeCity(canvas) {
   return (i) => {
     zone = i;
     target = [0.74, 2.31, 3.95][i];
+    invalidate();
     canvas.dataset.zone = i;
   };
 }

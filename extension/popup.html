@@ -10,6 +10,7 @@
     <header>
       <b><img src="icons/icon-64.png" width="34" height="34" alt="" />JOB<i>HACK</i> / FILL</b><button id="language">PT</button>
     </header>
+    <div class="routes opener"><button id="startDesk"></button><button id="side"></button></div>
     <h2 id="title"></h2>
     <p id="intro"></p>
     <div id="notice" role="status"></div>
@@ -17,11 +18,13 @@
       <div class="row"><b id="signal"></b><button id="pair"></button></div>
       <p id="connectHint"></p>
       <div id="shortcuts" hidden>
-        <button class="primary" id="capture"></button>
+        <div class="routes"><button id="match"></button><button class="primary" id="tailor"></button></div>
+        <div id="insights" role="status"></div>
+        <button id="capture"></button>
         <button id="clip"></button>
         <small id="selectionHint"></small>
         <div class="routes">
-          <button id="home"></button><button id="pilot"></button>
+          <button id="home" hidden></button><button id="pilot"></button>
           <button id="assistant"></button><button id="card"></button>
         </div>
       </div>
@@ -49,5 +52,7 @@
     <script src="popup.js"></script>
     <script src="posting.js"></script>
     <script src="bridge.js"></script>
+    <script src="companion.js"></script>
+    <script src="memory.js"></script>
   </body>
 </html>

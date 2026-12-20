@@ -143,8 +143,9 @@ function glyph(name) {
   return `<svg viewBox="0 0 18 18" aria-hidden="true" class="glyph"><path fill="currentColor" fill-rule="evenodd" d="${glyphs[name]}"/></svg>`;
 }
 function navBar() {
-  const more = ["auto", "reports", "sources", "privacy"];
-  const tab = ([k, i, n]) => btn("nav", n, "", k === view ? "active" : "", k);
+  const more = ["reports", "sources", "privacy"];
+  const tab = ([k, i, n]) =>
+    btn("nav", n, k === "auto" ? "send" : "", k === view ? "active" : "", k);
   const menu = navigation();
   $("#nav").innerHTML =
     menu
@@ -184,8 +185,8 @@ function refreshHud() {
     : L("Enable sound", "Ativar som");
   $("#audio").setAttribute("aria-label", $("#audio").title);
   $("#localData").textContent = L(
-    "Local storage · JobHack 0.19.1 beta",
-    "Dados locais · JobHack 0.19.1 beta",
+    "Local storage · JobHack 0.20.0 beta",
+    "Dados locais · JobHack 0.20.0 beta",
   );
   if ($(".pathDock") && result) $(".pathDock").outerHTML = careerDock();
   if ($(".routeStrip") && state.settings.game)
@@ -342,14 +343,14 @@ function settingsPanel() {
   modal(
     L("Preferences", "Preferências"),
     `<form class="stack" id="settings">
- <label>${L("Appearance", "Aparência")}<select name="theme"><option value="dark">${L("Dark", "Escuro")}</option><option value="light" ${o.theme === "light" ? "selected" : ""}>${L("Light", "Claro")}</option></select></label>
+ ${performanceControls()}<label>${L("Appearance", "Aparência")}<select name="theme"><option value="dark">${L("Dark", "Escuro")}</option><option value="light" ${o.theme === "light" ? "selected" : ""}>${L("Light", "Claro")}</option></select></label>
  ${check("game", L("Show levels, avatar and quests", "Mostrar níveis, personagem e missões"), o.game)}
  ${check("sound", L("Interface and game sounds", "Sons da interface e do jogo"), o.sound)}
  ${check("motion", L("Interface animations", "Animações de interface"), o.motion)}
  ${check("shake", L("Impact and reward shake", "Tremor em impactos e recompensas"), o.shake)}
  <small>${L("Reduced motion on your device takes priority.", "A opção do sistema de reduzir movimentos tem prioridade.")}</small>
  <button class="primary">${L("Save preferences", "Salvar preferências")}</button>
- ${btn("language", L("Mudar para português", "Switch to English"), "globe")}${btn("nav", t("Privacy"), "shield-check", "", "privacy")}${btn("exit", L("Quit JobHack", "Encerrar JobHack"), "log-out")}</form>`,
+ ${launcherControl()}${btn("language", L("Mudar para português", "Switch to English"), "globe")}${btn("nav", t("Privacy"), "shield-check", "", "privacy")}${btn("exit", L("Quit JobHack", "Encerrar JobHack"), "log-out")}</form>`,
   );
 }
 async function saveSettings(values) {

@@ -1,4 +1,6 @@
-# 0.19.1 beta · Release checks
+# 0.20.0 beta · Release checks
+
+Run `python tests/check_companion.py` with Playwright Chromium, the JobHack Python environment and an optional `JOBHACK_SHOTS` directory. The synthetic server delays the import so the test can switch views and edit an unsaved resume. It checks the narrow and desktop source rows, language selection, PDF name, company map, recommendations, review preset and frame unlock. `tests/check_fill.py` exercises the panel document and popup with temporary data. Neither test registers an OS handler or sends mail.
 
 Run `python -m unittest discover -s tests -v` with the dependencies in requirements.txt. For browser checks also install Playwright in the development environment, install Microsoft Edge and run `python tests/check_ui.py`. The profile is disposable. Mail transport and data refresh are simulated in delivery tests. No test needs access to a real mailbox or a candidate account.
 
@@ -7,7 +9,9 @@ Run `python -m unittest discover -s tests -v` with the dependencies in requireme
 - Run `python tests/check_fill.py` with a temporary browser. It exercises one structured posting, an ambiguous page and a malformed JSON-LD page with an HTML fallback. A reviewed listing reaches the local job reader and PDF preview. The application fixture must receive no submission.
 - Run `node tests/review.cjs` to check that the change segments reconstruct both documents across 1,001 synthetic comparisons.
 - Run `python tests/check_ui.py`. Check arrow navigation, the select focus guard, comparison highlights updated during edits, an upcoming contact, profile goals, scene persistence and grouping by version, company and profession.
-- Run `python -m unittest tests.test_outcomes tests.test_optimizer` for legacy history, repeated imports, manual changes of stage, SMTP acceptance, unlocks and monthly day counting. Exact links require known resume numbers. Do not infer a historical PDF from the currently equipped version.
+- Run `python tests/check_companion.py` with Playwright Chromium, the JobHack Python environment and an optional `JOBHACK_SHOTS` directory. The synthetic server delays the import so the test can switch views and edit an unsaved resume. It checks the narrow and desktop source rows, language selection, PDF name, company map, recommendations, review preset and frame unlock. `tests/check_fill.py` exercises the panel document and popup with temporary data. Neither test registers an OS handler or sends mail.
+
+Run `python -m unittest tests.test_outcomes tests.test_optimizer` for legacy history, repeated imports, manual changes of stage, SMTP acceptance, unlocks and monthly day counting. Exact links require known resume numbers. Do not infer a historical PDF from the currently equipped version.
 
 ## Job reader and shortcuts
 
@@ -17,9 +21,13 @@ Run `python -m unittest discover -s tests -v` with the dependencies in requireme
 
 ## Skills-only tailoring
 
+Run `python tests/check_companion.py` with Playwright Chromium, the JobHack Python environment and an optional `JOBHACK_SHOTS` directory. The synthetic server delays the import so the test can switch views and edit an unsaved resume. It checks the narrow and desktop source rows, language selection, PDF name, company map, recommendations, review preset and frame unlock. `tests/check_fill.py` exercises the panel document and popup with temporary data. Neither test registers an OS handler or sends mail.
+
 Run `python -m unittest tests.test_skill_tail -v`. The posting button and batch drafts send `skillsOnly: true` to the draft action. Compare the source and stored PDF when .NET, Azure, API, JavaScript and React appear only in the description. The checks also cover declared skills without job history, unfamiliar tools, repeated adaptation, switching jobs, overflow and an optimized plan with frozen approvals. The browser suite exercises both **Tailor resume** and **Full rewrite**.
 
 ## Multiple pages and pilot attachments
+
+Run `python tests/check_companion.py` with Playwright Chromium, the JobHack Python environment and an optional `JOBHACK_SHOTS` directory. The synthetic server delays the import so the test can switch views and edit an unsaved resume. It checks the narrow and desktop source rows, language selection, PDF name, company map, recommendations, review preset and frame unlock. `tests/check_fill.py` exercises the panel document and popup with temporary data. Neither test registers an OS handler or sends mail.
 
 Run `python -m unittest tests.test_archive tests.test_optimizer` for page geometry, wrapping, extracted text, archive integrity and a simulated email with a multi-page PDF. Check that the preview and the simulated attachment contain the same list of skills. In `tests/check_ui.py`, the browser scrolls to the last page of a long document, shortens it to one page and downloads two- and three-page examples from the base editor.
 
@@ -29,17 +37,23 @@ Run `python tests/benchmark.py ../jobhack-evidence` from a full clone. Inspect t
 
 ## Rewriting and inventory
 
+Run `python tests/check_companion.py` with Playwright Chromium, the JobHack Python environment and an optional `JOBHACK_SHOTS` directory. The synthetic server delays the import so the test can switch views and edit an unsaved resume. It checks the narrow and desktop source rows, language selection, PDF name, company map, recommendations, review preset and frame unlock. `tests/check_fill.py` exercises the panel document and popup with temporary data. Neither test registers an OS handler or sends mail.
+
 Run `python -m unittest tests.test_rewrite -v`. The fixtures exercise one-click drafting without network access, English and Portuguese aliases, alternative tools, negative evidence, skill levels, distinct identities, exact dated role matching, encrypted-backup data, enrollment warnings and frozen declarations. A controlled set of incomplete resumes covers art, back-end development, education, legal work and data analysis. The tests measure specific fixtures only. They do not establish a minimum gain for arbitrary postings.
 
 The browser suite opens localhost, checks declaration editing, filters the collection, cancels one deletion and confirms another. For an end-to-end private check, copy only the necessary posting, resume and user-authorized skills to a disposable profile. Compare the selected base with the editor, the downloaded PDF bytes with the stored archive, and the extracted text with the draft. Never commit the fixture or screenshot from a real applicant.
 
 ## Affinity and optimization
 
+Run `python tests/check_companion.py` with Playwright Chromium, the JobHack Python environment and an optional `JOBHACK_SHOTS` directory. The synthetic server delays the import so the test can switch views and edit an unsaved resume. It checks the narrow and desktop source rows, language selection, PDF name, company map, recommendations, review preset and frame unlock. `tests/check_fill.py` exercises the panel document and popup with temporary data. Neither test registers an OS handler or sends mail.
+
 Run `python -m unittest tests.test_optimizer` to check negative phrases, title exclusion, leading skill positions, two resumes with identical terms but different evidence, focused cuts, the three search modes, duplicate sources, one-page output, per-job selection, frozen approvals and both score gates. A fake transport verifies the attachment for each of two different jobs. Tests also cover one-time recipes, chapter rewards and contact history.
 
 In the browser suite, check hover and keyboard help, the filtered empty state, the optimizer, different coverage and affinity deltas, crafted drafts, plan persistence, chapter claims and the contact timeline. Run `python tests/check_fill.py` in the Playwright environment to exercise the unpacked extension on a local fixture. No external form is submitted.
 
 ## Career map, resumes and delivery
+
+Run `python tests/check_companion.py` with Playwright Chromium, the JobHack Python environment and an optional `JOBHACK_SHOTS` directory. The synthetic server delays the import so the test can switch views and edit an unsaved resume. It checks the narrow and desktop source rows, language selection, PDF name, company map, recommendations, review preset and frame unlock. `tests/check_fill.py` exercises the panel document and popup with temporary data. Neither test registers an OS handler or sends mail.
 
 Run `python -m unittest tests.test_station` for encrypted cross-profile restores, wrong passwords, tampering, invalid links, duplicate protection, career gear, one-page templates, area filters, job details and an approved snapshot tested with a fake mail transport. The browser test also checks that each map landmark stays in its own position with motion disabled. Read the simulated message, inspect one private batch and test the backup restore in a disposable profile. Check geometry on 390 px and desktop widths.
 
