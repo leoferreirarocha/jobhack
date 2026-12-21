@@ -18,11 +18,18 @@ def deck(service, db):
     items = workkit.equipped(service, db)
     docs = optimizer.library(service, db)
     cards = career.deck(db, base, extra)
+    linked = service.get(db, "linkedOwner", {})
     vectors = {}
     for c in cards:
         text = docs[c["num"]]
         c["docLang"] = languages.document(text)
-        c["compatible"] = not c["num"] or optimizer.same_person(base, text)
+        c["compatible"] = (
+            not c["num"]
+            or optimizer.same_person(base, text)
+            or bool(
+                base and linked.get(str(c["num"])) == optimizer.identity_digest(base)
+            )
+        )
         if text not in vectors:
             vectors[text] = vector(text, items, extra)
         c["quality"] = vectors[text]
@@ -82,14 +89,45 @@ def pilot_search(jobs, filters, source, extra):
     )
 
 
+def choose(mode, current, bases, code, docs, sources, market, doc_languages=None):
+    localized = bases.get(code)
+    if mode == "base":
+        return localized if localized in docs else 0
+    if mode in ("best", "bestLanguage") and market:
+        pool = list(sources)
+        if mode == "bestLanguage" and code:
+            assigned = {v: k for k, v in bases.items()}
+            local = [
+                n
+                for n in pool
+                if (
+                    assigned.get(n)
+                    or (
+                        doc_languages[n]
+                        if doc_languages
+                        else languages.document(docs[n])
+                    )
+                )
+                == code
+            ]
+            if not local:
+                return None
+            pool = local
+        return max(
+            pool,
+            key=lambda n: (score(sources[n], market), n == localized, n == current, -n),
+        )
+    return localized if not current and localized in docs else current
+
+
 def search(service, db, jobs, filters, active, gaming, extra):
     mode = filters.get("affinityMode", "equipped")
     bases = languages.bases(service, db)
     docs = optimizer.library(
         service,
         db,
-        None if mode == "best" else {active, *bases.values()},
-        compatible=mode == "best",
+        None if mode in ("best", "bestLanguage") else {active, *bases.values()},
+        compatible=mode in ("best", "bestLanguage"),
     )
     base = docs.get(0, "")
     if not docs or (mode == "base" and not base):
@@ -102,11 +140,11 @@ def search(service, db, jobs, filters, active, gaming, extra):
     for n, text in docs.items():
         if n not in sources:
             sources[n] = vector(text, kit, extra)
-    # Identical evidence vectors need a single score calculation per job.
-    ordered = sorted(sources, key=lambda n: (n != current, n))
-    unique = {}
-    for n in ordered:
-        unique.setdefault(tuple(sorted(sources[n].items())), n)
+    doc_languages = (
+        {n: languages.document(text) for n, text in docs.items()}
+        if mode == "bestLanguage"
+        else None
+    )
     selected = raw if mode == "base" else sources[current]
     raw_bases = {
         n: (vector(docs[n], [], extra) if kit else sources[n])
@@ -122,13 +160,10 @@ def search(service, db, jobs, filters, active, gaming, extra):
         code = languages.posting(job)
         item["postingLang"] = code
         localized = bases.get(code)
-        best = current
-        if mode == "equipped" and current == 0 and localized in docs:
-            best = localized
-        if mode == "best" and market:
-            best = max(unique.values(), key=lambda n: score(sources[n], market))
-        if mode == "base":
-            best = localized if localized in docs else 0
+        best = choose(mode, current, bases, code, docs, sources, market, doc_languages)
+        if best is None:
+            item.update(score=None, weights=[], languageMissing=True)
+            return
         reference = raw_bases.get(localized, raw)
         v = reference if mode == "base" else sources[best]
         grade = score(v, market) if best in docs else None

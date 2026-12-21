@@ -25,7 +25,10 @@ function refreshPaper(id, delay = 310) {
     value = field.value.trim();
   $("#words-" + id).textContent =
     (value ? value.split(/\s+/).length : 0) + L(" words", " palavras");
-  if (id === "draft") $("#savedNote").textContent = "";
+  if (id === "draft") {
+    $("#savedNote").textContent = "";
+    if ($("#editReceipt")) $("#editReceipt").textContent = "";
+  }
   panel.dataset.state = value ? "working" : "empty";
   tip.hidden = true;
   message.textContent = value
@@ -147,11 +150,14 @@ function editorDraft(d, job, title, notes = "") {
     `<div class="stack workbench draftDesk">${languageHint(d.postingLang, d.docLang)}
     <div class="deskTools">
       ${sourceJob ? btn("brief-back", L("Back to job", "Voltar à vaga"), "arrow-left", "text", job) : ""}
-      ${btn("original", L("Compare changes", "Comparar alterações"), "book-open", "text")}
+      <button type="button" data-pane="split" aria-pressed="true">${L("Edit", "Editar")}</button>
+     <button type="button" data-pane="compare">${L("Compare", "Comparar")}</button>
+     <button type="button" data-pane="pdf">PDF</button>
+
       ${job ? btn("saveVersion", L("Save version", "Salvar versão"), "bookmark") : ""}
       ${btn("pdf", t("Download PDF"), "download", "primary")}
     </div>
-    ${notes}
+    <small role="status" id="editReceipt"></small>${notes}${reviewFilename(d)}${cvReview(d)}
     ${compact ? breakdown : ""}
  ${splitEditor(`<label>${L("Review and edit", "Revise e edite")}<textarea id="draft" data-role="${esc(title)}" data-auto-skills="${esc(JSON.stringify(d.autoSkills || []))}" data-version-job="${esc(job)}" data-style="${esc(JSON.stringify(d.style))}" rows="18" maxlength="65000">${esc(d.text)}</textarea></label>`, "draft")}
  <div class="actions mainTools">
@@ -171,6 +177,14 @@ function editorDraft(d, job, title, notes = "") {
  <small>${job ? L("PDF downloads also save a private copy. Autopilot uses your saved plan.", "Baixar o PDF também guarda uma cópia privada. O piloto usa a rotina salva.") : ""}</small>
  </div>`,
   );
+  workspaceRoutes.enter("edit", job, { d, title, notes });
+  setupEditor(d);
+  const nameInput = $("#filename");
+  api("fileName", { text: d.text, title })
+    .then((r) => {
+      if (!nameInput.value) nameInput.value = r.name;
+    })
+    .catch(() => {});
   const toolbar = $(".deskTools");
   const topBar = dialog.querySelector(".top");
   const alignToolbar = () =>
@@ -201,10 +215,15 @@ async function snapshot(exporting = false) {
     download: exporting,
     autoSkills: JSON.parse(field.dataset.autoSkills || "[]"),
   });
-  if (exporting) await originalFile(out.num);
+  if (exporting) await originalFile(out.num, $("#filename")?.value);
   await refreshDeck();
   if (!field.isConnected) return;
   field.defaultValue = text;
+  workspaceRoutes.saved(field.dataset.versionJob);
+  const receipt = $("#editReceipt");
+  if (receipt)
+    receipt.textContent =
+      L("Saved locally", "Salvo neste PC") + " · #" + out.num;
   if ($("#savedNote") && field.value === text)
     $("#savedNote").innerHTML =
       L("Saved locally · #", "Salvo neste PC · #") +
@@ -214,12 +233,17 @@ async function snapshot(exporting = false) {
   refreshHud();
   progressFeedback();
 }
-async function originalFile(num) {
+async function originalFile(num, override = "") {
   const [blob, file] = await Promise.all([
     api("archivePdf", { num }),
     api("fileName", { num }),
   ]);
-  download(blob, file.name);
+  const clean = override
+    .trim()
+    .replace(/[\\/:*?"<>|\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, " ")
+    .replace(/\.pdf$/i, "")
+    .replace(/[ .]+$/g, "");
+  download(blob, clean ? clean + ".pdf" : file.name);
 }
 function originLabel(v) {
   return {
@@ -232,11 +256,11 @@ function originLabel(v) {
   }[v];
 }
 async function historyPanel(id = "", before = null) {
-  if (!confirmDraftClose()) return;
+  workspaceRoutes.remember();
   const r = await api("versions", { id, before });
   modal(
     L("Resume history", "Histórico de currículos"),
-    `<div class="stack" id="versions" data-key="${esc(id)}">
+    `<div class="stack" id="versions" data-key="${esc(id)}">${workspaceRoutes.restore(id)}
  <small>${L("Saved versions, PDF downloads and application emails. Deleting a file keeps delivery records intact.", "Versões salvas, PDFs baixados e candidaturas por e-mail. Apagar o arquivo preserva o registro de envio.")}</small>
  ${id ? btn("versions", L("Show all roles", "Ver todas as vagas"), "file-text") : ""}
  ${
@@ -245,7 +269,7 @@ async function historyPanel(id = "", before = null) {
        (
          v,
        ) => `<article class="panel stack versionRow"><div class="heading"><b>${esc(v.title)}</b>${badge(originLabel(v.origin), v.origin === "accepted" ? "good" : "")}</div>
- <small>${esc(v.company)} · ${esc(new Date(v.created).toLocaleString(lang === "pt" ? "pt-BR" : "en-US"))} · #${v.num}</small>
+ <small>${esc(v.company)} · ${esc(languageOf(v.num)?.toUpperCase() || "—")} · ${esc(new Date(v.created).toLocaleString(lang === "pt" ? "pt-BR" : "en-US"))} · #${v.num}</small>
  <div class="actions">${btn("originalFile", L("Original PDF", "PDF original"), "download", "primary", v.num)}${btn("restore", L("Edit a copy", "Editar cópia"), "file-text", "", v.num)}${!id ? btn("versions", L("Only this job", "Só esta vaga"), "bookmark", "", v.job) : ""}${removeDoc(v.num, true)}</div></article>`,
      )
      .join("") ||
@@ -266,6 +290,6 @@ async function restore(num) {
     { text: v.body, style: v.style, autoSkills: v.autoSkills },
     v.job,
     v.title,
-    `<small>${esc(v.company)} · ${L("Editing a copy of", "Editando cópia de")} #${v.num}${removeDoc(v.num)}</small>`,
+    `<small>${esc(v.company)} · ${v.postingSnapshot ? `<details><summary>${L("Original posting", "Vaga na criação")}</summary><p class="pre">${esc(v.postingSnapshot.text)}</p></details>` : ""}${L("Editing a copy of", "Editando cópia de")} #${v.num}${removeDoc(v.num)}</small>`,
   );
 }

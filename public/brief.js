@@ -59,8 +59,15 @@ function briefFit(j) {
       : t("Add a resume to compare recognized terms.");
   return `<div class="briefScore">
    ${ready ? `<div class="arcScore" style="--fit:${Number(j.score)}%"><b>${j.score}%</b></div>` : ""}
-   <div><h3>${ready ? L("Resume match", "Afinidade do currículo") : t("Keyword comparison")}</h3><p>${summary}</p></div>
+   <div><h3>${ready ? L("Text match", "Aderência textual") : t("Keyword comparison")}</h3><p>${summary}</p><small>${esc(matchSummary(j))}</small></div>
    </div>
+   ${termGroup(
+     (j.weights || [])
+       .filter(([k, w]) => w === 4 && j.gaps?.includes(k))
+       .map(([k]) => k),
+     L("Required and missing", "Exigências não encontradas"),
+     false,
+   )}
    ${termGroup(j.common, L("On your resume", "No seu currículo"), true)}
    ${termGroup(j.gaps, L("Not found in this version", "Não encontrados nesta versão"), false)}
    <div class="readingActions">${state.resume ? btn("evidence", L("Compare excerpts", "Comparar trechos"), "book-open", "text", j.id) : ""}
@@ -80,12 +87,14 @@ function briefSource(j) {
     <div class="dockLabel"><span>${L("Your resume", "Seu currículo")}</span>${btn("versions", L("History", "Histórico"), "book-open", "text", j.id)}</div>
     ${cards.length ? `<div class="dockChoice"><select id="briefCV" aria-label="${L("Source resume", "Currículo de origem")}">${options}</select>${removeDoc(current)}</div>` : ""}
     ${languageHint(j.postingLang, languageOf(current))}
-    ${j.partialIndex ? "" : btn("adapt", cards.length ? t("Tailor resume") : t("Add resume"), "file-text", "primary")}
-    <div class="dockLinks">${j.url ? link(j.url, t("View original")) : ""}${btn("follow", t("Track"), "bookmark")}</div>
+    ${j.partialIndex ? "" : btn("adapt", cards.length ? L("Adjust skills", "Ajustar habilidades") : t("Add resume"), "file-text", "primary")}
+    ${cards.length && !j.partialIndex ? btn("fullRewrite", L("Reorganize resume", "Reorganizar currículo"), "sparkles") : ""}
+    ${cards.length && !j.partialIndex ? `<small>${L("Adjust updates the skills list. Reorganize also revises the summary, experience and projects.", "Ajustar muda a lista de habilidades. Reorganizar também revisa o resumo, as experiências e os projetos.")}</small>` : ""}
+    ${workspaceRoutes.restore(j.id)}<div class="dockLinks">${j.url ? link(j.url, t("View original")) : ""}${btn("follow", t("Track"), "bookmark")}</div>
     ${
       !j.partialIndex && cards.length
         ? `<details class="foldout"><summary>${L("More resume options", "Mais opções de currículo")}</summary>
-    ${btn("fullRewrite", L("Full rewrite", "Reescrita completa"), "sparkles", "text")}
+
     ${btn("opt-recipe", L("Craft", "Forjar"), "star", "text")}
     ${current ? btn("originalFile", L("Source PDF", "PDF de origem"), "download", "text", current) : ""}</details>`
         : ""
@@ -95,11 +104,32 @@ function briefSource(j) {
 function briefNext(j) {
   return `<div class="firstContact"><h3>${t("First contact")}</h3>
   <p>${j.contacts.length ? t("This contact is in the listing. Check its purpose before writing.") : t("No recruiting contact was identified in the posting.")}</p>
-  ${j.contacts.map((c) => (c.startsWith("https:") ? link(c, t("Listed profile")) : `<strong>${esc(c)}</strong><br>`)).join("")}
+  ${contactContext(j)}${companyTrail(j.company)}
   <div class="actions">${btn("contact", t("Draft message"), "messages-square")}${link("https://www.linkedin.com/search/results/people/?keywords=" + encodeURIComponent(j.company + t(" recruiting")), t("Find the team"))}</div></div>
   ${state.settings.game ? btn("boss", L("Train for this interview", "Treinar para esta entrevista"), "trophy", "bossBtn", j.id) : ""}
   ${j.partialIndex ? "" : jobTools(j)}
   ${j.source === "manual" ? btn("removeManual", t("Remove from search"), "trash-2", "danger", j.id) : ""}`;
+}
+function jobLead(job) {
+  const text = (job.text || "").trim();
+  const lines = text
+    .split(/\n+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const duty = lines.findIndex((x) =>
+    /^(?:responsabilidades|atividades|atribuiç|what you.ll do|what you will do|responsibilities|key duties|the role)\b/i.test(
+      x,
+    ),
+  );
+  const lead = (
+    duty >= 0 ? lines.slice(duty, duty + 4).join(" ") : text
+  ).replace(/\s+/g, " ");
+  const cut =
+    lead.length > 250 ? lead.slice(0, 250).replace(/\s+\S*$/, "") + "…" : lead;
+  const deadline = lines.find((x) =>
+    /inscriç.*até|apply by|deadline|closing date|prazo de inscri/i.test(x),
+  );
+  return `<p class="jobLead">${esc(cut)}</p>${deadline ? `<small>${esc(deadline.slice(0, 170))}</small>` : ""}`;
 }
 function paintBrief(j, company) {
   const metadata = [
@@ -129,7 +159,9 @@ function paintBrief(j, company) {
     <div class="reader">${briefSource(j)}
     <div class="briefTabsBody">
       <div class="briefNotices">
-      ${duplicateNote(j.duplicate)}${gameBadges(j)}${listingCaveat(j)}
+      ${j.capturedAt ? `<small>${esc(stamp(j.capturedAt))} · ${esc({ manual: L("Manual", "Manual"), clip: L("Selection", "Seleção"), page: L("Page", "Página"), structured: L("Structured", "Estruturado") }[j.importMethod] || "")} · ${esc(j.platform || "")} · ${L("Advertiser", "Anunciante")} ${esc(j.advertiser || j.company)} · ${L("Employer", "Contratante")} ${esc(j.employer || L("Unconfirmed", "Não informado"))}</small>` : ""}
+      ${jobLead(j)}
+      ${duplicateNote(j.duplicate)}${duplicateComparison(j)}${gameBadges(j)}${listingCaveat(j)}
       ${j.partialIndex ? info(L("Full details unavailable. Check the employer site.", "Descrição indisponível. Consulte o site da empresa.")) : ""}
       ${j.alternative ? info(L("Related title matched via ", "Cargo equivalente encontrado por ") + j.titleHit) : ""}
       ${j.stale || !j.active ? info(t("This listing may be outdated. Check that the role is still open.")) : ""}
@@ -137,7 +169,7 @@ function paintBrief(j, company) {
       </div>
       ${chapters.map((section, i) => `<section id="brief-${i}" tabindex="-1" class="chapter"><div class="chapterTitle"><b>0${i + 1}</b>${names[i]}</div>${section}</section>`).join("")}
     </div></div>
-    ${!j.partialIndex && cards.length ? `<div class="mobileTailor" hidden>${btn("adapt", t("Tailor resume"), "file-text", "primary")}</div>` : ""}
+    ${!j.partialIndex && cards.length ? `<div class="mobileTailor" hidden>${btn("adapt", L("Adjust skills", "Ajustar habilidades"), "file-text", "primary")}</div>` : ""}
     </div>`,
   );
   pageControls(j);

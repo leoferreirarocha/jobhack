@@ -1,4 +1,20 @@
-# 0.20.0 beta · Release checks
+# 0.21.0 preview checks
+
+Run these checks from the repository root with the Python dependencies, Playwright and a Chromium test browser. Tests use synthetic identities. No test submits an application. For browser scripts using a different interpreter set `JOBHACK_PYTHON` to the Python executable that has the application dependencies.
+
+- `python -m unittest discover -s tests -q` exercises the local engine, pilot, PDF, restore and service contracts.
+- `python tests/check_listings.py` runs the posting reader against intercepted offline documents. This covers the individual page, search panel, selected text, late content and structured markup.
+- `python tests/check_fill.py` checks a temporary unpacked extension with a disposable website. It includes an in-tab job change, the second download of an existing file, stale connection and an explicit prompt before replacing a changed posting.
+- `python tests/check_preview.py` exercises paging on 3,001 synthetic records, sorting, navigation, skill confirmation, PDF, career filters and the pilot summary. Timings are machine dependent.
+- `python tests/check_access.py` inspects two accessibility trees and keyboard focus across five viewport sizes. It does not simulate a human screen reader.
+- `python tests/check_instance.py` exercises two Windows launches in a temporary profile. It intercepts the browser launch.
+- `python tests/check_ui.py` and `python tests/check_companion.py` cover the full desktop and mobile workflows.
+
+## Live release gate
+
+A fixture pass is insufficient to validate a changing job board. Pair Fill Preview only to the preview app. Check both an individual job and a search panel with an authorized session. Compare title, advertiser, description and canonical ID with the page, then switch roles and repeat. Stop at a rate limit, login prompt or security challenge. Verify the browser download and compare its contents against the saved version. Keep the preview isolated until those checks have passed.
+
+## 0.20.0 beta checks
 
 Run `python tests/check_companion.py` with Playwright Chromium, the JobHack Python environment and an optional `JOBHACK_SHOTS` directory. The synthetic server delays the import so the test can switch views and edit an unsaved resume. It checks the narrow and desktop source rows, language selection, PDF name, company map, recommendations, review preset and frame unlock. `tests/check_fill.py` exercises the panel document and popup with temporary data. Neither test registers an OS handler or sends mail.
 

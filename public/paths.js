@@ -262,6 +262,7 @@ function caseRow(pack, i, variant, tier = 2, job = null) {
   };
 }
 async function logAnswer(item, correct, extra = {}) {
+  if (correct && reviewFor(item.topic)) await saveReflection(item, "", true);
   const result = await api("career", {
     op: "answer",
     hero: heroKey(),

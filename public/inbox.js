@@ -12,6 +12,7 @@ function manual(retry = "") {
     <details class="wide" id="manualFields"><summary>${L("Or enter the details manually", "Ou preencher os dados manualmente")}</summary>
      <div class="grid">
       ${input(t("Job title"), "title", "", "", "text")}${input(t("Company"), "company", "", "", "text")}
+      ${input(L("End employer, if stated", "Empresa contratante, se informada"), "employer", "", "", "text", 'maxlength="130"')}
       ${input(t("Location"), "location", "", t("City or country"))}
       <label>${t("Work model")}<select name="mode"><option value="">${t("Detect from text")}</option>${options(modes)}</select></label>
       <label class="wide">${t("Full description")}<textarea rows="9" name="text" maxlength="50000"></textarea></label>
@@ -37,6 +38,7 @@ function manual(retry = "") {
 }
 
 function drawImports() {
+  rememberImportQueue();
   let host = $("#imports");
   if (!host) {
     host = document.createElement("section");
@@ -50,14 +52,15 @@ function drawImports() {
       ({
         id,
         label,
+        created,
         state: phase,
         job,
         error,
       }) => `<article class="importTask ${phase}">
  <div><small>${phase === "wait" ? L("Reading listing…", "Lendo vaga…") : phase === "done" ? (job.duplicate ? L("Already applied? Review", "Possível duplicata. Confira") : L("Saved in My jobs", "Salva em Minhas vagas")) : L("Page unavailable", "Página indisponível")}</small>
- <strong>${esc(job?.title || label)}</strong>${error ? "<p>" + esc(error) + "</p>" : ""}
+ <strong>${esc(job?.title || label)}</strong>${created ? `<small>${esc(new Date(created).toLocaleTimeString())} · ${esc(label)}</small>` : ""}${error ? "<p>" + esc(error) + "</p>" : ""}
  ${phase === "wait" ? "<progress></progress>" : ""}</div>
- ${phase === "wait" ? "" : btn("inbox-open", job ? L("Review", "Ver vaga") : L("Retry", "Revisar"), "", "", id) + btn("inbox-clear", t("Close"), "", "text", id)}
+ ${phase === "wait" ? "" : (phase === "failed" ? btn("inbox-retry", L("Retry", "Tentar de novo"), "", "", "" + id) : "") + btn("inbox-open", job ? L("Review", "Ver vaga") : L("Edit", "Revisar"), "", "", id) + btn("inbox-clear", t("Close"), "", "text", id)}
  </article>`,
     )
     .join("");
@@ -95,6 +98,7 @@ async function enqueueLink(raw) {
     id: crypto.randomUUID(),
     url,
     label: new URL(url).hostname,
+    created: Date.now(),
     state: "wait",
   };
   imports.set(item.id, item);
@@ -104,22 +108,35 @@ async function enqueueLink(raw) {
     item.job = await api("importLink", { url });
     item.state = "done";
     clearTimeout(importTimer);
-    importTimer = setTimeout(() => refreshImports().catch(() => {}), 240);
+    importTimer = setTimeout(
+      () =>
+        refreshImports().catch(() => {
+          item.error = L(
+            "Saved. Refresh your list.",
+            "Vaga salva. Atualize a lista.",
+          );
+          drawImports();
+        }),
+      240,
+    );
   } catch (e) {
     item.state = "failed";
-    item.error =
-      e.message === "multiple-listings"
-        ? L("Open a single listing.", "Use o link de uma única vaga.")
-        : L(
-            "Check the public link, import the open page with Fill or paste the description.",
-            "Confira o link público, use o Fill na vaga aberta ou cole a descrição.",
-          );
+    item.error = Object.hasOwn(issueMessages, e.code)
+      ? labelOf(e.code)
+      : L(
+          "Check the public link, use Fill or paste the description.",
+          "Confira o link, use o Fill ou cole a descrição.",
+        );
   }
   drawImports();
 }
 async function openImport(action, id) {
   const task = imports.get(id);
   if (!task) return;
+  if (action === "inbox-retry") {
+    imports.delete(id);
+    return enqueueLink(task.url);
+  }
   if (action === "inbox-open") {
     if (!task.job) {
       manual(task.url);

@@ -20,10 +20,11 @@ function fitDisplay(data) {
       );
   if (data.strategy === "skills") {
     const terms = data.trace.addedSkills || [];
-    return `<details class="skillsTail" ${terms.length && terms.length <= 7 && !data.manual ? "open" : ""}>
+    return `<div class="contextFilters"><strong>${L("Textual fit", "Aderência textual")} · ${sourceName(data.reference ?? data.version)} · ${displayScore(data.before)} → ${displayScore(report.score)} (${delta > 0 ? "+" : ""}${delta} pp)</strong></div>
+    <details class="skillsTail" ${terms.length && terms.length <= 7 && !data.manual ? "open" : ""}>
     <summary>${data.manual ? L("Initial changes", "Alterações iniciais") : L("Skills added", "Habilidades incluídas")} · ${terms.length}</summary>
     <div class="chips">${terms.map((x) => badge(x, "good")).join("") || L("No new skills to add.", "Nenhuma habilidade nova para incluir.")}</div>
-    ${data.manual ? `<small>${L("Updated evidence score", "Afinidade após a edição")} · ${displayScore(report.score)}</small>` : ""}</details>`;
+    <p>${esc(instructions)}</p>${gaps.length ? `<p>${L("Missing terms", "Termos ausentes")} · ${esc(gaps.map((g) => g.skill).join(", "))}</p>` : ""}</details>`;
   }
   return `<div class="fitMeter"><div class="dial" style="--amount:${Number(report.score) || 0}%"><strong>${displayScore(report.score)}</strong></div>
  <div class="fitCopy"><small>${L("EVIDENCE SCORE", "NOTA DE EVIDÊNCIAS")} · ${sourceName(data.reference ?? data.version)}${removeDoc(data.reference ?? data.version)}</small>

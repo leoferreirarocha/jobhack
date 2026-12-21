@@ -41,6 +41,8 @@ KEYS = {
     "season",
     "expertise",
     "ledgerOwner",
+    "displayName",
+    "practiceReviews",
 }
 
 
@@ -56,7 +58,57 @@ def derive(password, salt):
     ).derive(password.encode("utf-8"))
 
 
-def dump(db):
+WORKSPACE = {
+    "jobs": 4,
+    "discovery": 2,
+    "track": 4,
+    "outcomes": 8,
+    "reports": 3,
+    "report_index": 2,
+    "feed_seen": 1,
+    "vacancy_alerts": 6,
+    "distinct_jobs": 1,
+    "version_posting": 2,
+}
+
+
+def verify_workspace(work):
+    from urllib.parse import urlsplit
+
+    if not isinstance(work, dict) or set(work) != set(WORKSPACE):
+        raise ValueError()
+    for name, width in WORKSPACE.items():
+        if not isinstance(work[name], list):
+            raise ValueError()
+        for row in work[name]:
+            if (
+                not isinstance(row, list)
+                or len(row) != width
+                or not all(isinstance(x, (int, str, type(None))) for x in row)
+            ):
+                raise ValueError()
+            if name in ("jobs", "version_posting"):
+                job = json.loads(row[2 if name == "jobs" else 1])
+                if not isinstance(job, dict) or not all(
+                    isinstance(job.get(k), str)
+                    for k in ("id", "title", "company", "text")
+                ):
+                    raise ValueError()
+                url = job.get("url")
+                if url and (
+                    urlsplit(url).scheme not in ("http", "https")
+                    or not urlsplit(url).hostname
+                ):
+                    raise ValueError()
+                if name == "jobs" and (row[0] != job["id"] or row[3] not in (0, 1, 2)):
+                    raise ValueError()
+            if name in ("reports", "report_index") and not isinstance(
+                json.loads(row[-1]), dict
+            ):
+                raise ValueError()
+
+
+def dump(db, workspace=False):
     if (
         db.execute("SELECT coalesce(sum(length(pdf)),0) FROM versions").fetchone()[0]
         > LIMIT
@@ -72,6 +124,12 @@ def dump(db):
     }
     for name in TABLES + MERGE:
         state[name] = [list(row) for row in db.execute("SELECT * FROM " + name)]
+    if workspace:
+        state["workspace"] = {
+            name: [list(row) for row in db.execute("SELECT * FROM " + name)]
+            for name in WORKSPACE
+        }
+        verify_workspace(state["workspace"])
     for row in state["versions"]:
         row[-1] = base64.b64encode(row[-1]).decode("ascii")
     return state
@@ -105,6 +163,21 @@ def validate(state):
     ):
         raise ValueError()
     datetime.fromisoformat(state["at"])
+    if (
+        not isinstance(kv.get("displayName", ""), str)
+        or len(kv.get("displayName", "")) > 80
+    ):
+        raise ValueError()
+    if not isinstance(kv.get("practiceReviews", {}), dict):
+        raise ValueError()
+    for r in kv.get("practiceReviews", {}).values():
+        if (
+            not isinstance(r, dict)
+            or r.get("variant") not in (0, 1)
+            or not isinstance(r.get("note"), str)
+        ):
+            raise ValueError()
+        datetime.fromisoformat(r["due"])
     if "expertise" in kv:
         from .knowledge import validate as validate_skills
 
@@ -211,7 +284,9 @@ def unlock(blob, password):
         if not dec.eof or dec.unused_data or len(raw) > EXPANDED:
             raise ValueError()
         data = json.loads(raw)
-        if set(data) != set(TABLES + MERGE + ("kv", "at")):
+        if "workspace" in data:
+            verify_workspace(data["workspace"])
+        if set(data) - {"workspace"} != set(TABLES + MERGE + ("kv", "at")):
             raise ValueError()
         validate(data)
         for row in data["versions"]:
@@ -234,10 +309,10 @@ def unlock(blob, password):
         raise ValueError("Incorrect passphrase or damaged backup.") from None
 
 
-def export(service, password):
+def export(service, password, workspace=False):
     with service.exclusive(), service.connection() as db:
         db.execute("BEGIN")
-        return encrypt(dump(db), password)
+        return encrypt(dump(db, workspace), password)
 
 
 def import_file(service, blob, password, confirm=""):
@@ -245,6 +320,9 @@ def import_file(service, blob, password, confirm=""):
     digest = hashlib.sha256(blob).hexdigest()
     summary = dict(
         at=data["at"],
+        workspace="workspace" in data,
+        jobs=len(data.get("workspace", {}).get("jobs", [])),
+        tracked=len(data.get("workspace", {}).get("track", [])),
         digest=digest,
         characters=len(data["kv"].get("roster", {})),
         versions=len(data["versions"]),
@@ -257,7 +335,7 @@ def import_file(service, blob, password, confirm=""):
     with service.exclusive(), service.connection() as db:
         db.execute("BEGIN IMMEDIATE")
         # A restore never imports provider credentials, source subscriptions or sending rights.
-        original = encrypt(dump(db), password)
+        original = encrypt(dump(db, "workspace" in data), password)
         path = Path(service.folder) / ("before-restore-" + os.urandom(8).hex() + ".jhs")
         with path.open("xb") as stream:
             stream.write(original)
@@ -283,6 +361,16 @@ def import_file(service, blob, password, confirm=""):
                 0
             ] != len(data[name]):
                 raise ValueError("Backup contains inconsistent rows.")
+        db.execute("DELETE FROM version_posting")
+        db.execute("DELETE FROM kv WHERE k='linkedOwner'")
+        if "workspace" in data:
+            for name, width in WORKSPACE.items():
+                db.execute("DELETE FROM " + name)
+                db.executemany(
+                    "INSERT INTO " + name + " VALUES(" + ",".join("?" * width) + ")",
+                    data["workspace"][name],
+                )
+        service.pages.clear()
         for key, value in data["kv"].items():
             service.put(db, key, value)
         plan = service.get(db, "plan")

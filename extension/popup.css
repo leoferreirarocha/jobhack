@@ -236,3 +236,24 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+#match:has(+ [hidden]),
+.moreTools {
+  grid-column: 1/-1;
+}
+.moreTools button {
+  margin: 6px 0;
+  width: 100%;
+}
+.suggest {
+  outline: 2px solid #ff88c0;
+}
+#signal {
+  overflow-wrap: anywhere;
+}
+#insights p {
+  margin: 6px 0;
+}
+#notice {
+  overflow-wrap: anywhere;
+}

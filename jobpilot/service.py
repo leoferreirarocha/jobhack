@@ -97,6 +97,9 @@ def now():
 
 class Service:
     def __init__(self, folder):
+        from .pages import Pages
+
+        self.pages = Pages()
         self.requirements = Requirements()
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -225,7 +228,9 @@ class Service:
                     )
                 ],
                 launcher=launcher.status(),
+                practiceReviews=self.get(db, "practiceReviews", {}),
                 languageBases=languages.bases(self, db),
+                displayName=self.get(db, "displayName", ""),
                 resume=self.get(db, "resume", ""),
                 plan=self.get(db, "plan", DEFAULT_PLAN),
                 hasSecret=bool(self.get(db, "secret")),
@@ -343,6 +348,8 @@ class Service:
         return result
 
     def action(self, cmd, data):
+        if cmd == "searchPage":
+            return self.pages.read(data)
         if cmd in companion.ACTIONS:
             return companion.action(self, cmd, data, now)
         if cmd in ("outcomes", "season"):
@@ -358,6 +365,56 @@ class Service:
             with self.connection() as db:
                 campaign.claim(db, int(data["number"]))
                 return dict(progress=progress.status(db), roster=paths.view(self, db))
+        if cmd == "distinctJob":
+            with self.connection() as db:
+                j = self.job(db, data["id"])
+                if j.get("duplicate") and not j["duplicate"]["exact"]:
+                    db.execute(
+                        "INSERT OR IGNORE INTO distinct_jobs VALUES(?)",
+                        (j["id"] + "|" + j["duplicate"]["id"],),
+                    )
+                return {}
+        if cmd == "confirmSkills":
+            with self.connection() as db:
+                from .matching import fold as normalize_skill
+                import re as skill_re
+
+                labels = knowledge.validate(data["skills"])
+                text = data["text"]
+                if not text or len(text) > 65000:
+                    raise ValueError("Invalid resume.")
+                names = knowledge.validate([*knowledge.profile(self, db), *labels])
+                body, title, items = skill_tail.split(text)
+                blocked = knowledge.denied(text, labels)
+                if any(set(skill_tail.extract(x, labels)) & blocked for x in labels):
+                    raise ValueError("Resolve conflicting skills first.")
+                existing = normalize_skill(" ".join(items))
+                skill_tail.append_list(
+                    items,
+                    [
+                        x
+                        for x in labels
+                        if normalize_skill(x)
+                        not in {
+                            normalize_skill(t.strip())
+                            for t in skill_re.split("[,;|]", existing)
+                        }
+                    ],
+                )
+                updated = "\n".join(
+                    [
+                        body,
+                        title
+                        or (
+                            "Habilidades" if data.get("language") == "pt" else "Skills"
+                        ),
+                        *items,
+                    ]
+                )
+                if len(updated) > 65000:
+                    raise ValueError("Review document length.")
+                self.put(db, "expertise", names)
+                return dict(profile=names, text=updated)
         if cmd == "expertise":
             with self.connection() as db:
                 names = knowledge.validate(data.get("skills"))
@@ -424,6 +481,25 @@ class Service:
             return score
         if cmd == "posting":
             return brazil.hydrate(self, data["id"])
+        if cmd == "practiceReview":
+            from datetime import date, timedelta
+
+            with self.connection() as db:
+                group = self.get(db, "activeClass", "")
+                if group != data.get("hero"):
+                    raise ValueError("Reload the current career.")
+                key = group + ":" + str(data["topic"])[:120]
+                items = self.get(db, "practiceReviews", {})
+                if data.get("clear"):
+                    items.pop(key, None)
+                else:
+                    items[key] = dict(
+                        variant=int(bool(data.get("variant"))),
+                        due=(date.today() + timedelta(days=3)).isoformat(),
+                        note=str(data.get("note", ""))[:300],
+                    )
+                self.put(db, "practiceReviews", items)
+                return items
         if cmd == "career":
             with self.connection() as db:
                 return paths.action(self, db, data, DEFAULT_FILTERS)
@@ -497,6 +573,9 @@ class Service:
                             if v != num
                         },
                     )
+                    db.execute(
+                        "DELETE FROM version_posting WHERE num=?", (int(data["num"]),)
+                    )
                     db.execute("DELETE FROM versions WHERE num=?", (int(data["num"]),))
                     if self.get(db, "equipped", 0) == int(data["num"]):
                         self.put(db, "equipped", 0)
@@ -513,9 +592,20 @@ class Service:
                     else:
                         job = self.job(db, data["id"])
                     saved = archive.save(db, job, data, now())
+                    if "text" in job:
+                        db.execute(
+                            "INSERT OR IGNORE INTO version_posting VALUES(?,?)",
+                            (saved["num"], encode(job)),
+                        )
                     progress.award(db, "archive")
                     return saved
                 row = archive.lookup(db, data["num"], cmd == "archivePdf")
+                if cmd == "version":
+                    snap = db.execute(
+                        "SELECT body FROM version_posting WHERE num=?", (data["num"],)
+                    ).fetchone()
+                    if snap:
+                        row["postingSnapshot"] = json.loads(snap[0])
                 if cmd == "version" and data.get("editCopy") is True:
                     return skill_tail.upgrade_copy(row)
                 return row
@@ -605,7 +695,11 @@ class Service:
                     result["recommended"] = (
                         signals.suggestions(db, result["items"]) if prior.ids else []
                     )
-                return result
+                return (
+                    self.pages.begin(result, data["pageSize"])
+                    if data.get("pageSize")
+                    else result
+                )
             if cmd == "report":
                 row = db.execute(
                     "SELECT id,at,data FROM reports WHERE id=?", (int(data["id"]),)
@@ -779,6 +873,16 @@ class Service:
                         data.get("recipe"),
                         job if data.get("id") else None,
                     )
+                if data.get("id") and not skills_only and out.get("analysis"):
+                    # Rewrites expose unclaimed requirements in the editor, outside the document.
+                    _, _, pending = skill_tail.compose(
+                        out["text"],
+                        skill_tail.extract(job["text"], extra),
+                        knowledge.profile(self, db),
+                        extra,
+                        lang,
+                    )
+                    out["reviewSkills"] = pending
                 progress.award(db, "draft")
                 source = job if data.get("id") else career.role_job(target)
                 number = career.craft(db, source, out, style, now())
@@ -787,6 +891,11 @@ class Service:
                         progress=progress.status(db), roster=paths.view(self, db)
                     )
                     out["deck"] = searchlab.deck(self, db)
+                if data.get("id"):
+                    db.execute(
+                        "INSERT OR IGNORE INTO version_posting(num,body) VALUES (?,?)",
+                        (number, encode(source)),
+                    )
                 return out | {
                     "sample": sample,
                     "postingLang": languages.posting(source),
@@ -838,6 +947,29 @@ class Service:
                     )
                 )
                 job["publicLinks"] = data.get("publicLinks", [])[:30]
+                job.update(
+                    capturedAt=now(),
+                    importMethod=data.get("method") or "manual",
+                    contactContext={
+                        k: str(data.get("contactContext", {}).get(k, ""))[:210]
+                        for k in job["publicLinks"]
+                        if isinstance(k, str)
+                    },
+                )
+                companion.captured(
+                    job, now, job["importMethod"], data.get("employer", "")
+                )
+                existing = db.execute(
+                    "SELECT body FROM jobs WHERE id=?", (job["id"],)
+                ).fetchone()
+                if existing and not data.get("replace"):
+                    old = json.loads(existing[0])
+                    if (
+                        old["company"] != job["company"]
+                        or old["title"] != job["title"]
+                        or len(job["text"]) < len(old["text"]) * 0.6
+                    ):
+                        raise ValueError("changed-listing")
                 self.save_jobs(db, [job])
                 return job | dict(
                     alreadyTracked=bool(
@@ -882,6 +1014,22 @@ class Service:
                 if len(data["text"]) > MAX_TEXT:
                     raise ValueError("Limite de 60 mil caracteres.")
                 old_resume = self.get(db, "resume", "")
+                if (
+                    "displayName" in data
+                    or not data["text"].strip()
+                    or not optimizer.same_person(old_resume, data["text"])
+                ):
+                    self.put(
+                        db,
+                        "displayName",
+                        " ".join(data.get("displayName", "").split())[:80]
+                        if data["text"].strip()
+                        else "",
+                    )
+                if not data["text"].strip() or not optimizer.same_person(
+                    old_resume, data["text"]
+                ):
+                    self.put(db, "linkedOwner", {})
                 # Removing one file should not delete an independent skill ledger.
                 # Only retain a binding digest until a new identity is supplied.
                 if not data["text"].strip():
@@ -1053,12 +1201,15 @@ class Service:
                     "report_index",
                     "milestones",
                     "versions",
+                    "distinct_jobs",
+                    "version_posting",
                     "learning_notes",
                     "practice_week",
                     "introductions",
                     "discovery",
                 ):
                     db.execute("DELETE FROM " + table)
+                self.pages.clear()
                 db.execute("UPDATE totals SET n=0")
                 db.executemany(
                     "INSERT INTO boards(id,name) VALUES(?,?)",
@@ -1167,8 +1318,13 @@ class Service:
                     "SELECT status FROM sent WHERE id=? OR fingerprint=?",
                     (job["id"], fingerprint),
                 ).fetchone()
-                if not previous and signals.duplicate(job, prior):
-                    previous = ("Possível duplicata",)
+                hit = signals.duplicate(job, prior)
+                if not previous and hit:
+                    previous = (
+                        "Candidatura registrada"
+                        if hit["exact"]
+                        else "Possível duplicata · revisar na vaga",
+                    )
                 yield item, job, fingerprint, previous
                 if (
                     not previous
@@ -1232,7 +1388,15 @@ class Service:
                 count = db.execute(
                     "SELECT count(*) FROM sent WHERE substr(at,1,10)=?", (now()[:10],)
                 ).fetchone()[0]
-            report = dict(mode=mode, scanned=scanned, errors=errors, rows=[], sent=0)
+            report = dict(
+                mode=mode,
+                scanned=scanned,
+                errors=errors,
+                rows=[],
+                sent=0,
+                cuts=result.get("cuts", {}),
+                eligible=len(result["items"]),
+            )
             enabled = mode in ("run", "selected", "scheduled") and plan["send"]
             if mode == "selected" and not enabled:
                 raise ValueError("Enable automatic applications by email")
@@ -1288,6 +1452,8 @@ class Service:
                                 and job["score"] < int(profile.get("minMatch") or 0)
                             ):
                                 failure = "Cobertura abaixo do mínimo ou indisponível"
+                            elif prepared.get("autoSkills"):
+                                failure = "Review unconfirmed skills"
                             elif not job.get("proofCount"):
                                 failure = (
                                     "Confirm a supporting example in the final PDF."
@@ -1302,8 +1468,25 @@ class Service:
                 ):
                     failure = "Portal ou instruções manuais"
                 reason = failure or delivery.gate(job, plan)
+                if not reason and not approved and resume:
+                    try:
+                        basic = self.attachment(
+                            resume, job, plan, terms(profile.get("extra", ""))
+                        )
+                        if skill_tail.review_attachment(
+                            basic["text"],
+                            {"text": resume},
+                            terms(profile.get("extra", "")),
+                        ):
+                            reason = "Review unconfirmed skills"
+                    except ValueError:
+                        reason = "Review the tailored PDF before sending."
                 if previous:
-                    reason = "Já registrado · " + previous[0]
+                    reason = (
+                        previous[0]
+                        if previous[0].startswith("Possível")
+                        else "Já registrado · " + previous[0]
+                    )
                 elif item["status"] not in ("", "Salva"):
                     reason = "Em acompanhamento"
                 elif count >= int(plan["cap"]):
@@ -1356,6 +1539,12 @@ class Service:
                             resume, job, plan, terms(profile.get("extra", ""))
                         )
                         attachment = packet["text"]
+                        if skill_tail.review_attachment(
+                            attachment,
+                            approved or {"text": resume},
+                            terms(profile.get("extra", "")),
+                        ):
+                            raise ValueError("Review unconfirmed skills")
                         if (
                             plan.get("reorder")
                             or plan.get("tailored")
@@ -1404,7 +1593,11 @@ class Service:
                             if reserved
                             else "Falha antes do envio · revise o SMTP"
                         )
-                        if not reserved and str(exc) in (TOO_LONG, MISSING):
+                        if not reserved and str(exc) in (
+                            TOO_LONG,
+                            MISSING,
+                            "Review unconfirmed skills",
+                        ):
                             reason = str(exc)
                         else:
                             enabled = False

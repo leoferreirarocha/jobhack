@@ -8,7 +8,7 @@ const extButtons = {
 for (const [id, label] of Object.entries(extButtons)) $(id).textContent = label;
 $("startDesk").onclick = async () => {
   if (localStorage.desk) return routeToDesk("home");
-  location.href = "jobhack://open";
+  location.href = "jobhack-preview://open";
   notice(
     L(
       "Enable the extension shortcut once in JobHack preferences. Connect its tab to analyze listings.",
@@ -20,12 +20,12 @@ if (location.search === "?side") {
   document.body.classList.add("side");
   $("side").hidden = true;
   $("intro").textContent = L(
-    "On each new page press Alt+Shift+J to use Fill here.",
-    "Em uma nova página, pressione Alt+Shift+J para usar o Fill nesta aba.",
+    "On each new page press Alt+Shift+K to use Fill here.",
+    "Em uma nova página, pressione Alt+Shift+K para usar o Fill nesta aba.",
   );
   chrome.tabs.onActivated.addListener(() => {
     $("preview").hidden = true;
-    $("insights").replaceChildren();
+    clearListing();
     notice("");
     paintLink();
   });
@@ -46,8 +46,8 @@ if (location.search === "?side") {
   };
 } else $("side").hidden = true;
 $("intro").textContent = L(
-  "On each new page press Alt+Shift+J to use Fill here.",
-  "Em uma nova página, pressione Alt+Shift+J para usar o Fill nesta aba.",
+  "On each new page press Alt+Shift+K to use Fill here.",
+  "Em uma nova página, pressione Alt+Shift+K para usar o Fill nesta aba.",
 );
 function askDesktop(origin, instance, job, action) {
   if (
@@ -74,7 +74,7 @@ function askDesktop(origin, instance, job, action) {
     );
   });
 }
-function affinityBadge(text, expected, close) {
+function affinityBadge(text, expected, close, title) {
   if (location.href !== expected) return { stale: true };
   document.querySelector("jobhack-affinity[data-jh]")?.remove();
   const host = document.createElement("jobhack-affinity");
@@ -90,12 +90,27 @@ function affinityBadge(text, expected, close) {
   button.onclick = () => host.remove();
   root.append(button);
   document.documentElement.append(host);
+  const startTitle = document.title;
+  const anchor = [
+    ...document.querySelectorAll("h1,h2,p,a,[role=heading]"),
+  ].find((el) => el.textContent.trim() === title && el.getClientRects().length);
+  const scope = document.querySelector(
+    "#job-details,.jobs-description__content,.show-more-less-html__markup,[data-testid=job-description],.job-description,script[type='application/ld+json']",
+  );
+  const snapshot = scope?.textContent;
   const watcher = setInterval(() => {
-    if (location.href !== expected || !host.isConnected) {
+    if (
+      location.href !== expected ||
+      document.title !== startTitle ||
+      (scope && (!scope.isConnected || scope.textContent !== snapshot)) ||
+      (anchor &&
+        (!anchor.isConnected || anchor.textContent.trim() !== title)) ||
+      !host.isConnected
+    ) {
       host.remove();
       clearInterval(watcher);
     }
-  }, 1500);
+  }, 700);
   setTimeout(() => {
     clearInterval(watcher);
     host.remove();
@@ -112,6 +127,9 @@ function insight(data, job) {
     return node;
   };
   line(job.title, "b");
+  line([job.company, job.location, job.mode].filter(Boolean).join(" · "));
+  if (job.closed) line(listingErrors.closed);
+  if (job.truncated) line(L("Description truncated", "Descrição cortada"));
   if (data.sourceNum === null)
     return line(
       L(
@@ -122,13 +140,45 @@ function insight(data, job) {
   const score =
     data.score == null
       ? L("Insufficient terms", "Termos insuficientes")
-      : data.score + "% " + L("affinity", "de afinidade");
+      : data.score + "% " + L("text match", "de aderência textual");
   line(
     score +
       " · " +
       (data.sourceNum ? "#" + data.sourceNum : L("Main resume", "Principal")),
     "strong",
   );
+  line(
+    [
+      data.docLang?.toUpperCase(),
+      {
+        best: L("Best · any language", "Melhor · qualquer idioma"),
+        bestLanguage: L("Best · listing language", "Melhor · idioma da vaga"),
+        equipped: L("Equipped", "Equipado"),
+        base: L("Base", "Base"),
+      }[data.policy],
+      data.terms != null
+        ? data.matched + " / " + data.terms + " " + L("terms", "termos")
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  if (data.after != null)
+    line(
+      L("Generated PDF", "PDF gerado") +
+        " · " +
+        data.after +
+        "% (" +
+        (data.after >= data.score ? "+" : "") +
+        (data.after - data.score) +
+        " pp)",
+    );
+  if (data.review?.length)
+    line(
+      L("Not included, review in JobHack", "Fora do PDF, revisar no JobHack") +
+        " · " +
+        data.review.join(", "),
+    );
   if (data.postingLang && data.postingLang !== data.docLang)
     line(
       L("Listing language", "Idioma da vaga") +
@@ -145,13 +195,20 @@ function insight(data, job) {
             "Possível duplicata entre sites",
           ),
     );
+  if (data.refreshFailed)
+    line(
+      L(
+        "Refresh the collection to see this version.",
+        "Atualize a coleção para ver a versão.",
+      ),
+    );
   if (data.file)
     line(L("Download requested · ", "Download solicitado · ") + data.file);
   if (data.contacts.length)
     line(
       L(
-        "Hiring contacts in this listing",
-        "Contatos de recrutamento nesta vaga",
+        "Public links from the listing · check roles",
+        "Links públicos do anúncio · confira a função",
       ),
       "b",
     );
@@ -162,6 +219,13 @@ function insight(data, job) {
       a.target = "_blank";
       a.rel = "noreferrer noopener";
     } else line(c);
+    const context =
+      job.text.split("\\n").find((s) => s.includes(c)) ||
+      job.contactContext?.[c];
+    if (context) {
+      const from = Math.max(0, context.indexOf(c) - 65);
+      line(context.slice(from, from + 175), "small");
+    } else line(L("Role unverified", "Vínculo não verificado"), "small");
   }
   return score;
 }
@@ -174,7 +238,27 @@ async function listingAction(action) {
   notice(L("Reading job…", "Lendo vaga…"));
   try {
     target = await activeTab();
-    job = await onTab(target.id, readJobPage);
+    job = await captureListing(target);
+    if (
+      action === "download" &&
+      (!lastRead || lastRead.key !== jobKey(job) || lastRead.id !== target.id)
+    ) {
+      clearListing();
+      return notice(
+        L(
+          "Analyze this job before downloading.",
+          "Analise esta vaga antes de baixar.",
+        ),
+      );
+    }
+    if (job.closed && action === "download") return listingError("closed");
+    if (action === "download" && (job.truncated || !job.company))
+      return notice(
+        L(
+          "Review company and complete description using Import.",
+          "Revise a empresa e a descrição completa usando Importar.",
+        ),
+      );
     if (!job.text || job.error) return notice(linkLabels.selectionHint);
     const { id, origin, instance } = JSON.parse(desk);
     const answer = await onTab(id, askDesktop, origin, instance, job, action);
@@ -186,7 +270,21 @@ async function listingAction(action) {
     const current = await activeTab();
     if (current.id !== target.id || current.url !== target.url)
       return notice(L("The active page changed.", "A página ativa mudou."));
+    const fresh = await captureListing(current);
+    if (jobKey(fresh) !== jobKey(job)) {
+      clearListing();
+      return listingError("stale");
+    }
+    lastRead = { key: jobKey(job), id: target.id };
+    $("tailor").hidden =
+      answer.sourceNum === null ||
+      !!job.closed ||
+      job.truncated ||
+      !job.company;
     const score = insight(answer, job);
+    $("tailor").textContent = answer.file
+      ? L("Download again", "Baixar novamente") + " · #" + answer.version
+      : extButtons.tailor;
     notice("");
     if (answer.sourceNum !== null)
       await onTab(
@@ -195,8 +293,11 @@ async function listingAction(action) {
         "JobHack · " + score,
         target.url,
         L("Close", "Fechar"),
+        job.title,
       );
-  } catch {
+  } catch (error) {
+    clearListing();
+    if (!job || listingErrors[error.message]) return listingError(error);
     notice(
       job
         ? L("Reconnect the JobHack tab.", "Reconecte a aba do JobHack.")
@@ -209,5 +310,45 @@ async function listingAction(action) {
     $("match").disabled = $("tailor").disabled = false;
   }
 }
+let lastRead;
+const jobKey = (j) =>
+  JSON.stringify([j.url, j.title, j.company, j.location, j.text, j.closed]);
+function clearListing() {
+  lastRead = null;
+  $("tailor").textContent = extButtons.tailor;
+  $("insights").replaceChildren();
+  $("tailor").hidden = true;
+  $("preview").hidden = true;
+  $("rows").replaceChildren();
+  snapshot = undefined;
+}
+chrome.tabs.onUpdated.addListener((id, change) => {
+  if (
+    (id === lastRead?.id || id === snapshot?.id) &&
+    (change.url || change.status === "loading")
+  )
+    clearListing();
+});
+let checking = false;
+setInterval(async () => {
+  const previous = lastRead;
+  if (!previous || checking || document.hidden) return;
+  checking = true;
+  try {
+    const tab = await activeTab();
+    if (
+      tab.id !== previous.id ||
+      jobKey(await onTab(tab.id, readJobPage)) !== previous.key
+    )
+      throw Error();
+  } catch {
+    if (lastRead === previous) {
+      clearListing();
+      listingError("stale");
+    }
+  } finally {
+    checking = false;
+  }
+}, 2400);
 $("match").onclick = () => listingAction("score");
 $("tailor").onclick = () => listingAction("download");

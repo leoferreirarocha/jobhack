@@ -48,7 +48,10 @@ def identity_digest(body):
 def same_person(base, body):
     def identity(s):
         mail = EMAIL.search(s)
-        return fold(s.strip().split("\n")[0]), mail[0].lower() if mail else ""
+        first = fold(s.strip().split("\n")[0])
+        if mail:
+            first = re.split(r"\s+[–—|-]\s+|[|·•]", first)[0].strip()
+        return first, mail[0].lower() if mail else ""
 
     name, email = identity(base)
     other, address = identity(body)
@@ -72,9 +75,14 @@ def library(service, db, selected=None, *, compatible=False):
     query = "SELECT num,title,body,style FROM versions"
     if ids:
         query += " WHERE num IN (" + ",".join("?" for _ in ids) + ")"
+    linked = service.get(db, "linkedOwner", {})
     for num, title, text, meta in db.execute(query + " ORDER BY num DESC", ids):
         text = raw_body(archive.source_body(text, meta), title)
-        if not compatible or same_person(base, text):
+        if (
+            not compatible
+            or same_person(base, text)
+            or (base and linked.get(str(num)) == identity_digest(base))
+        ):
             docs[num] = text
     return docs
 
@@ -341,7 +349,18 @@ def prepare(job, plan, source, extra, *, preview=False):
         skill_tail.finalize(
             draft, job, source.get("expertise", []), extra, plan.get("language", "en")
         )
-        return draft, final, ""
+        draft["autoSkills"] = skill_tail.review_attachment(draft["text"], source, extra)
+        after = draft["analysis"]["after"]
+        final.update(
+            score=after["score"],
+            common=[r["skill"] for r in after["reasons"] if r["evidence"]],
+            proofCount=sum(r["proof"] for r in after["reasons"]),
+        )
+        return (
+            draft,
+            final,
+            ("Review unconfirmed skills" if draft.get("autoSkills") else ""),
+        )
     from . import languages
 
     plan, source = languages.approved(job, plan, source)
@@ -407,6 +426,16 @@ def prepare(job, plan, source, extra, *, preview=False):
     draft["postingLang"] = languages.posting(job)
     draft["docLang"] = languages.document(draft["text"])
     data["trace"]["conditions"] = requirements.conditions(job)
+    draft["autoSkills"] = skill_tail.review_attachment(draft["text"], source, extra)
+    if draft.get("autoSkills"):
+        reason = "Review unconfirmed skills"
+    if (
+        languages.posting(job)
+        and draft["docLang"]
+        and draft["postingLang"] != draft["docLang"]
+        and not reason
+    ):
+        reason = "Review resume language"
     after = data["after"]
     hits = [r["supported"] for r in after["reasons"] if r["evidence"]]
     if modern and requirements.checks(job) and not reason:

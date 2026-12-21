@@ -3,9 +3,9 @@
 import sys
 from pathlib import Path
 
-KEY = r"Software\Classes\jobhack"
+KEY = r"Software\Classes\jobhack-preview"
 COMMAND = r"\shell\open\command"
-OWNER = "JobHack Desktop 1"
+OWNER = "JobHack Preview 021"
 
 
 def status():

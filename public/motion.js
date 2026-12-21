@@ -2,6 +2,7 @@
 function motionOK() {
   return (
     !!state?.settings.motion &&
+    state.settings.performance === "full" &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }

@@ -71,6 +71,7 @@ async function forgetVersion(id) {
     return;
   if (num) await api("forgetVersion", { num });
   else await api("resume", { text: "" });
+  workspaceRoutes.reset();
   if (edit) edit.defaultValue = edit.value;
   const compare = dialog.open && dialog.querySelector(".compareCV");
   const detailView = compare && dialog.querySelector('[data-action="adapt"]');
@@ -95,4 +96,11 @@ async function forgetVersion(id) {
     else await comparePanel(activeJob.id);
   }
   toast(L("Deleted · ", "Excluído · ") + sourceName(num));
+}
+
+function docMenu(n) {
+  const button = removeDoc(n, true);
+  return button
+    ? `<details class="docMenu"><summary aria-label="${esc(L("Manage resume", "Gerenciar currículo") + " · " + sourceName(n))}">•••</summary><div>${button}<small>${L("Deletes the file everywhere. Application records remain.", "Exclui o arquivo de todas as telas. Mantém o histórico de candidaturas.")}</small></div></details>`
+    : "";
 }

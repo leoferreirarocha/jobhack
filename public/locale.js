@@ -13,7 +13,10 @@ function languageOf(n) {
   );
 }
 function languageHint(code, doc) {
-  if (!code) return "";
+  if (!code)
+    return `<small class="localeHint">${L("Listing language uncertain", "Idioma da vaga incerto")}</small>`;
+  if (!doc)
+    return `<small class="localeHint different">${L("Resume language uncertain", "Idioma do currículo incerto")} · ${localeNames()[code]}</small>`;
   const other = doc && code !== doc;
   return `<small class="localeHint ${other ? "different" : ""}">${icon("globe")}${L("Listing", "Vaga")} · ${localeNames()[code]}${other ? L(". Your resume stays in ", ". O currículo continua em ") + localeNames()[doc] + "." : ""}</small>`;
 }
@@ -73,7 +76,7 @@ async function localeAction(action, code) {
     return;
   }
   const languages = localeNames();
-  const available = cards.filter((c) => c.num && c.compatible);
+  const available = cards.filter((c) => c.num);
   const first = Object.keys(languages).find((k) => !(k in state.languageBases));
   modal(
     L("Add language", "Adicionar idioma"),
@@ -82,7 +85,8 @@ async function localeAction(action, code) {
  <label>${L("Document", "Documento")}<select name="num"><option value="">${L("New document", "Novo documento")}</option>${available.map((c) => `<option value="${c.num}">${esc(docTitle(c))}</option>`).join("")}</select></label>
  <div id="baseFile" class="stack"><input type="file" accept=".pdf,.docx,.txt" id="localeFile">
  <label>${L("Paste or check extracted text", "Cole ou confira o texto extraído")}<textarea name="text" required rows="9" maxlength="60000"></textarea></label></div>
- <small>${L("Keep the same name and email as the main resume. Replacing a base preserves its history. Autopilot needs separate approval.", "Use o mesmo nome e e-mail do principal. A troca mantém o histórico. O piloto exige autorização separada.")}</small>
+ <label><input type="checkbox" name="sameOwner" value="yes"> ${L("I confirm both documents are mine, even if the headers differ.", "Confirmo que os dois documentos são meus, mesmo que os cabeçalhos sejam diferentes.")}</label>
+ <small>${L("Use the same name and email as the main resume. Replacing a base preserves its history. Autopilot needs separate approval.", "Use o mesmo nome e e-mail do principal. A troca mantém o histórico. O piloto exige autorização separada.")}</small>
  <button class="primary">${t("Save resume")}</button></form>`,
   );
   const f = $("#baseLocale").elements;
@@ -109,6 +113,7 @@ async function saveBaseLocale(form, data) {
   await api("setBaseLanguage", {
     language: data.language,
     num: data.num ? Number(data.num) : null,
+    sameOwner: data.sameOwner === "yes",
     text: data.text || "",
   });
   dialog.close();
@@ -118,18 +123,14 @@ async function saveBaseLocale(form, data) {
 }
 function performanceControls() {
   return `<div class="presetRow"><small>${L("Performance presets · apply now", "Desempenho · aplicar agora")}</small>
- ${btn("performance", L("Lightweight", "Leve"), "", "", "lite")}${btn("performance", L("Balanced", "Equilibrado"), "", "", "mid")}${btn("performance", L("Full effects", "Completo"), "", "", "full")}</div>`;
+ ${btn("performance", L("Lightweight", "Leve"), "", "", "lite")}${btn("performance", L("Balanced", "Equilibrado"), "", "", "mid")}${btn("performance", L("Full effects", "Completo"), "", "", "full")}${btn("performance", L("Undo", "Desfazer"), "", "", "undo")}</div>`;
 }
 async function performancePreset(id) {
-  const preferences = {
-    game: id !== "lite",
-    motion: id === "full",
-    shake: id === "full",
-    sound: id === "full",
-  };
+  const old = state.settings.performance;
+  if (id === "undo") id = performancePreset.last || old;
+  performancePreset.last = old;
+  const preferences = { performance: id };
   await saveSettings(preferences);
-  for (const [key, v] of Object.entries(preferences))
-    $("#settings").elements[key].checked = v;
   if (view === "explore") {
     const inputs = Object.fromEntries(new FormData($("#search")));
     render();
@@ -140,10 +141,10 @@ async function performancePreset(id) {
     button.setAttribute("aria-pressed", button.dataset.id === id);
 }
 function pilotStart(p) {
-  return `<section class="pilotStart"><div><small>${L("AUTOPILOT", "PILOTO AUTOMÁTICO")} · ${p.send ? L("Delivery on", "Envios ativos") : L("Delivery off", "Envios inativos")}</small>
+  return `${pilotSummary()}<section class="pilotStart"><div><small>${L("AUTOPILOT", "PILOTO AUTOMÁTICO")} · ${p.send ? L("Delivery on", "Envios ativos") : L("Delivery off", "Envios inativos")}</small>
  <h2>${L("Find, tailor, review", "Buscar, adaptar e revisar")}</h2>
  <p>${L("Start with a daily search and a 30% → 50% resume target. Review the settings and save to schedule it.", "Comece com busca diária e meta de 30% → 50% de afinidade. Confira os ajustes e salve para agendar.")}</p></div>
- ${btn("pilot-start", L("Set up review mode", "Configurar para revisão"), "bolt", "primary")}</section>`;
+ ${btn("pilot-start", L("Prepare a review plan", "Preparar rotina de revisão"), "bolt", "primary")}</section>`;
 }
 function quickPlan() {
   const form = $("#plan"),
@@ -158,6 +159,7 @@ function quickPlan() {
   f.strategy.value = "skills";
   syncOptimizerFields(form);
   f.cadence.focus();
+  form.dispatchEvent(new Event("input", { bubbles: true }));
   toast(
     L(
       "Review mode ready. Save to apply.",

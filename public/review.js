@@ -188,7 +188,7 @@ function switchDiff() {
   const area = $("#original");
   area.hidden = !area.hidden;
   dialog
-    .querySelector("[data-action=original]")
+    .querySelector('[data-pane="compare"]')
     .setAttribute("aria-expanded", String(!area.hidden));
   if (area.hidden) {
     $("#draft").scrollIntoView({

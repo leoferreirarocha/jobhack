@@ -46,6 +46,11 @@ def filename(body, title="", code="", extension="pdf"):
         or len(name) > 80
     ):
         name = ""
+    if re.search(
+        r"\b(developer|designer|analyst|desenvolvedor[a]?|analista|engenheir[ao]|engineer|full stack|junior|senior|gerente|professor[a]?)\b",
+        fold(name),
+    ):
+        name = ""
     parts = name.split()
     if len(parts) > 2:
         name = parts[0] + " " + parts[-1]
@@ -58,6 +63,7 @@ def filename(body, title="", code="", extension="pdf"):
         "fr": "CV",
         "de": "Lebenslauf",
     }.get(code or document(body), "CV")
+    title = re.sub(r"\s*\|[^|]*\|\s*LinkedIn\s*$", "", title, flags=re.I)
     role = clean_title(title) if title else ""
     role = re.sub(r"^[-–— ]+", "", role)
     if role.startswith("Base · "):

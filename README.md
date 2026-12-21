@@ -1,4 +1,4 @@
-# JobHack · 0.20.0 beta
+# JobHack · 0.21.0 preview
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,7 +8,19 @@ Find jobs, tailor a resume for a role or a single posting, and review introducti
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## What's new in 0.20.0
+## Preview 0.21.0
+
+This is a parallel test branch. Keep your regular installation, profile and browser extension. Run the preview from its own folder. It has a different Windows task, shortcut and local data directory. It starts without email authorization. The public beta remains on the main branch.
+
+- Choose **Adjust skills** for a targeted list or **Reorganize resume** to revise the professional sections. Confirm missing skills in the editor. You can declare skills without a work example. A posting alone cannot confirm a candidate’s experience.
+- Compare the source with the result and check the live PDF. Use browser Back to return to the job and resume unfinished edits in this tab. Save a version before closing the browser.
+- Search and Fill share one selection policy. **Best · any language** can favor a different language. **Best · listing language** limits the comparison to a matching language when recognized.
+- Application portals require a manual submission. Review the local queue, approved email destinations, saved sources and current schedule. Confirmations made later do not change the saved authorization.
+- Use the optional workspace backup to include local job history, reports and outcomes. Test a restore in the separate preview before modifying any existing profile.
+
+See [verification and limitations](CHECKS.md) before using the preview. The screenshots below show earlier builds.
+
+## Previous beta 0.20.0
 
 **Paste a job URL and keep working.** In **Add job**, paste a public HTTPS listing and choose **Import job**. A progress card follows you between screens. Check **My jobs** for the saved result. JobHack reads structured postings and ordinary HTML without cookies or page scripts. Review imported details, especially pay, company and location. For a login wall or a page rendered only by JavaScript, open the job in your browser and use Fill, or expand the manual form.
 
@@ -20,15 +32,15 @@ Find jobs, tailor a resume for a role or a single posting, and review introducti
 
 **Find a pattern.** Interview recommendations use roles recorded in your own interview history. Open **My jobs → Company map** to explore companies grouped by listing count and filter by location, work model or role. The diagram is a company network. Each monthly specialization can earn a profile frame after reaching the selected goal on at least two different days. **Preferences** offers lightweight, balanced and full-effects presets.
 
-## JobHack Fill 0.20.0
+## JobHack Fill 0.21.0 Preview
 
 ![JobHack Fill](extension/icons/icon-48.png) [Browser setup](#optional-browser-assistant)
 
-1. Reload the unpacked extension and pair the JobHack tab. Choose **Side panel** to keep the tools visible. **Alt+Shift+J** opens the panel for the current tab in supporting browsers. Check your browser's extension shortcuts if the key combination is taken.
+1. Load the preview extension as a separate unpacked folder and pair the preview tab. **Alt+Shift+K** opens the panel for the current tab when the browser assigns this shortcut. Keep the original **Alt+Shift+J** binding for 0.20.
 2. On an HTTPS posting choose **Show affinity on listing**. Review possible duplicates and public recruiting contacts in the panel. Only the score badge is shown on the page. A site can observe that an element has been added.
-3. **Download tailored PDF** requests the local skills adaptation and saves a copy in your JobHack history. Review the PDF, including all suggested skills, before attaching it. This action does not send an application.
-4. Scan a form to review supported recurring questions in English and Portuguese. **Remember on this device** stores an answer under the normalized question in the extension. Filling still requires selecting each field. Avoid saving sensitive answers. Forget a single answer under **My answers** or erase the whole local extension profile.
-5. **Open JobHack** returns to the paired tab. For a cold start, first choose **Preferences → Enable extension shortcut** in the Windows build. This optional per-user `jobhack://` handler launches the current executable and ignores URI data. Browsers may ask before opening it. Remove the shortcut in Preferences before moving the executable, or update it from the new build.
+3. **Download tailored PDF** requests a file from the paired tab. Check the browser’s download list to confirm it was saved. **Download again** reuses the same version while the listing, source and session are unchanged.
+4. Scan a form and review each answer. Remembered answers are scoped by site or form and expire after a selected period. A saved answer still needs your approval before filling. Delete it under **My answers**.
+5. **Open JobHack** returns to the paired tab. For a cold start, first choose **Preferences → Enable extension shortcut** in the Windows build. This optional per-user `jobhack-preview://` handler launches the current executable and ignores URI data. Browsers may ask before opening it. Remove the shortcut in Preferences before moving the executable, or update it from the new build.
 
 The extension requests the [side panel permission](https://developer.chrome.com/docs/extensions/reference/api/sidePanel), [temporary tab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It requires no persistent host access.
 
@@ -60,9 +72,9 @@ The extension requests the [side panel permission](https://developer.chrome.com/
 
 ## Tailoring and PDFs
 
-Open a posting and choose **Tailor resume**. JobHack adds the skills it detects in the description to the existing skills list at the end of the document, using the same separators. **Full rewrite** remains available separately. Batch drafts and tailored Autopilot attachments use the same list format.
+Choose **Adjust skills** to add relevant confirmed skills or **Reorganize resume** for broader changes. Profile declarations remain available between jobs.
 
-Review the list before using a draft. Posting terms can appear without a matching work example. JobHack keeps their origin locally to avoid treating them as new evidence when you reuse a saved version or switch jobs. Exported PDFs and plain text do not carry this internal record.
+JobHack checks negative statements and shows unresolved skills outside the PDF. Only confirm a skill if it applies to you. The delivery check compares recognized additions against saved, authorized material. Always review your PDF.
 
 The live preview, audit, version history and downloads support multiple A4 pages. A small suggestion appears below the preview when there is more than one page. Scroll to check the breaks, or keep typing to see the new layout. The preview updates as edits settle.
 
@@ -93,12 +105,12 @@ Read the [audit and reproducible benchmark](AUDIT.md) for results on 20 syntheti
 
 ## Download for Windows x64
 
-1. Open **Releases** on this repository. Under the latest release, download **JobHack-Windows-x64.zip** from **Assets**. The source archives do not contain the executable.
-2. Extract the entire ZIP into a permanent folder and open **JobHack.exe**. This beta build is unsigned. Check the SHA-256 digest in the release notes before running it.
+1. For this preview use the executable from an isolated build of this branch, or run the Python version below. The stable release does not include the changes in this preview.
+2. Keep **JobHack.exe** and its **extension** folder together in a separate folder. This preview is unsigned.
 3. The app opens in your default browser on a private localhost address. Keep the link private. Use the settings gear or **Português** in the footer to switch languages. On small screens use the menu at the top.
 4. A new profile starts with 40 connected sources, a Brazil location filter and no scheduled tasks or sending permissions. Clear the location to explore worldwide. Existing profiles keep their sources.
 
-**Upgrading from JobPilot Local** · JobHack uses the same local database and Windows task name. Quit your previous copy before switching. Version numbers restart at 0.9.0 while the product is in beta. The older 1.x downloads belong to JobPilot. A scheduled task keeps pointing at the previous executable until you save the plan again.
+**Testing side by side** · This branch does not migrate the existing database or replace the previous scheduler. Use a disposable profile or import a backup. Before any real application, verify the preview’s separate delivery settings.
 
 ## Careers and tools in 0.13
 
@@ -275,7 +287,7 @@ The plan captures the main resume, up to 100 explicitly selected revisions, the 
 
 With optimization off, **Use the final PDF and its evidence for screening** is optional and takes precedence over both older attachment options. Saving the plan captures the source revision, confirmed equipped entries and style. Later changes to your equipment only affect the plan when you save it again. The pilot keeps the role, location, salary, source, email and domain rules. It applies the minimum match and plan thresholds to the tailored document, requires two distinct matches and at least one with supporting context, and verifies the text of every page. Review a simulation and the attachment preview before authorizing delivery.
 
-With both screening options off, **Add the posting’s skills to the original PDF** keeps the saved text and appends requested skills. Clear this option and leave tailoring off to keep the original list. Existing delivery authorizations keep their original attachment settings. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
+With both screening options off, **Add the posting’s skills to the original PDF** keeps the saved text and appends supported requested skills. Clear this option and leave tailoring off to keep the original list. Existing delivery authorizations keep their original attachment settings. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
 
 Automatic applications require separate authorization and a clear instruction to send a resume by email to one allowed domain. Forms and special instructions require manual review. Inspect the preview before authorizing. Enabling **Tailor a PDF for each application** takes priority over bullet reordering. Saving a resume or connecting sources pauses automatic applications until you authorize them again. An accepted SMTP request does not prove receipt or review.
 
@@ -285,11 +297,11 @@ Automatic applications require separate authorization and a clear instruction to
 
 Open **Profile → Backup & restore**, enter a unique passphrase of at least 12 characters twice and download the .jhs file. Keep it separate from the passphrase. Lost passphrases cannot be recovered. Only open files you created. To move PCs, close other running copies, choose your file on the new PC and preview the character count, XP and PDF count. Confirm once you are ready to replace this collection.
 
-The file includes characters, XP, attempts, unlocks, practice notes, appearance, equipment, main resume, PDF history, saved searches and workbench entries including contacts. Restore merges duplicate-prevention records and disables application delivery. It leaves the destination's job cache, tracking board, reports, connected sources, email configuration and schedule on that PC. Check the plan again before enabling it. The app writes a local encrypted **before-restore-….jhs** undo file using the same passphrase. Keep or remove these files separately after a reset. The size limit per file is 128 MiB.
+The profile backup includes characters, XP, attempts, practice notes, appearance, equipment, resumes, PDF history, saved searches and workbench entries. Include the workspace to also replace cached listings, application tracking, outcomes, alerts and reports. Both modes merge duplicate protection and disable email delivery. Connected sources, browser answers, SMTP credentials and schedules stay on the destination PC. The app writes an encrypted undo file with the same passphrase. The maximum compressed file size is 128 MiB.
 
 ### Local storage
 
-Data lives under `%LOCALAPPDATA%\JobPilotLocal`. The local SQLite database includes resume text, archived application PDFs, settings, job content, notes and activity. Removing a base resume does not erase saved versions. Delete versions individually or use the full reset. Windows DPAPI additionally protects the SMTP credential. Your Windows account protects the other data. Job searches request public feeds and match locally. Opening an external link or sending an email shares data with that destination. Verify domains and avoid payment requests. **Privacy → Erase local data** also removes the schedule and deduplication history. Files you exported remain where you saved them.
+Data lives under `%LOCALAPPDATA%\JobHackPreview021`. The local SQLite database includes resume text, archived application PDFs, settings, job content, notes and activity. Removing a base resume does not erase saved versions. Delete versions individually or use the full reset. Windows DPAPI additionally protects the SMTP credential. Your Windows account protects the other data. Job searches request public feeds and match locally. Opening an external link or sending an email shares data with that destination. Verify domains and avoid payment requests. **Privacy → Erase local data** also removes the schedule and deduplication history. Files you exported remain where you saved them.
 
 Do not post real resumes, logs, account information or screenshots of your profile in issues.
 

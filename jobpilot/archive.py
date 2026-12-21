@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS versions(
   title TEXT NOT NULL, created TEXT NOT NULL, origin TEXT NOT NULL,
   body TEXT NOT NULL, style TEXT NOT NULL, digest TEXT NOT NULL, pdf BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS distinct_jobs(id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS version_posting(num INTEGER PRIMARY KEY,body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS versions_job ON versions(job, num DESC);
 """
 renderer = Lock()

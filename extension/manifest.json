@@ -1,20 +1,20 @@
 {
   "manifest_version": 3,
-  "name": "JobHack Fill",
+  "name": "JobHack Fill Preview",
   "description": "Import job listings, open local Autopilot settings and review answers before filling forms. You submit the application.",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "permissions": ["activeTab", "scripting", "sidePanel"],
   "background": { "service_worker": "worker.js" },
   "commands": {
     "open-jobhack-panel": {
-      "suggested_key": { "default": "Alt+Shift+J" },
+      "suggested_key": { "default": "Alt+Shift+K" },
       "description": "Open JobHack Fill for this tab"
     }
   },
   "side_panel": { "default_path": "popup.html?side" },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "JobHack Fill",
+    "default_title": "JobHack Fill · Preview 0.21",
     "default_icon": {
       "16": "icons/icon-16.png",
       "20": "icons/icon-20.png",

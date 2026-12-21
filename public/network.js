@@ -109,11 +109,12 @@ async function teamPanel() {
     t("First contact"),
     `<div class="stack"><h3>${esc(j.company)} · ${esc(j.title)}</h3>${teamLinks(j)}
  <small>${L("Search links are suggestions. Confirm each person's role before contacting them.", "Os links são buscas sugeridas. Confira o vínculo de cada pessoa antes do contato.")}</small>
- ${j.contacts.map((c) => (c.startsWith("https:") ? link(c, t("Listed profile")) : "<b>" + esc(c) + "</b>")).join("")}
+ ${contactContext(j)}${companyTrail(j.company)}
  ${contacts.map((c) => `<div class="record"><div><b>${esc(c.name)}</b>${esc(c.address)} · ${esc(c.due)}</div>${btn("tool-edit", L("Open", "Abrir"), "bookmark", "", "person:" + c.id)}</div>`).join("")}
  <div class="grid"><label>${L("Message goal", "Objetivo")}<select id="purpose"><option>${L("First contact", "Apresentação")}</option><option>${L("Ask about priorities", "Entender prioridades")}</option><option>${L("Follow up", "Retomar contato")}</option></select></label>
  <label>${L("Evidence from my resume", "Evidência do currículo")}<select id="workSample"><option value="">${L("No excerpt", "Sem trecho")}</option>${r.examples.map((x, i) => `<option value="${i}">${esc(x)}</option>`).join("")}</select></label></div>
- <textarea id="msg" rows="7"></textarea>
+ <label>${L("Message language", "Idioma da mensagem")}<select id="messageLang"><option value="en">English</option><option value="pt">Português</option></select></label>
+ <small id="checkQuote" role="status"></small><textarea id="msg" rows="7"></textarea>
  <div class="heading"><small id="msgLen"></small>${btn("copy", L("Copy message", "Copiar mensagem"), "copy", "primary")}</div>
  <div class="actions">${btn("tool-edit", L("Track this contact", "Registrar contato"), "plus", "", "person:job")}${btn("nav", L("Outreach", "Contatos"), "mail", "", "outreach")}${btn("detail", L("Back to job", "Voltar à vaga"), "arrow-left", "", j.id)}</div></div>`,
   );
@@ -121,9 +122,19 @@ async function teamPanel() {
     measure = () =>
       ($("#msgLen").textContent =
         box.value.length + " " + L("characters", "caracteres"));
+  $("#messageLang").value = ["pt", "en"].includes(j.postingLang)
+    ? j.postingLang
+    : lang;
   const draft = () => {
+    const L = (en, pt) => ($("#messageLang").value === "pt" ? pt : en);
     const example = r.examples[$("#workSample").value] || "",
       name = state.plan.name;
+    $("#checkQuote").textContent = example
+      ? L(
+          "Original excerpt. Check the language before copying.",
+          "Trecho original. Confira o idioma antes de copiar.",
+        )
+      : "";
     const signature = name
       ? L("Thank you,\n", "Agradeço pela atenção,\n") + name
       : L("Thank you for your time.", "Agradeço pela atenção.");
@@ -158,7 +169,10 @@ async function teamPanel() {
       .join("\n\n");
     measure();
   };
-  $("#purpose").onchange = $("#workSample").onchange = draft;
+  $("#messageLang").onchange =
+    $("#purpose").onchange =
+    $("#workSample").onchange =
+      draft;
   box.oninput = measure;
   draft();
 }

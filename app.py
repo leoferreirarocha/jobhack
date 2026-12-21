@@ -41,6 +41,15 @@ class Page(BaseHTTPRequestHandler):
         if code >= 400:
             self.close_connection = True
         self.send_response(code)
+        if (
+            mime == "application/json"
+            and len(data) > 4096
+            and "gzip" in self.headers.get("Accept-Encoding", "").split(", ")
+        ):
+            import gzip
+
+            data = gzip.compress(data, compresslevel=2)
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
         self.send_header(
@@ -105,7 +114,11 @@ class Page(BaseHTTPRequestHandler):
             body = self.rfile.read(length)
             if cmd == "backupVault":
                 return self.respond(
-                    vault.export(self.server.service, json.loads(body)["password"]),
+                    vault.export(
+                        self.server.service,
+                        json.loads(body)["password"],
+                        json.loads(body).get("workspace") is True,
+                    ),
                     "application/octet-stream",
                 )
             if cmd == "restoreVault":
@@ -172,9 +185,26 @@ class Page(BaseHTTPRequestHandler):
 
 
 def main():
-    folder = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JobPilotLocal"
+    folder = (
+        Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JobHackPreview021"
+    )
     if "--test" in sys.argv and not getattr(sys, "frozen", False):
         folder = Path(sys.argv[sys.argv.index("--test") + 1])
+    preview_test = "--test" in sys.argv and not getattr(sys, "frozen", False)
+    desktop = not preview_test and sys.argv[1:] != ["--cycle"]
+    if desktop and os.name == "nt":
+        # A second launcher wakes the existing process. No session token on disk.
+        import msvcrt
+
+        folder.mkdir(parents=True, exist_ok=True)
+        lock = (folder / "desktop.lock").open("a+b")
+        lock.seek(0)
+        wake = folder / "open.request"
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            wake.touch()
+            return
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("image/svg+xml", ".svg")
     mimetypes.add_type("font/woff2", ".woff2")
@@ -191,6 +221,19 @@ def main():
             print(url, flush=True)
         else:
             os.startfile(url)
+            if os.name == "nt" and desktop:
+
+                def reopen():
+                    while True:
+                        time.sleep(1.5)
+                        if wake.exists():
+                            try:
+                                wake.unlink()
+                                os.startfile(url)
+                            except OSError:
+                                pass
+
+                Thread(target=reopen, daemon=True).start()
 
         def expire():
             while time.monotonic() - server.last < 900:

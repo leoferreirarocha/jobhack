@@ -105,7 +105,7 @@ function contactLog(id) {
               );
   modal(
     x.name,
-    `<div class="stack" id="logDesk"><h3>${esc(x.company)}</h3>${info(tip)}
+    `<div class="stack" id="logDesk"><h3>${esc(x.company)}</h3>${info(tip)}${companyTrail(x.company)}
  <div class="actions">${x.company ? teamLinks(x) : ""}</div>
  <div class="grid"><label>${L("Activity", "Atividade")}<select id="eventKind">${choicesFor(eventNames(), latest ? "next" : "intro")}</select></label>${input(L("Next follow-up", "Próximo contato"), "logDue", x.due || "", "", "date")}</div>
  <label>${L("Private notes", "Notas privadas")}<textarea id="logNote" maxlength="600" rows="3"></textarea></label>

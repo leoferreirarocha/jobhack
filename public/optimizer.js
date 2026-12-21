@@ -9,7 +9,8 @@ const strategies = () => ({
 const modesOfFit = () => ({
   equipped: L("Equipped + items", "Equipado + itens"),
   base: L("Main alone", "Principal sem itens"),
-  best: L("Best in collection", "Melhor da coleção"),
+  best: L("Best · any language", "Melhor · qualquer idioma"),
+  bestLanguage: L("Best · listing language", "Melhor · idioma da vaga"),
 });
 const choicesFor = (entries, active) =>
   Object.entries(entries)

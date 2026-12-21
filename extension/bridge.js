@@ -4,6 +4,7 @@ const linkLabels = {
     "Start JobHack.exe, then open this extension in its local tab. You can still fill forms without connecting.",
     "Abra o JobHack.exe e clique na extensão na aba local. O preenchimento também funciona sem conexão.",
   ),
+  toolsLabel: L("Contact tools", "Ferramentas de contato"),
   home: L("Open JobHack", "Abrir JobHack"),
   pilot: L("Autopilot", "Piloto automático"),
   assistant: L("Contact card", "Cartão de contato"),
@@ -48,7 +49,9 @@ const paintLink = () => {
   $("shortcuts").hidden = !linked;
   $("connectHint").hidden = linked;
   $("signal").textContent = linked
-    ? L("Local shortcut", "Atalho local")
+    ? L("Connected", "Conectado") +
+      " · " +
+      JSON.parse(localStorage.desk).origin.split(":").at(-1)
     : L("On the JobHack tab", "Na aba do JobHack");
   $("pair").textContent = linked
     ? L("Disconnect", "Desconectar")
@@ -62,7 +65,7 @@ async function onTab(tabId, func, ...args) {
     func,
     args,
   });
-  if (!response?.result) throw Error();
+  if (!response?.result) throw Error("unreadable");
   return response.result;
 }
 const reconnect = () => {
@@ -70,8 +73,8 @@ const reconnect = () => {
   paintLink();
   notice(
     L(
-      "Open JobHack on this browser and connect its local tab again.",
-      "Abra o JobHack neste navegador e conecte a aba local novamente.",
+      "Open the JobHack 0.21 preview and connect its local tab again.",
+      "Abra a prévia do JobHack 0.21 e reconecte a aba local.",
     ),
   );
 };
@@ -90,6 +93,7 @@ $("pair").onclick = async () => {
         window !== window.top ||
         location.protocol !== "http:" ||
         !["localhost", "127.0.0.1"].includes(location.hostname) ||
+        document.documentElement.dataset.jobhackVersion !== "0.21" ||
         !location.port ||
         !instance
       )
@@ -109,52 +113,63 @@ $("pair").onclick = async () => {
     reconnect();
   }
 };
-async function routeToDesk(action) {
-  const request = { action };
-  if (action === "capture") {
+const listingErrors = {
+  multiple: L(
+    "Several jobs found. Open the individual listing.",
+    "Há várias vagas. Abra o anúncio individual.",
+  ),
+  selection: L(
+    "Select 1–50,000 characters from a listing first.",
+    "Selecione entre 1 e 50.000 caracteres da vaga.",
+  ),
+  unreadable: L(
+    "No complete listing detected. Select the description and clip it below.",
+    "Descrição incompleta. Selecione o texto e use Levar seleção abaixo.",
+  ),
+  access: L(
+    "On an HTTPS job page press Alt+Shift+K to allow reading this tab.",
+    "Na página HTTPS da vaga pressione Alt+Shift+K para liberar a leitura.",
+  ),
+  stale: L("The job changed. Analyze again.", "A vaga mudou. Analise de novo."),
+  closed: L(
+    "Closed listing. You can still import it for reference.",
+    "Vaga encerrada. É possível importar para referência.",
+  ),
+};
+function listingError(error) {
+  const code = error.message || error;
+  notice(listingErrors[code] || listingErrors.unreadable);
+  $("clip").classList.toggle("suggest", code === "unreadable");
+}
+async function captureListing(tab, clip = false) {
+  if (!tab?.url?.startsWith("https://")) throw Error("access");
+  for (let i = 0; i < 3; i++) {
     try {
-      const { id } = await activeTab();
-      const job = await onTab(id, readJobPage);
-      if (job.error === "multiple")
-        return notice(
-          L(
-            "Several jobs found. Open a single listing or clip a selection.",
-            "Várias vagas encontradas. Abra uma ou importe o trecho selecionado.",
-          ),
-        );
-      Object.assign(request, job, { action: "clip" });
-    } catch {
-      return notice(
-        L(
-          "No complete listing found. Open its HTTPS page or select the description and clip it.",
-          "Não encontrei a vaga completa. Abra o anúncio em HTTPS ou selecione a descrição e importe o trecho.",
-        ),
-      );
+      const job = await onTab(tab.id, readJobPage, clip);
+      if (job.error) throw Error(job.error);
+      if (!job.text) throw Error("unreadable");
+      if ((await activeTab())?.id !== tab.id) throw Error("stale");
+      return job;
+    } catch (err) {
+      if (
+        /permission|cannot access|must request|extensions gallery/i.test(
+          err.message,
+        )
+      )
+        throw Error("access");
+      if (i === 2 || err.message !== "unreadable" || clip) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 450));
     }
   }
-  if (action === "clip") {
+}
+async function routeToDesk(action) {
+  let request = { action };
+  if (action === "capture" || action === "clip") {
     try {
-      const { id } = await activeTab();
-      Object.assign(
-        request,
-        await onTab(id, () => {
-          const text = getSelection()?.toString().trim();
-          if (location.protocol !== "https:" || !text || text.length > 50000)
-            return null;
-          return {
-            text,
-            title: document.title.slice(0, 180),
-            url: location.origin + location.pathname,
-          };
-        }),
-      );
-    } catch {
-      return notice(
-        L(
-          "On an HTTPS job page select 1–50,000 characters first.",
-          "Selecione de 1 a 50.000 caracteres da vaga numa página HTTPS.",
-        ),
-      );
+      const job = await captureListing(await activeTab(), action === "clip");
+      request = { ...job, action: "clip" };
+    } catch (err) {
+      return listingError(err);
     }
   }
   try {

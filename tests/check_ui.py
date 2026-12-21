@@ -93,9 +93,9 @@ with s.connection() as db:
             if (
                 a
                 in {
+                    "opt-filter",
                     "lab-kit",
                     "assistant",
-                    "tree",
                     "saveSearch",
                     "savedSearches",
                     "today",
@@ -104,9 +104,29 @@ with s.connection() as db:
             ):
                 if not page.locator(".moreTools[open]").count():
                     click(".moreTools summary")
-            if a in {"fullRewrite", "opt-recipe"}:
+            if a == "original":
+                click(
+                    '[data-pane="compare"]'
+                    if not page.locator("#original").is_visible()
+                    else '[data-pane="split"]'
+                )
+                return
+            if (
+                page.locator('.careerCenter [data-action="' + a + '"]').count()
+                and not page.locator(".careerCenter[open]").count()
+                and not page.is_visible("dialog")
+            ):
+                click(".careerCenter > summary")
+            if a == "opt-recipe":
                 click("dialog .foldout summary")
-            click('[data-action="' + a + '"]')
+            scope = (
+                "dialog[open] "
+                if page.locator(
+                    'dialog[open] [data-action="' + a + '"]:visible'
+                ).count()
+                else ""
+            )
+            click(scope + '[data-action="' + a + '"]:visible')
 
         def nav(v):
             if v in ("reports", "privacy", "sources"):
@@ -144,7 +164,7 @@ with s.connection() as db:
         page.select_option("#affinityBox select", "best")
         page.fill("#affinityBox [name=minMatch]", "99")
         action("opt-apply")
-        page.wait_for_selector('.signalFilter:has-text("99%")')
+        page.wait_for_selector('.contextFilters:has-text("99%")')
         assert not page.locator(".card").count()
         action("opt-filter")
         page.select_option("#affinityBox select", "equipped")
@@ -270,7 +290,7 @@ with s.connection() as db:
         action("opt-filter")
         page.select_option("#affinityBox select", "best")
         action("opt-apply")
-        page.wait_for_selector('.signalFilter:has-text("Best in collection")')
+        page.wait_for_selector('.contextFilters:has-text("Best · any language")')
         click('.card [data-action=detail]:text-is("Game Designer")')
         page.wait_for_selector(".briefDock")
         snap("reader")
@@ -287,7 +307,7 @@ with s.connection() as db:
         assert page.locator("dialog").is_visible()
         assert page.locator(".postingCopy mark").count() >= 4
         assert page.locator(".briefDock [data-action=adapt]").is_visible()
-        assert not page.locator(".briefDock [data-action=fullRewrite]").is_visible()
+        assert page.locator(".briefDock [data-action=fullRewrite]").is_visible()
         page.evaluate("dialog.scrollTop=125")
         page.wait_for_function(
             "parseFloat(document.querySelector('.brief').style.getPropertyValue('--skyY'))>0"
@@ -882,9 +902,14 @@ with s.connection() as db:
         action("contact")
         page.wait_for_selector("#workSample")
         assert page.locator("#msg").input_value()
+        page.select_option("#messageLang", "pt")
+        assert page.input_value("#msg").startswith("Olá!")
+        page.select_option("#messageLang", "en")
+        assert page.input_value("#msg").startswith("Hello!")
         page.select_option("#purpose", index=1)
         if page.locator("#workSample option").count() > 1:
             page.select_option("#workSample", index=1)
+            assert "Original excerpt" in page.inner_text("#checkQuote")
             assert (
                 page.locator("#workSample option").nth(1).inner_text()
                 in page.locator("#msg").input_value()

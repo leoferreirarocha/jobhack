@@ -128,7 +128,13 @@ def analyze(job):
         if re.search(r"\b(?:" + expression + r")\b", title):
             level = name
             break
+    credential = re.search(
+        r"\b(?:OAB|CRM[- /]?[A-Z]{2}|COREN|CREA|CRP|CRC|CREF|CRQ|CAU|CRO|licenciatura|bacharelado|bachelor[’']s degree|teaching license|registro profissional|ensino superior|graduação|mestrado|doutorado|PhD)\b",
+        job["text"],
+        re.I,
+    )
     return job | dict(
+        credentialMention=credential[0] if credential else "",
         mode=mode or "A confirmar",
         level=level,
         pay=pay,
@@ -326,6 +332,15 @@ def find(jobs, profile, resume, *, known=None, gaming=False, ranker=None):
     if gaming:
         jobs = sorted(jobs, key=source_order)
     direct = [x for x in roles if not (gaming and intent(x))]
+    # Count each excluded job once at the first rejecting condition.
+    cuts = {}
+
+    def drop(key, job):
+        row = cuts.setdefault(key, dict(count=0, examples=[]))
+        row["count"] += 1
+        if len(row["examples"]) < 4:
+            row["examples"].append([job["id"], job["title"], job["company"]])
+
     for job in jobs:
         title = fold(job["title"])
         hit = title_hit(title, direct, broaden) if direct or not roles else None
@@ -334,25 +349,33 @@ def find(jobs, profile, resume, *, known=None, gaming=False, ranker=None):
             reason = classify(job, title, roles)
             if reason:
                 if profile.get("directGames") and reason[1] in {"studio", "feed"}:
+                    drop("role", job)
                     continue
                 hit = reason[0]
         if hit is None:
+            drop("role", job)
             continue
         if untracked and (job.get("status") or job.get("delivery")):
+            drop("tracked", job)
             continue
         if excluded and any(has(fold(job["company"]), x) for x in excluded):
+            drop("company", job)
             continue
         age = age_days(job.get("date"), today)
         if fresh and (job.get("firstSeen") != today.isoformat() or job.get("stale")):
+            drop("age", job)
             continue
         if any(has(title, t) for t in omit):
+            drop("role", job)
             continue
         if not matches_place(job, places, profile.get("strict", False)):
+            drop("location", job)
             continue
         if job.get("partialIndex") and not job.get("stale") and profile.get("signals"):
             if not profile.get("modes") or job["mode"] in profile["modes"]:
                 pending.append({k: job[k] for k in ("id", "company", "title")})
         if days and (age is None or age >= days):
+            drop("age", job)
             continue
         if any(
             profile.get(field) and job[key] not in profile[field]
@@ -362,22 +385,28 @@ def find(jobs, profile, resume, *, known=None, gaming=False, ranker=None):
                 ("kinds", "kind"),
             ]
         ):
+            drop("type", job)
             continue
         floor = limits.get(job["kind"], max(limits.values()))
         if job["pay"] is not None and floor > job["pay"]:
+            drop("salary", job)
             continue
         if job["review"] and (floor or profile.get("paid")):
+            drop("salary", job)
             continue
         if job["pay"] is None and profile.get("paid"):
+            drop("salary", job)
             continue
         if required and not all(
             has(fold(job["text"] + " " + job["title"]), t) for t in required
         ):
+            drop("terms", job)
             continue
         key = job["id"] if job["source"] == "studio:67bits" else job["url"] or job["id"]
         signature = (fold(job["company"]), title)
         if gaming and job.get("teaser") and not job.get("status"):
             if signature in direct_posts:
+                drop("duplicate", job)
                 continue
             if (
                 job.get("source", "").startswith("feed:")
@@ -393,6 +422,7 @@ def find(jobs, profile, resume, *, known=None, gaming=False, ranker=None):
                 fold(job["title"] + " " + job["text"].rsplit("\n", 1)[0]).encode()
             ).hexdigest()
         if key in seen:
+            drop("duplicate", job)
             continue
         info = {k: v for k, v in job.items() if k != "text"}
         if profile.get("signals"):
@@ -419,6 +449,7 @@ def find(jobs, profile, resume, *, known=None, gaming=False, ranker=None):
         if ranker:
             ranker(job, info)
         if threshold and (info["score"] is None or info["score"] < threshold):
+            drop("match", job)
             continue
         seen.add(key)
         if not job.get("teaser") and not job.get("stale"):
@@ -451,6 +482,7 @@ def find(jobs, profile, resume, *, known=None, gaming=False, ranker=None):
     return dict(
         items=result,
         pendingCount=len(pending),
+        cuts=cuts,
         pendingBatch=pending[:8],
         gaming=gaming,
         market=market,

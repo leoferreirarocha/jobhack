@@ -15,7 +15,9 @@ from pathlib import Path
 from .matching import fold, terms
 
 EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", re.ASCII)
-TASK = "JobPilot-Local-" + hashlib.sha256(str(Path.home()).encode()).hexdigest()[:12]
+TASK = (
+    "JobHack-Preview021-" + hashlib.sha256(str(Path.home()).encode()).hexdigest()[:12]
+)
 
 
 class Blob(Structure):

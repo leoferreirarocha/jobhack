@@ -92,6 +92,11 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         p.wait_for_selector(".importTask.done")
         assert p.input_value("#cvText") == "unsaved text"
         p.evaluate("document.querySelector('#cvText').value=state.resume")
+        p.reload()
+        p.wait_for_selector(".importTask.done:has-text('Data Engineer')")
+        assert p.locator(".importTask").count() == 1
+        nav("cv")
+        print("Completed import survived a tab reload.")
         action("inbox-open")
         p.wait_for_selector(".localeHint.different")
         assert p.locator(".localeHint").first.inner_text().lower().find("inglês") >= 0
@@ -124,7 +129,9 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         assert p.input_value("#plan input[name=goal]") == "50"
         action("settings")
         p.click('button[data-id="lite"]')
-        p.wait_for_selector("body.quiet.focusMode", state="attached")
+        p.wait_for_selector(
+            "body.quiet[data-performance=lite]:not(.focusMode)", state="attached"
+        )
         p.click('button[data-id="full"]')
         p.wait_for_selector("body:not(.quiet):not(.focusMode)", state="attached")
         action("close")

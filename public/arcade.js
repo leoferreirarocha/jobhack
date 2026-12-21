@@ -169,7 +169,11 @@ function refreshHud() {
   updateWorld();
   refreshBell();
   document.documentElement.dataset.theme = o.theme;
-  document.body.classList.toggle("quiet", !o.motion);
+  document.body.classList.toggle(
+    "quiet",
+    !o.motion || o.performance !== "full",
+  );
+  document.body.dataset.performance = o.performance;
   document.body.classList.toggle("focusMode", !o.game);
   $("#player").innerHTML = o.game
     ? `${avatar()}<b>LV ${p.level}</b>`
@@ -185,8 +189,8 @@ function refreshHud() {
     : L("Enable sound", "Ativar som");
   $("#audio").setAttribute("aria-label", $("#audio").title);
   $("#localData").textContent = L(
-    "Local storage · JobHack 0.20.0 beta",
-    "Dados locais · JobHack 0.20.0 beta",
+    "Local storage · JobHack 0.21.0 preview",
+    "Dados locais · JobHack 0.21.0 preview",
   );
   if ($(".pathDock") && result) $(".pathDock").outerHTML = careerDock();
   if ($(".routeStrip") && state.settings.game)

@@ -607,7 +607,69 @@ Object.assign(ptLabels, {
   "Review names and contact details in the selected versions.":
     "Revise o nome e o contato nas versões selecionadas.",
 });
+const issueMessages = {
+  "rate-limited": [
+    "Source limit reached. Try later.",
+    "Limite da fonte atingido. Tente mais tarde.",
+  ],
+  "login-required": [
+    "Restricted source. Open the job in your browser.",
+    "Fonte restrita. Abra a vaga no navegador.",
+  ],
+  "listing-gone": [
+    "This link is unavailable.",
+    "Este link não está mais disponível.",
+  ],
+  unreachable: [
+    "Source offline. Try later.",
+    "Fonte inacessível. Tente novamente mais tarde.",
+  ],
+  "closed-listing": ["This listing is closed.", "Esta vaga está encerrada."],
+  "changed-listing": [
+    "The saved listing differs. Review it before replacing.",
+    "Os dados da vaga mudaram. Confira antes de substituir.",
+  ],
+  "missing-company": [
+    "Unknown employer. Review the company in Fill.",
+    "Empresa desconhecida. Confira a empresa pelo Fill.",
+  ],
+  "multiple-listings": ["Open a single listing.", "Abra uma única vaga."],
+  unreadable: [
+    "Incomplete page. Use Fill or paste the job description.",
+    "Página incompleta. Use o Fill ou cole a descrição da vaga.",
+  ],
+  "Review resume language": [
+    "Check resume language",
+    "Confira o idioma do currículo",
+  ],
+  "Review unconfirmed skills": [
+    "Review unconfirmed skills",
+    "Revise as habilidades sem confirmação",
+  ],
+  "Resolve conflicting skills first.": [
+    "Resolve conflicting skills first.",
+    "Resolva a contradição nas habilidades antes de confirmar.",
+  ],
+  "Possível duplicata · revisar na vaga": [
+    "Possible duplicate · compare listings",
+    "Possível duplicata · comparar anúncios",
+  ],
+  "Review the listing first.": [
+    "Review the listing first.",
+    "Revise o anúncio primeiro.",
+  ],
+  "Check resume and language.": [
+    "Check resume and language.",
+    "Confira o currículo e o idioma.",
+  ],
+  "Apto por e-mail · sem envio": [
+    "Eligible for email · not sent",
+    "Apta por e-mail · sem envio",
+  ],
+  "Invalid page size.": ["Invalid page size.", "Tamanho da página inválido."],
+};
 function labelOf(value) {
+  if (Object.hasOwn(issueMessages, value)) return L(...issueMessages[value]);
   if (value === "Afinidade") return L("Affinity", "Afinidade");
   if (!value) return value;
   if (lang === "pt")

@@ -1,10 +1,14 @@
 // The passphrase only lives in this dialog and the current loopback request.
 function vaultPanel() {
   modal(
-    L("Encrypted saves", "Backup criptografado"),
+    L(
+      "Profile & resumes · encrypted backup",
+      "Perfil e currículos · backup criptografado",
+    ),
     `<div class="stack">
- <div class="pathBanner"><h3>${L("Keep your characters", "Guarde seus personagens")}</h3>
- <small>${L("Includes characters, skill trees, equipment, resumes, saved searches, projects, contacts and duplicate protection. The job cache, tracker, SMTP password and schedules stay on this PC.", "Inclui personagens, trilhas, equipamentos, currículos, buscas salvas, projetos, contatos e proteção contra duplicatas. Vagas em cache, acompanhamento, senha SMTP e agendas ficam neste PC.")}</small></div>
+ <label><input type="checkbox" id="workspaceBackup"> ${L("Include the local job workspace", "Incluir todo o histórico local de vagas")}</label>
+ <small>${L("Also include listings, tracked applications, outcomes, alerts and reports. Source connections, passwords, Fill answers and schedules stay on this PC.", "Essa opção acrescenta anúncios, candidaturas, resultados, alertas e relatórios. Conexões de fontes, senhas, respostas do Fill e agenda ficam neste computador.")}</small><div class="pathBanner"><h3>${L("Keep your characters", "Guarde seus personagens")}</h3>
+ <small>${L("Includes characters, skill trees, equipment, resumes, saved searches, projects, contacts and duplicate protection.", "Inclui personagens, trilhas, equipamentos, currículos, buscas salvas, projetos, contatos e proteção contra duplicatas.")}</small></div>
  ${input(L("Passphrase · 12 or more characters", "Frase secreta · 12 caracteres ou mais"), "savePass", "", "", "password", 'minlength="12" maxlength="256" autocomplete="new-password"')}
  <small>${L("There is no recovery if you lose it. Only open backups you created yourself.", "Não há recuperação da senha. Abra somente arquivos que você mesmo criou.")}</small>
  <details class="medalBook" open><summary>${L("Create an encrypted file", "Criar arquivo protegido")}</summary><div class="stack">${input(L("Repeat passphrase", "Repita a frase secreta"), "confirmPass", "", "", "password", 'maxlength="256" autocomplete="new-password"')}${btn("vault-save", L("Download backup", "Baixar backup"), "download", "primary")}</div></details>
@@ -33,7 +37,7 @@ async function vaultAction(cmd, id) {
       ),
     );
   const body = backup
-    ? JSON.stringify({ password })
+    ? JSON.stringify({ password, workspace: $("#workspaceBackup").checked })
     : new Blob([
         JSON.stringify({ password, confirm: cmd === "apply" ? id : "" }) + "\n",
         file,
@@ -69,10 +73,12 @@ async function vaultAction(cmd, id) {
   const r = await response.json();
   if (cmd === "check") {
     status.innerHTML = `<div class="stack"><h3>${esc(stamp(r.at))} · ${r.characters} ${L("careers", "carreiras")} · ${r.versions} PDFs · ${r.xp} XP</h3>
+ ${r.workspace ? info(L("This also replaces job history, outcomes and reports.", "Também substitui histórico de vagas, resultados e relatórios.") + " " + r.jobs + " " + L("jobs", "vagas") + " · " + r.tracked + " " + L("tracked", "acompanhadas")) : ""}
  ${info(L("This replaces character data and the resume collection, pauses email sending and keeps an encrypted undo file in local data using this passphrase. Close other copies first.", "A restauração substitui os personagens e a coleção de currículos e desliga os envios. Uma cópia do estado anterior ficará nos dados locais com a mesma frase secreta. Feche outras instâncias antes."))}
  ${btn("vault-apply", L("Replace my current collection", "Substituir minha coleção atual"), "rotate-ccw", "danger", r.digest)}</div>`;
     return;
   }
+  workspaceRoutes.reset();
   dialog.close();
   await load();
   render();

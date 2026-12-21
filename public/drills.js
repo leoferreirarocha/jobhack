@@ -199,11 +199,14 @@ function skillDrills(kind) {
 }
 function retryVariant(topic) {
   const prev = state.roster.attempts[topic];
-  return prev ? 1 - prev.variant : 0;
+  const review = reviewFor(topic);
+  return review ? 1 - review.variant : prev ? 1 - prev.variant : 0;
 }
 function prioritize(items) {
   const weight = (x) => {
     const p = state.roster.attempts[x.topic];
+    const review = reviewFor(x.topic);
+    if (review) return review.due <= state.progress.day ? -20000 : 20000;
     return p?.retry ? -10000 : p ? p.hits : 0;
   };
   return randomOrder(items).sort((a, b) => weight(a) - weight(b));
@@ -253,4 +256,27 @@ function pathRounds(tier = 0, job = null) {
     }
   }
   return qs;
+}
+
+function reviewFor(topic) {
+  return state.practiceReviews?.[heroKey() + ":" + (topic || "general")];
+}
+async function saveReflection(item, text, clear = false) {
+  try {
+    state.practiceReviews = await api("practiceReview", {
+      hero: heroKey(),
+      topic: item.topic || "general",
+      variant: item.variant || 0,
+      note: text.trim(),
+      clear,
+    });
+  } catch (error) {
+    fail(error);
+  }
+}
+function reflection(item) {
+  const prior = reviewFor(item.topic);
+  return `<div class="inlineReview"><label>${L("What would you change and why? (optional)", "O que você mudaria e por quê? (opcional)")}<textarea id="explainChoice" rows="2" maxlength="300"></textarea></label>
+ <small>${L("Self-check: identify the risk, describe your decision and say how to verify it. A different case takes priority in three days, on this device.", "Confira se identificou o risco, explicou sua decisão e disse como verificá-la. Outro cenário ganha prioridade em três dias neste computador.")}</small>
+ ${prior?.note ? `<p>${L("Last note", "Nota anterior")} · ${esc(prior.note)}</p>` : ""}</div>`;
 }

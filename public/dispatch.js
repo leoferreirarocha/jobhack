@@ -22,14 +22,21 @@ function dispatchCard() {
  <div class="actions">${btn("queue", L("Review queue", "Revisar fila"), "send", "primary")}${btn("simulate", t("Simulate saved plan"), "telescope")}</div></section>`;
 }
 let queueState;
+let queueRequest;
+function loadQueue() {
+  return (queueRequest ||= api("queue").finally(() => {
+    queueRequest = null;
+  }));
+}
+const queueKey = (r) =>
+  !r.reason
+    ? "ready"
+    : r.reason === "Portal ou instruções manuais"
+      ? "portal"
+      : "review";
 async function openQueue() {
-  const result = await api("queue");
-  const key = (r) =>
-    !r.reason
-      ? "ready"
-      : r.reason === "Portal ou instruções manuais"
-        ? "portal"
-        : "review";
+  const result = await loadQueue();
+  const key = queueKey;
   queueState = {
     ...result,
     filter: "ready",

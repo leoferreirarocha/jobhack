@@ -189,7 +189,8 @@ class LocalCompanion(unittest.TestCase):
         self.assertEqual(after["sourceNum"], n)
         out = self.call("extensionDraft", self.row)
         self.assertIn("Built a reporting", out["text"])
-        self.assertIn("Azure", out["text"])
+        self.assertNotIn("Azure", out["text"])
+        self.assertIn("Azure", out["reviewSkills"])
         self.assertTrue(
             self.call("archivePdf", dict(num=out["version"])).startswith(b"%PDF")
         )

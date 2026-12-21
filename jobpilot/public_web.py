@@ -105,7 +105,7 @@ def read(url):
                     "GET",
                     urlunsplit(("", "", p.path, p.query, "")),
                     headers={
-                        "User-Agent": "JobHack/0.20.0",
+                        "User-Agent": "JobHack/0.21.0",
                         "Accept": "text/html, application/ld+json, application/json, application/rss+xml, application/atom+xml, application/xml",
                     },
                 )
@@ -113,6 +113,12 @@ def read(url):
                 if r.status in (301, 302, 303, 307, 308) and r.getheader("Location"):
                     url = urljoin(url, r.getheader("Location"))
                     continue
+                if r.status in (401, 403, 999):
+                    raise ValueError("login-required")
+                if r.status == 429:
+                    raise ValueError("rate-limited")
+                if r.status in (404, 410):
+                    raise ValueError("listing-gone")
                 if r.status != 200:
                     raise ValueError("unreachable")
                 if r.headers.get_content_type() not in {

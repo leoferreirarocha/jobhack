@@ -50,7 +50,6 @@ function quickDeck() {
 }
 function deckTools() {
   return `<div class="deckExtras">${btn("lab-kit", L("Equipment", "Equipamento") + " · " + state.kit.filter((i) => i.on).length, "star", "gearJump")}
- ${state.settings.game ? btn("tree", L("Skills", "Habilidades"), "star", "treeBtn") : ""}
  ${btn("assistant", L("Form assistant", "Assistente de formulários"), "bolt", "kitAssist")}</div>`;
 }
 document.addEventListener("change", (e) => {
@@ -224,5 +223,6 @@ async function comparePanel(id) {
   activeJob =
     result.items.find((j) => j.id === id) ||
     tracked.items.find((j) => j.id === id);
+  if (activeJob?.deferred) await hydrateCards(result, [activeJob]);
   if (activeJob) modal(activeJob.title, comparisonUI(activeJob));
 }

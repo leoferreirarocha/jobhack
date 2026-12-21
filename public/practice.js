@@ -151,10 +151,12 @@ function showQuestion() {
         }
         if (!el.isConnected) return;
         $("#explain").innerHTML =
-          `<div class="info"><strong>${yes ? L("Good choice. ", "Boa escolha. ") : L("Try the highlighted option. ", "Veja a opção destacada. ")}</strong>${esc(why)}</div><button type="button" class="primary" id="nextQ">${n === 2 ? L("Finish", "Concluir") : L("Next round", "Próxima rodada")}</button>`;
+          `<div class="info"><strong>${yes ? L("Good choice. ", "Boa escolha. ") : L("Try the highlighted option. ", "Veja a opção destacada. ")}</strong>${esc(why)}</div>${yes ? "" : reflection(qs[n])}<button type="button" class="primary" id="nextQ">${n === 2 ? L("Finish", "Concluir") : L("Next round", "Próxima rodada")}</button>`;
         $("#nextQ").focus();
         $("#nextQ").onclick = async (e) => {
           e.target.disabled = true;
+          if (!yes && $("#explainChoice"))
+            await saveReflection(qs[n], $("#explainChoice").value);
           if (++session.n < 3) return showQuestion();
           try {
             const perfect = session.score === 3;

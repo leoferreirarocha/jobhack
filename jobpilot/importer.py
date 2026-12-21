@@ -135,6 +135,12 @@ class Page(HTMLParser):
                 break
         if (
             tag == "a"
+            and "/company/" in (a.get("href") or "")
+            and not self.fields.get("company")
+        ):
+            field = "company"
+        if (
+            tag == "a"
             and re.match(
                 r"^(mailto:|https://(?:[\w-]+\.)?linkedin\.com/in/)",
                 a.get("href") or "",
@@ -236,9 +242,60 @@ def parse(url, html, source="manual", company=""):
             parts = [title, doc_title.rsplit(" at ", 1)[1]]
         elif host == "jobs.lever.co" and doc_title.endswith(" - " + title):
             parts = [title, doc_title[: -(3 + len(title))]]
-        desc = max((page.get(k) for k in ("description", "article", "main")), key=len)
+        desc = page.get("description") or page.get("article") or page.get("main")
+        if len(desc) < 100:
+            desc = max([desc, page.get("article"), page.get("main")], key=len)
+        linkedin = host == "linkedin.com" or host.endswith(".linkedin.com")
+        if linkedin:
+            for value in [page.meta.get("og:title", ""), doc_title]:
+                direct = re.match(
+                    r"^(.+?)\s+(?:na empresa|at)\s+(.+?)\s+[—–]\s+(.+?)\s*\|\s*LinkedIn(?: Jobs)?$",
+                    value,
+                    re.I,
+                )
+                if direct:
+                    parts = [direct[1], direct[2]]
+                    break
+                vals = re.split(r"\s+\|\s+", value)
+                hiring = re.match(
+                    r"(.+?)\s+(?:is hiring|está contratando|contrata|hiring)\s+(.+)",
+                    value,
+                    re.I,
+                )
+                if hiring:
+                    parts = [parts[0], hiring[1]]
+                    break
+                if len(vals) >= 3 and vals[-1].lower() == "linkedin":
+                    parts = [parts[0], vals[-2]]
+                    break
+        desc = re.split(
+            r"(?im)^\s*(?:similar jobs|vagas semelhantes|vagas similares|more jobs|outras vagas|people also viewed|about the company|sobre a empresa)\s*$",
+            desc,
+        )[0]
         if not desc:
             desc = page.get("body") or page.meta.get("description", "")
+            desc = re.split(
+                r"(?im)^\s*(?:similar jobs|vagas semelhantes|vagas similares|more jobs|outras vagas|people also viewed|about the company|sobre a empresa)\s*$",
+                desc,
+            )[0]
+        if re.search(
+            r"não aceita (?:mais )?candidaturas|no longer accepting applications|vaga encerrada",
+            page.get("body")[:2800],
+            re.I,
+        ):
+            raise ValueError("closed-listing")
+        company_name = (
+            company
+            or page.get("company").split("\n")[0]
+            or page.meta.get("hiringOrganization")
+            or (parts[1] if len(parts) > 1 else "")
+        )
+        if linkedin and (
+            not company_name
+            or "linkedin.com" in company_name.lower()
+            or company_name.lower() == "linkedin"
+        ):
+            raise ValueError("missing-company")
         if len(desc) < 100 or not re.search(
             r"requisit|experi[eê]nc|responsib|qualific|benef[ií]|hiring|apply|vaga|candidat|job description|compet[eê]nc|skills",
             desc,
@@ -248,10 +305,7 @@ def parse(url, html, source="manual", company=""):
         return [
             listing(
                 source,
-                page.get("company")
-                or page.meta.get("hiringOrganization")
-                or (parts[1] if len(parts) > 1 else page.meta.get("og:site_name"))
-                or urlsplit(url).hostname,
+                company_name or "—",
                 parts[0],
                 page.get("location") or page.meta.get("jobLocation", ""),
                 desc,
@@ -307,7 +361,7 @@ def parse(url, html, source="manual", company=""):
             unescape(text(info.get("hiringOrganization")))
             or company
             or page.get("company")
-            or urlsplit(url).hostname,
+            or "—",
             unescape(text(info.get("title"))),
             place(info.get("jobLocation") or info.get("applicantLocationRequirements")),
             body,
@@ -326,10 +380,12 @@ def parse(url, html, source="manual", company=""):
 
 def fetch(url, source="manual", company=""):
     address, html = public_web.read(url)
+    if re.search(r"/(?:authwall|login|checkpoint|signin)(?:/|\?|$)", address, re.I):
+        raise ValueError("login-required")
     try:
         jobs = parse(address, html, source, company)
     except ValueError as exc:
-        if str(exc) == "multiple-listings":
+        if str(exc) in ("multiple-listings", "missing-company", "closed-listing"):
             raise
         raise ValueError("unreadable") from None
     if source != "manual":

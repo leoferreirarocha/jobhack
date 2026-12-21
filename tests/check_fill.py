@@ -55,7 +55,7 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
         eid = next(
             e["id"]
             for e in browser.send("Extensions.getExtensions")["extensions"]
-            if e["name"] == "JobHack Fill"
+            if e["name"] == "JobHack Fill Preview"
         )
         print("Temporary extension installed", flush=True)
         tabs = browser.send("Target.getTargets", {"filter": [{"type": "tab"}]})[
@@ -147,6 +147,35 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
         pop.wait_for_selector("#notice:has-text('1 / 1')")
         assert page.input_value("#years") == "2" and not page.input_value("#private")
         print("Remembered answer reviewed, applied and isolated from sensitive fields.")
+        page.evaluate("""() => {
+          history.replaceState({}, "", "/job?currentJobId=9001&ref=ignored");
+          document.querySelector("form").insertAdjacentHTML("beforeend",
+          '<label>Qual sua pretensão salarial?<input id="amount"></label><label>What is your availability?<input id="variable"></label>');
+        }""")
+        def scan_availability():
+            pop.reload()
+            page.bring_to_front()
+            pop.evaluate("document.querySelector('#scan').click()")
+            pop.wait_for_selector(".question:has-text('availability')")
+            assert pop.locator(".question").count() == 1
+            return pop.input_value(".question input:not([type=checkbox])")
+
+        assert scan_availability() == ""
+        pop.fill(".question input:not([type=checkbox])", "weekdays")
+        pop.click(".question button")
+        assert scan_availability() == "weekdays"
+        assert "ignored" not in pop.evaluate("localStorage.remembered")
+        page.evaluate("history.replaceState({}, '', '/job?currentJobId=9002')")
+        assert scan_availability() == ""
+        page.evaluate("history.replaceState({}, '', '/job?currentJobId=9001')")
+        pop.evaluate("""() => {
+          const saved = JSON.parse(localStorage.remembered);
+          for (const x of Object.values(saved)) if (x.variable) x.expires = Date.now() - 1;
+          localStorage.remembered = JSON.stringify(saved);
+        }""")
+        assert scan_availability() == ""
+        assert not page.input_value("#variable") and not page.input_value("#amount")
+        print("Variable answers isolated by job ID, expired and never auto-filled.")
         # Use the real local server with a disposable database and a separate tab.
         root = folder.parent
         py = os.environ.get("JOBHACK_PYTHON", sys.executable)
@@ -294,6 +323,23 @@ with s.connection() as db:
             side.wait_for_selector("#insights strong", timeout=6000)
             assert side.evaluate("document.documentElement.scrollWidth<=innerWidth")
             assert page.locator("jobhack-affinity").count() == 1
+            page.evaluate("history.pushState({},'', '/jobs?currentJobId=4322')")
+            side.wait_for_selector("#insights strong", state="detached", timeout=6500)
+            page.wait_for_selector("jobhack-affinity", state="detached", timeout=6500)
+            assert not side.is_visible("#tailor")
+            page.evaluate("""() => {
+              const node=document.querySelector('script[type="application/ld+json"]');
+              window.fixture=node.textContent;
+              node.textContent=JSON.stringify({"@type":"JobPosting",title:"Second role",hiringOrganization:{name:"Second employer"},description:"A different description for a developer who uses Python and SQL."});
+            }""")
+            side.evaluate("document.getElementById('match').click()")
+            side.wait_for_selector("#insights b:has-text('Second role')", timeout=6500)
+            assert "Sample Games" not in side.inner_text("#insights")
+            page.evaluate("""() => {
+              document.querySelector('script[type="application/ld+json"]').textContent=window.fixture;
+              history.pushState({},'', '/jobs?currentJobId=4321&token=private#ignore')
+            }""")
+            print("Second job in the same tab dropped the prior badge, score and file.")
             side.close()
             page.bring_to_front()
             press("match")
@@ -307,6 +353,12 @@ with s.connection() as db:
                 pdf.suggested_filename
             )
             assert pdf.path().read_bytes().startswith(b"%PDF")
+            panel.wait_for_selector("#tailor:has-text('Download again')")
+            before = desk.evaluate("cards.length")
+            with desk.expect_download(timeout=10000) as repeated:
+                press("tailor")
+            assert pdf.path().read_bytes() == repeated.value.path().read_bytes()
+            assert desk.evaluate("cards.length") == before
             assert not page.evaluate("!!window.submitted")
             assert not desk.evaluate("tracked.items.length")
             assert desk.input_value("#plan [name=threshold]") == "73"
@@ -353,8 +405,16 @@ with s.connection() as db:
                 == "Build and test apps in the cloud."
             )
             assert desk.input_value("#manual [name=title]") == "Developer"
+            prompts = []
+
+            def replace_fixture(dialog):
+                prompts.append(dialog.message)
+                dialog.accept()
+
+            desk.once("dialog", replace_fixture)
             desk.click("#manual button.primary")
             desk.wait_for_selector(".briefDock", timeout=6500)
+            assert len(prompts) == 1 and "Replace" in prompts[0]
             assert desk.evaluate(
                 'tracked.items.length===1 && activeJob.company==="Sample Labs"'
             )

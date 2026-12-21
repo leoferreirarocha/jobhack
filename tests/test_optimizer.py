@@ -233,7 +233,8 @@ class OptimizerTests(TestCase):
         )
         preview = self.call("preview", dict(id=role["id"]))
         self.assertTrue(
-            preview["text"].endswith("Excel, SQL, .NET, Azure, API, JavaScript, React"),
+            preview["text"].endswith("Excel, SQL")
+            and "Azure" in preview["reviewSkills"],
             preview["text"][-180:],
         )
         self.assertGreater(preview["pageCount"], 1)
@@ -271,8 +272,10 @@ class OptimizerTests(TestCase):
                 skills = output["text"].split("Skills\n")[-1]
                 self.assertNotIn("Role focus", output["text"])
                 self.assertNotIn("Foco da vaga", output["text"])
-                for term in ["SQL", "Excel", "Azure", "React", ".NET", "JavaScript"]:
-                    self.assertIn(term, skills)
+                self.assertIn("Excel", skills)
+                for term in ["Azure", "React", ".NET", "JavaScript"]:
+                    self.assertNotIn(term, skills)
+                    self.assertIn(term, output["reviewSkills"])
         self.call("plan", DEFAULT_PLAN)
         self.assertEqual(self.call("preview", dict(id=role["id"]))["text"], MAIN)
 

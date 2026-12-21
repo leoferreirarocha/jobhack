@@ -43,7 +43,7 @@ function applicationFields(expected = null, picks = null) {
   const recurrent =
     /\b(?:experience|experiencia|years|anos|tools|ferramentas|notice period|aviso previo|availability|disponibilidade|portfolio|languages|idiomas|work authorization|autorizacao para trabalhar|why|por que|qual|como|have you|do you|are you|voce|relocation|mudanca|work model|modelo de trabalho)\b/;
   const sensitive =
-    /\b(?:idade|age|salario|salary|pay|race|ethnicity|raca|ethnic|identidade|religiao|religion|birth|nascimento|health|medical|disability|disabilities|deficiencia|pcd|genero|gender|sexual|orientation|orientacao|veteran|veterano|passport|passaporte|cpf|rg|bank|banco|consent|consentimento|password|senha|token|access code|codigo|otp|ssn|tax|card|cartao)\b/;
+    /\b(?:idade|age|salario|salarial|remuneracao|salary|wages?|compensation|pay|race|ethnicity|raca|ethnic|identidade|religiao|religion|birth|nascimento|health|medical|disability|disabilities|deficiencia|pcd|genero|gender|sexual|orientation|orientacao|veteran|veterano|passport|passaporte|cpf|rg|bank|banco|consent|consentimento|password|senha|token|access code|codigo|otp|ssn|tax|card|cartao)\b/;
   const inputs = [...document.querySelectorAll("input, textarea, select")];
   const matches = [];
   let count = 0;

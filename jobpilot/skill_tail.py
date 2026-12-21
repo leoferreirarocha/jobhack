@@ -178,6 +178,11 @@ SECTION_BREAK = re.compile(
 def listed_name(value):
     """Keep unfamiliar product names in explicit skill lists, never paste sentences."""
     value = value.strip(" :•·–-").rstrip(".")
+    if re.search(
+        r"^(?:in|em|de|for|para|with|com)\s|\b(?:bachelor|degree|universidade|graduacao|science|information systems|education|higher education|superior completo|information technology|systems analysis|development)\b",
+        fold(value),
+    ):
+        return None
     if not 2 <= len(value) <= 42 or fold(value) in {
         "oab",
         "clt",
@@ -228,6 +233,12 @@ def extract(description, extra=()):
             r"^(recruiting team|hiring team|equipe de recrutamento|recruiter)\b", line
         ):
             continue
+        if re.search(
+            r"\b(bachelor|master.s degree|diploma|degree in|higher education|graduacao|ensino superior|formacao superior|superior em)\b",
+            line,
+        ):
+            in_list = False
+            continue
         if LIST.match(line):
             raw = raw.partition(":")[2]
         for chunk in re.split(r"[,;|•·]|\b(?:but|mas)\b", raw, flags=re.I):
@@ -244,6 +255,12 @@ def extract(description, extra=()):
             hits = []
             for match in PATTERN.finditer(clause):
                 key = VOCAB[match[0]]
+                if (
+                    key == "Teams"
+                    and not re.search(r"\b(?:ms|microsoft) teams\b", clause)
+                    and not (in_list and chunk.strip() == "Teams")
+                ):
+                    continue
                 if key in NEVER or (
                     match[0] in ("go", "r")
                     and not re.search(
@@ -360,6 +377,11 @@ def compose(text, keys, profile, extra, lang):
     body, title, existing = split(text)
     known = knowledge.collect(text, extra)
     blocked = knowledge.denied(text, extra)
+    for row in text.splitlines():
+        for clause in re.split(r"[;.!?]\s+|\s+(?:but|mas|porém)\s+", row, flags=re.I):
+            if knowledge.NEGATIVE.search(fold(clause)):
+                blocked.update(extract(clause, extra))
+                blocked.update(VOCAB[m[0]] for m in PATTERN.finditer(fold(clause)))
     for entry in profile:
         for k in extract(entry, extra):
             if len(entry) <= 64 and not knowledge.NEGATIVE.search(fold(entry)):
@@ -373,11 +395,15 @@ def compose(text, keys, profile, extra, lang):
         if k in seen:
             continue
         v = label(k, pt)
-        if k not in known or k in blocked:
-            automatic.append(v)
+        if k in blocked:
+            continue
+        if k not in known:
+            if len(v) <= 64:
+                automatic.append(v)
+            continue
         elif knowledge.LIMITED.search(fold(known[k])):
             v = known[k]
-        if v not in added:
+        if v not in added and len(added) < 12:
             added.append(v)
     append_list(existing, added)
     if not keys and not any(is_focus(row) for row in text.splitlines()):
@@ -398,13 +424,12 @@ def generate(raw, version, job, market, profile, extra, lang, goal):
     keys = extract(job["text"], extra)
     text, added, automatic = compose(raw, keys, profile, extra, lang)
     before = affinity.inspect(raw, market, extra, job["title"])
-    after = affinity.inspect(
-        evidence_text(text, automatic), market, extra, job["title"]
-    )
+    after = affinity.inspect(text, market, extra, job["title"])
     grade = after["score"]
     trace = dict(
         addedSkills=added,
-        postingSkills=automatic,
+        postingSkills=[],
+        reviewSkills=automatic,
         related=[],
         imported=[],
         rewritten=0,
@@ -433,7 +458,8 @@ def generate(raw, version, job, market, profile, extra, lang, goal):
     return dict(
         text=text,
         referenceText=raw,
-        autoSkills=automatic,
+        autoSkills=[],
+        reviewSkills=automatic,
         count=len(lines_of(text)),
         analysis=analysis,
         matched=[r["supported"] for r in after["reasons"] if r["points"]],
@@ -447,7 +473,39 @@ def finalize(draft, job, profile, extra, lang):
     text, added, automatic = compose(
         draft["text"], extract(job["text"], extra), profile, extra, lang
     )
-    draft.update(text=text, count=len(lines_of(text)), autoSkills=automatic)
+    draft.update(
+        text=text, count=len(lines_of(text)), autoSkills=[], reviewSkills=automatic
+    )
     if "analysis" in draft:
-        draft["analysis"]["trace"].update(addedSkills=added, postingSkills=automatic)
+        analysis = draft["analysis"]
+        if "market" in analysis:
+            final = affinity.inspect(text, analysis["market"], extra, job["title"])
+            analysis["after"] = final
+            analysis["met"] = final["score"] is not None and final[
+                "score"
+            ] >= analysis.get("goal", 0)
+            draft["matched"] = [r["supported"] for r in final["reasons"] if r["points"]]
+            draft["gaps"] = [r["skill"] for r in final["reasons"] if not r["points"]]
+        draft["analysis"]["trace"].update(
+            addedSkills=added, postingSkills=[], reviewSkills=automatic
+        )
     return draft
+
+
+def review_attachment(text, source, extra=()):
+    """Inspect the actual skills section against frozen, authorized inputs only."""
+    approved = [source.get("text", ""), *(v["text"] for v in source.get("pool", []))]
+    approved.extend(source.get("expertise", []))
+    approved.extend(
+        (v.get("name", "") + " " + v.get("detail", "")) for v in source.get("items", [])
+    )
+    body = "\n".join(approved)
+    items = split(text)[2]
+    if not items:
+        return []
+    keys = extract("Required skills: " + ", ".join(items), extra)
+    known = set(knowledge.collect(body, extra)) | set(extract(body, extra))
+    for value in approved:
+        known.update(extract("Required skills: " + ", ".join(split(value)[2]), extra))
+    denied = knowledge.denied(body, extra)
+    return sorted((set(keys) - known) | (set(keys) & denied))

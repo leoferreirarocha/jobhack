@@ -80,6 +80,7 @@ function assistantPanel() {
 
 // Only expose navigation and a draft form. Never take authorization or mail commands.
 function connectAssistant() {
+  document.documentElement.dataset.jobhackVersion = "0.21";
   document.documentElement.dataset.jobhackDesk = crypto.randomUUID();
   listenCompanion();
   document.addEventListener("jobhack-desk", (event) => {
@@ -114,6 +115,10 @@ function connectAssistant() {
       fields.text.value = text;
       fields.url.value = url;
       if (request.method) {
+        $("#manual").dataset.method = request.method;
+        $("#manual").dataset.context = JSON.stringify(
+          request.contactContext || {},
+        );
         $("#manual").dataset.contacts = JSON.stringify(
           request.publicLinks || [],
         );
@@ -123,6 +128,7 @@ function connectAssistant() {
         const note = document.createElement("div");
         note.className = "wide importNote";
         note.textContent =
+          (request.closed ? L("Closed · ", "Encerrada · ") : "") +
           (request.method === "structured"
             ? L("Structured job data", "Dados estruturados da vaga")
             : L("Job page", "Página da vaga")) +

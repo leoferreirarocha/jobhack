@@ -59,16 +59,16 @@ class SkillsTest(TestCase):
             dict(id=job or self.job, skillsOnly=True, sourceNum=version, editor=True),
         )
 
-    def test_unlisted_terms_in_pdf_and_no_history_edits(self):
+    def test_unlisted_terms_held_for_review_and_no_history_edits(self):
         with patch("socket.socket.connect", side_effect=AssertionError("offline")):
             d = self.draft()
         text = d["text"]
         self.assertEqual(
             text,
-            CV.replace("\nHabilidades\nSQL", "")
-            + "\nHabilidades\nSQL | "
-            + " | ".join(FIVE),
+            CV.replace("\nHabilidades\nSQL", "") + "\nHabilidades\nSQL",
         )
+        self.assertEqual(FIVE, d["reviewSkills"])
+        self.assertFalse(d["autoSkills"])
         self.assertEqual(CV, self.s.state()["resume"])
         self.assertEqual(0, d["analysis"]["after"]["score"])
         self.assertEqual(self.call("version", dict(num=d["version"]))["body"], text)
@@ -90,14 +90,14 @@ class SkillsTest(TestCase):
             dict(
                 id=self.job,
                 autoSkills=d["autoSkills"],
-                text=d["text"].replace("SQL |", "SQL | Docker |"),
+                text=d["text"] + " | Docker",
             ),
         )
         another = self.draft(
             self.add("Required skills\nC++, C#, Python", "2"), saved["num"]
         )
         self.assertIn("SQL | Docker", another["text"])
-        self.assertTrue(another["text"].endswith("C++ | C# | Python"))
+        self.assertEqual(another["reviewSkills"], ["C++", "C#", "Python"])
         self.assertNotIn("Azure", another["text"])
         self.assertNotIn(
             "Azure",
@@ -107,9 +107,7 @@ class SkillsTest(TestCase):
     def test_ledger_needs_no_employer_example_and_keeps_level(self):
         self.call("expertise", dict(skills=["Azure", "React", "JavaScript básico"]))
         text = self.draft()["text"]
-        self.assertTrue(
-            text.endswith("SQL | .NET | Azure | API | JavaScript básico | React")
-        )
+        self.assertTrue(text.endswith("SQL | Azure | JavaScript básico | React"))
         self.assertNotIn("React", text.split("Habilidades")[0])
 
     def test_headings_optional_sections_aliases_and_no_cap(self):
@@ -127,12 +125,13 @@ class SkillsTest(TestCase):
         d = skill_tail.compose(raw, keys, [], [], "en")[0]
         self.assertEqual(1, d.count("Skills"))
         self.assertEqual(1, d.count("Docker"))
-        self.assertTrue(d.endswith("C#"))
+        self.assertNotIn("C#", d)
+        self.assertIn("C#", skill_tail.compose(raw, keys, [], [], "en")[2])
         self.assertIn("Education\nBA | Demo\nSkills", d)
         self.assertNotIn("Role focus", d)
         self.assertEqual(
             "Example\nSkills\nReact",
-            skill_tail.compose("Example", ["React"], [], [], "en")[0],
+            skill_tail.compose("Example", ["React"], ["React"], [], "en")[0],
         )
 
     def test_explicit_lists_keep_unfamiliar_tools_and_exclude_other_sections(self):
@@ -159,7 +158,7 @@ class SkillsTest(TestCase):
             ),
         )
         text = skill_tail.compose(
-            "Sample\nSkills\nFastify", ["Fastify", "Deno"], [], [], "en"
+            "Sample\nSkills\nFastify", ["Fastify", "Deno"], ["Deno"], ["Deno"], "en"
         )[0]
         self.assertEqual("Sample\nSkills\nFastify | Deno", text)
 
@@ -171,7 +170,7 @@ class SkillsTest(TestCase):
         result = self.draft()
         self.assertGreater(result["version"], 0)
         self.assertEqual(80, result["text"].count("Another long line."))
-        self.assertTrue(result["text"].endswith(" | ".join(FIVE)))
+        self.assertEqual(result["reviewSkills"], FIVE)
         pdf = self.call("archivePdf", dict(num=result["version"]))
         pages = PdfReader(BytesIO(pdf)).pages
         self.assertGreater(len(pages), 1)
@@ -195,9 +194,10 @@ class SkillsTest(TestCase):
         )
         self.call("expertise", dict(skills=["React"]))
         out = self.call("preview", dict(id=self.job))
-        self.assertIn("SQL | .NET | Azure | API | JavaScript | React", out["text"])
+        self.assertIn("SQL | Azure", out["text"])
+        self.assertNotIn("React", out["text"])
         self.assertNotIn("Azure", out["autoSkills"])
-        self.assertIn("React", out["autoSkills"])
+        self.assertIn("React", out["reviewSkills"])
         self.assertTrue(out["screening"])
         self.assertFalse(self.s.state()["plan"]["send"])
 
@@ -227,9 +227,9 @@ class SkillsTest(TestCase):
         ]:
             with self.subTest(original=original):
                 source = "Demo\nSkills\n" + original
-                v = skill_tail.compose(source, FIVE, [], [], "en")
+                v = skill_tail.compose(source, FIVE, FIVE, [], "en")
                 self.assertEqual("Demo\nSkills\n" + expected, v[0])
                 self.assertEqual(
                     "Demo\nSkills\n" + original.split("\n")[0],
-                    skill_tail.evidence_text(v[0], v[2]),
+                    skill_tail.evidence_text(v[0], FIVE),
                 )

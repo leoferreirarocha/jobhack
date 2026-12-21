@@ -2,13 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>JobHack Fill</title>
+    <title>JobHack Fill Preview</title>
     <link rel="icon" type="image/png" href="icons/icon-32.png" />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <header>
-      <b><img src="icons/icon-64.png" width="34" height="34" alt="" />JOB<i>HACK</i> / FILL</b><button id="language">PT</button>
+      <b><img src="icons/icon-64.png" width="34" height="34" alt="" />JOB<i>HACK</i> / FILL 0.21</b><button id="language">PT</button>
     </header>
     <div class="routes opener"><button id="startDesk"></button><button id="side"></button></div>
     <h2 id="title"></h2>
@@ -18,14 +18,14 @@
       <div class="row"><b id="signal"></b><button id="pair"></button></div>
       <p id="connectHint"></p>
       <div id="shortcuts" hidden>
-        <div class="routes"><button id="match"></button><button class="primary" id="tailor"></button></div>
+        <div class="routes"><button class="primary" id="match"></button><button hidden id="tailor"></button></div>
         <div id="insights" role="status"></div>
         <button id="capture"></button>
         <button id="clip"></button>
         <small id="selectionHint"></small>
         <div class="routes">
           <button id="home" hidden></button><button id="pilot"></button>
-          <button id="assistant"></button><button id="card"></button>
+          <details class="moreTools"><summary id="toolsLabel"></summary><button id="assistant"></button><button id="card"></button></details>
         </div>
       </div>
     </section>

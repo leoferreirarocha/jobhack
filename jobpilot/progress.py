@@ -55,6 +55,9 @@ def options(raw):
         "sound": raw.get("sound") is not False,
         "motion": raw.get("motion") is not False,
         "shake": raw.get("shake") is not False,
+        "performance": raw.get("performance")
+        if raw.get("performance") in {"lite", "mid", "full"}
+        else "full",
         "game": raw.get("game") is not False,
         "gear": raw.get("gear") if raw.get("gear") in GEAR else "base",
         "style": preferences(raw.get("style")),
