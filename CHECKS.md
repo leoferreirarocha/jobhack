@@ -14,7 +14,7 @@ Run these checks from the repository root with the Python dependencies, Playwrig
 
 Ship the browser companion with each desktop update. Keep one unpacked folder per channel so subsequent builds can update it in place. Back up the prior package outside that folder. The stable and preview extensions must use separate paths, names and shortcuts.
 
-1. Compare the packaged extension with the source, including the manifest, scripts and icons. Review permission changes before proceeding.
+1. Build into a staging folder. Quit the desktop app and wait for it to close before replacing the executable. A running PyInstaller process loads modules on demand from the original file. Never rename or overwrite it while running. Compare the packaged extension with the source, including the manifest, scripts and icons. Review permission changes before proceeding.
 2. For an existing unpacked installation, update the files in its original directory and reload its own card in Chrome. A new install is only needed for a new channel or a missing installation.
 3. Check the displayed version and assigned command. Open the matching desktop app and pair the extension from the local tab. Check the port and delivery state. Pairing lasts until the page reloads or closes.
 4. Open a listing and verify its title, company, canonical URL and draft. Switch to another listing and confirm the previous score and download action disappear before analyzing again. Do not submit a form during a smoke test.

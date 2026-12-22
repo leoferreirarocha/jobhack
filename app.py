@@ -15,6 +15,7 @@ from jobpilot.archive import preview, preview_pages
 from jobpilot import vault, launcher
 from jobpilot.documents import MAX_FILE, export_pdf, extract
 from jobpilot.service import Service, encode
+from jobpilot.runtime import running_bundle
 
 PUBLIC = Path(__file__).resolve().parent / "public"
 TOKEN = secrets.token_urlsafe(32)
@@ -136,6 +137,8 @@ class Page(BaseHTTPRequestHandler):
             if cmd == "exit":
                 Thread(target=self.server.shutdown, daemon=True).start()
                 return self.respond({})
+            if not self.server.bundle_current():
+                return self.respond({"error": "restart-required"}, code=409)
             if cmd == "upload":
                 try:
                     text = extract(unquote(self.headers.get("X-Name", "")), body)
@@ -212,7 +215,11 @@ def main():
     if sys.argv[1:] == ["--cycle"]:
         service.cycle("scheduled")
         return
-    with ThreadingHTTPServer(("127.0.0.1", 0), Page) as server:
+    with (
+        running_bundle() as bundle_current,
+        ThreadingHTTPServer(("127.0.0.1", 0), Page) as server,
+    ):
+        server.bundle_current = bundle_current
         server.service = service
         server.last = time.monotonic()
         server.timeout = 5

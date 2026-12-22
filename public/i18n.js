@@ -608,6 +608,10 @@ Object.assign(ptLabels, {
     "Revise o nome e o contato nas versões selecionadas.",
 });
 const issueMessages = {
+  "restart-required": [
+    "JobHack changed while open. Copy any unsaved edits, choose Quit, reopen JobHack.exe and reconnect Fill.",
+    "O JobHack mudou enquanto estava aberto. Copie as edições não salvas, escolha Encerrar, reabra o JobHack.exe e reconecte o Fill.",
+  ],
   "rate-limited": [
     "Source limit reached. Try later.",
     "Limite da fonte atingido. Tente mais tarde.",

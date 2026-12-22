@@ -1,8 +1,22 @@
 param([string]$Python="python", [string]$Output="dist", [string]$Work="build")
 $ErrorActionPreference="Stop"
 Set-Location $PSScriptRoot
+
+function Assert-JobHackReleaseTarget {
+    $target = Join-Path $Output "JobHack.exe"
+    if (Test-Path -LiteralPath $target -PathType Leaf) {
+        try {
+            $file = [System.IO.File]::Open($target, 'Open', 'ReadWrite', 'None')
+            $file.Dispose()
+        } catch {
+            throw "The destination is in use or read-only. Quit JobHack before upgrading, or build to another folder. Do not rename a running executable."
+        }
+    }
+}
+Assert-JobHackReleaseTarget
 & $Python -m unittest discover -s tests -q
 if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+Assert-JobHackReleaseTarget
 & $Python -m PyInstaller --noconfirm --clean --collect-all pypdfium2_raw --collect-all pypdfium2 --onefile --windowed --name JobHack --icon public/app.ico --add-data "public:public" --distpath $Output --workpath $Work --specpath $PSScriptRoot --log-level WARN app.py
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 $extensionFolder = Join-Path $Output "extension"

@@ -263,6 +263,13 @@ async function listingAction(action) {
     const { id, origin, instance } = JSON.parse(desk);
     const answer = await onTab(id, askDesktop, origin, instance, job, action);
     if (desk !== localStorage.desk) return;
+    if (answer.error === "restart-required")
+      return notice(
+        L(
+          "JobHack changed while open. Quit and reopen the app, then reconnect Fill.",
+          "O JobHack foi atualizado. Encerre e reabra o aplicativo e reconecte o Fill.",
+        ),
+      );
     if (answer.timeout || answer.error)
       return notice(
         L("Review the listing in JobHack.", "Confira a vaga no JobHack."),

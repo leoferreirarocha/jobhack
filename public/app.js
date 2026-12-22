@@ -95,6 +95,7 @@ function fail(e) {
     dialog.querySelector(".error")?.remove();
     const err = document.createElement("div");
     err.className = "error";
+    err.setAttribute("role", "alert");
     err.textContent = e.message;
     dialog.querySelector(".inside").append(err);
     err.scrollIntoView({ block: "nearest" });

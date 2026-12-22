@@ -75,8 +75,8 @@ function listenCompanion() {
           $("#loadout").outerHTML = quickDeck();
       }
       reply({ ok: true, ...summary });
-    } catch {
-      reply({ error: true });
+    } catch (error) {
+      reply({ error: error.code === "restart-required" ? error.code : true });
     }
   });
 }
