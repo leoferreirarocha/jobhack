@@ -6,7 +6,7 @@ Run these checks from the repository root with the Python dependencies, Playwrig
 - `python tests/check_listings.py` runs the posting reader against intercepted offline documents. This covers the individual page, search panel, selected text, late content and structured markup.
 - `python tests/check_fill.py` checks a temporary unpacked extension with a disposable website. It includes an in-tab job change, the second download of an existing file, stale connection and an explicit prompt before replacing a changed posting.
 - `python tests/check_preview.py` exercises paging on 3,001 synthetic records, sorting, navigation, skill confirmation, PDF, career filters and the pilot summary. Timings are machine dependent.
-- `python tests/check_access.py` inspects two accessibility trees and keyboard focus across five viewport sizes. It does not simulate a human screen reader.
+- `python tests/check_access.py` inspects two accessibility trees and keyboard focus across five viewport sizes. It checks that two identically titled jobs are distinguishable, focus returns to the exact opener and a stale desktop response produces a localized alert. For optional simulated speech, point `JOBHACK_VIRTUAL_READER` to the unmodified `package/lib/esm/index.browser.js` from the npm tarball for `@guidepup/virtual-screen-reader@0.33.0`. The test checks the file digest and serves it locally in the disposable page only. The application does not ship this dependency. Record human feedback separately.
 - `python tests/check_instance.py` exercises two Windows launches in a temporary profile. It intercepts the browser launch.
 - `python tests/check_ui.py` and `python tests/check_companion.py` cover the full desktop and mobile workflows.
 
