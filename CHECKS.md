@@ -10,6 +10,16 @@ Run these checks from the repository root with the Python dependencies, Playwrig
 - `python tests/check_instance.py` exercises two Windows launches in a temporary profile. It intercepts the browser launch.
 - `python tests/check_ui.py` and `python tests/check_companion.py` cover the full desktop and mobile workflows.
 
+## Browser update checklist
+
+Ship the browser companion with each desktop update. Keep one unpacked folder per channel so subsequent builds can update it in place. Back up the prior package outside that folder. The stable and preview extensions must use separate paths, names and shortcuts.
+
+1. Compare the packaged extension with the source, including the manifest, scripts and icons. Review permission changes before proceeding.
+2. For an existing unpacked installation, update the files in its original directory and reload its own card in Chrome. A new install is only needed for a new channel or a missing installation.
+3. Check the displayed version and assigned command. Open the matching desktop app and pair the extension from the local tab. Check the port and delivery state. Pairing lasts until the page reloads or closes.
+4. Open a listing and verify its title, company, canonical URL and draft. Switch to another listing and confirm the previous score and download action disappear before analyzing again. Do not submit a form during a smoke test.
+5. Check accessible names on two results with the same title. The employer should identify each button. With a screen reader, open one result with Enter, check the announced dialog, move through its controls with Tab, then press Escape and verify focus returns to the originating result. Repeat at 200% zoom. Log human feedback separately from the accessibility tree.
+
 ## Live release gate
 
 A fixture pass is insufficient to validate a changing job board. Pair Fill Preview only to the preview app. Check both an individual job and a search panel with an authorized session. Compare title, advertiser, description and canonical ID with the page, then switch roles and repeat. Stop at a rate limit, login prompt or security challenge. Verify the browser download and compare its contents against the saved version. Keep the preview isolated until those checks have passed.

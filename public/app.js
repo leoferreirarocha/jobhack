@@ -146,7 +146,7 @@ dialog.addEventListener("close", () => {
 function modal(title, html) {
   stopBookMotion();
   if (dialog.contains($("#reward"))) document.body.append($("#reward"));
-  dialog.innerHTML = `<div class="top"><h2>${esc(title)}</h2><button class="icon" aria-label="${t("Close")}" data-action="close">${icon("x")}</button></div><div class="inside">${html}</div>`;
+  dialog.innerHTML = `<div class="top"><h2 id="dialogTitle">${esc(title)}</h2><button class="icon" aria-label="${t("Close")}" data-action="close">${icon("x")}</button></div><div class="inside">${html}</div>`;
   if (!dialog.open) {
     workspaceRoutes.focus(document.activeElement);
     dialog.showModal();
@@ -363,8 +363,8 @@ function card(j) {
   const mark = j.status || j.delivery;
   return `<article class="card" data-job="${j.id}"><div class="entry">
  <div class="logo" style="--tint:${bg};--color:${fg}">${esc(initials)}</div>
- <div class="name"><button data-action="detail" data-id="${j.id}">${esc(j.title)}</button><div class="company">${esc(j.company)}${age ? " &nbsp;·&nbsp; " + age : ""}</div></div>
- ${j.score !== null ? `<b title="${esc(matchSummary(j))}" class="match ${j.score >= 60 ? "positive" : ""}">${j.score}% <small>${L("text match", "aderência")}</small></b>` : ""}<button aria-label="${mark ? t("Track") : t("Save")} ${L("job", "vaga")}" title="${mark ? t("Track") : t("Save")}" class="icon bookmark ${mark ? "on" : ""}" data-action="save" data-id="${j.id}">${icon(mark ? "circle-check" : "bookmark")}</button></div>
+ <div class="name"><button data-action="detail" data-id="${j.id}" aria-label="${esc([j.title, j.company].filter(Boolean).join(" · "))}">${esc(j.title)}</button><div class="company">${esc(j.company)}${age ? " &nbsp;·&nbsp; " + age : ""}</div></div>
+ ${j.score !== null ? `<b title="${esc(matchSummary(j))}" class="match ${j.score >= 60 ? "positive" : ""}">${j.score}% <small>${L("text match", "aderência")}</small></b>` : ""}<button aria-label="${mark ? t("Track") : t("Save")} ${L("job", "vaga")} · ${esc([j.title, j.company].filter(Boolean).join(" · "))}" title="${mark ? t("Track") : t("Save")}" class="icon bookmark ${mark ? "on" : ""}" data-action="save" data-id="${j.id}">${icon(mark ? "circle-check" : "bookmark")}</button></div>
  <div class="meta"><span>${icon("map-pin")}${esc(labelOf(j.location))}</span><span>${icon("laptop")}${esc(labelOf(j.mode))}</span>${j.pay ? "<span>" + icon("banknote") + price(j.pay) + "</span>" : ""}</div>
  <div class="bottom"><div class="chips">${state.profile.affinityMode === "best" && j.score != null ? badge(L("Best", "Melhor") + " · " + sourceName(j.sourceNum), "good") + docMenu(j.sourceNum) : j.score != null && j.sourceNum != null ? `<span class="cardSource">${icon("file-text")}${sourceName(j.sourceNum)}${docMenu(j.sourceNum)}</span>` : ""}${j.gain ? badge("+" + j.gain + " pp · " + L("gear", "equipamento"), "good") : ""}${j.possibleDuplicate ? badge(L("Possible duplicate", "Possível duplicata"), "warm") : ""}${j.partialIndex ? badge(L("Open for requirements", "Abrir para ler requisitos"), "warm") : ""}${signalBadges(j)}${gameBadges(j)}${j.alternative ? badge(L("Related title", "Cargo equivalente")) : ""}${mark ? badge(mark, "good") : ""}${j.stale ? badge(t("Check listing"), "warm") : ""}${j.review ? badge(t("Check pay"), "warm") : ""}
  ${j.kind !== "A confirmar" ? badge(j.kind) : ""}${j.level !== "Não informado" ? badge(j.level) : ""}${[

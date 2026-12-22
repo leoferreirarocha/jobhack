@@ -410,7 +410,7 @@ button.miniDelete {
   }
 }
 @media (max-width: 560px) {
-  body.compactHome .scene .skyActions #sync {
+  body.compactHome #heroSync #sync {
     font-size: 13px;
     padding-inline: 5px;
   }

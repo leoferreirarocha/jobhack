@@ -45,15 +45,22 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             assert page.locator(".card button[data-action=detail]").first.evaluate(
                 "el => el.getBoundingClientRect().height >= 28"
             ), w
+            assert page.locator("#sync").evaluate(
+                "el => parseFloat(getComputedStyle(el).fontSize) >= 13"
+            ), w
             if w in [1366, 390, 320]:
                 assert sizes[int(w == 1366)] <= h
         page.set_viewport_size(dict(width=1280, height=800))
         for language, label in [("pt", "Ajustar habilidades"), ("en", "Adjust skills")]:
-            page.locator(".card [data-action=detail]").first.focus()
+            first = page.locator(".card").first
+            for action in ("detail", "save"):
+                name = first.locator(f"button[data-action={action}]").get_attribute("aria-label")
+                assert "Data Engineer" in name and "Example Data" in name, name
+            first.locator("button[data-action=detail]").focus()
             page.keyboard.press("Enter")
             page.wait_for_selector("#briefCV")
             tree = page.locator("dialog").aria_snapshot()
-            assert label in tree and "Data Engineer" in tree
+            assert label in tree and 'dialog "Data Engineer"' in tree, tree[:180]
             page.keyboard.press("Tab")
             assert page.evaluate(
                 "document.querySelector('dialog').contains(document.activeElement)"
