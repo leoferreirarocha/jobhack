@@ -28,6 +28,9 @@ AD = "Requisitos obrigatórios\n**.NET**, Azure, API, JavaScript, React\nDiferen
 FIVE = [".NET", "Azure", "API", "JavaScript", "React"]
 
 
+ALL = [*FIVE, "Swift"]
+
+
 class SkillsTest(TestCase):
     def setUp(self):
         folder = TemporaryDirectory()
@@ -59,18 +62,20 @@ class SkillsTest(TestCase):
             dict(id=job or self.job, skillsOnly=True, sourceNum=version, editor=True),
         )
 
-    def test_unlisted_terms_held_for_review_and_no_history_edits(self):
+    def test_full_tail_in_pdf_without_changing_history_or_profile(self):
         with patch("socket.socket.connect", side_effect=AssertionError("offline")):
             d = self.draft()
         text = d["text"]
         self.assertEqual(
             text,
-            CV.replace("\nHabilidades\nSQL", "") + "\nHabilidades\nSQL",
+            CV.replace("\nHabilidades\nSQL", "")
+            + "\nHabilidades\nSQL | "
+            + " | ".join(ALL),
         )
-        self.assertEqual(FIVE, d["reviewSkills"])
-        self.assertFalse(d["autoSkills"])
+        self.assertEqual(ALL, d["reviewSkills"])
+        self.assertEqual(ALL, d["autoSkills"])
         self.assertEqual(CV, self.s.state()["resume"])
-        self.assertEqual(0, d["analysis"]["after"]["score"])
+        self.assertGreater(d["analysis"]["after"]["score"], 0)
         self.assertEqual(self.call("version", dict(num=d["version"]))["body"], text)
         doc = PdfReader(BytesIO(self.call("archivePdf", dict(num=d["version"]))))
         self.assertEqual(1, len(doc.pages))
@@ -99,21 +104,24 @@ class SkillsTest(TestCase):
         self.assertIn("SQL | Docker", another["text"])
         self.assertEqual(another["reviewSkills"], ["C++", "C#", "Python"])
         self.assertNotIn("Azure", another["text"])
-        self.assertNotIn(
-            "Azure",
-            self.call("draft", dict(id=self.job, sourceNum=saved["num"]))["text"],
-        )
+        rewrite = self.call("draft", dict(id=self.job, sourceNum=saved["num"]))
+        for term in ALL:
+            self.assertIn(term, rewrite["text"])
 
     def test_ledger_needs_no_employer_example_and_keeps_level(self):
         self.call("expertise", dict(skills=["Azure", "React", "JavaScript básico"]))
         text = self.draft()["text"]
-        self.assertTrue(text.endswith("SQL | Azure | JavaScript básico | React"))
+        self.assertTrue(
+            text.endswith(
+                "SQL | .NET | Azure | API | JavaScript básico | React | Swift"
+            )
+        )
         self.assertNotIn("React", text.split("Habilidades")[0])
 
     def test_headings_optional_sections_aliases_and_no_cap(self):
-        self.assertEqual(FIVE, skill_tail.extract(AD))
+        self.assertEqual(ALL, skill_tail.extract(AD))
         self.assertEqual(
-            FIVE,
+            FIVE + ["Ruby"],
             skill_tail.extract(
                 "Required skills: .NET, Azure, APIs, JS, React.js, React, JavaScript. Preferred: Ruby"
             ),
@@ -125,7 +133,7 @@ class SkillsTest(TestCase):
         d = skill_tail.compose(raw, keys, [], [], "en")[0]
         self.assertEqual(1, d.count("Skills"))
         self.assertEqual(1, d.count("Docker"))
-        self.assertNotIn("C#", d)
+        self.assertIn("C#", d)
         self.assertIn("C#", skill_tail.compose(raw, keys, [], [], "en")[2])
         self.assertIn("Education\nBA | Demo\nSkills", d)
         self.assertNotIn("Role focus", d)
@@ -145,6 +153,7 @@ class SkillsTest(TestCase):
                 "F#",
                 "SolidJS",
                 "Atlassian Cloud",
+                "Python",
             ],
             skill_tail.extract(
                 "Sobre nós: usamos Java. Requisitos: .NET, Azure DevOps, API, JS e React, "
@@ -152,7 +161,7 @@ class SkillsTest(TestCase):
             ),
         )
         self.assertEqual(
-            ["Deno", "RxJS", "Fastify", "Svelte"],
+            ["Deno", "RxJS", "Fastify", "Svelte", "PHP"],
             skill_tail.extract(
                 "<h3>Required skills:</h3><li>Deno, RxJS</li><li>Fastify and Svelte</li>Preferred skills: PHP"
             ),
@@ -170,7 +179,7 @@ class SkillsTest(TestCase):
         result = self.draft()
         self.assertGreater(result["version"], 0)
         self.assertEqual(80, result["text"].count("Another long line."))
-        self.assertEqual(result["reviewSkills"], FIVE)
+        self.assertEqual(result["reviewSkills"], ALL)
         pdf = self.call("archivePdf", dict(num=result["version"]))
         pages = PdfReader(BytesIO(pdf)).pages
         self.assertGreater(len(pages), 1)
@@ -194,8 +203,8 @@ class SkillsTest(TestCase):
         )
         self.call("expertise", dict(skills=["React"]))
         out = self.call("preview", dict(id=self.job))
-        self.assertIn("SQL | Azure", out["text"])
-        self.assertNotIn("React", out["text"])
+        self.assertIn("SQL | .NET | Azure", out["text"])
+        self.assertIn("React", out["text"])
         self.assertNotIn("Azure", out["autoSkills"])
         self.assertIn("React", out["reviewSkills"])
         self.assertTrue(out["screening"])
@@ -210,6 +219,88 @@ class SkillsTest(TestCase):
         self.assertEqual(editable["autoSkills"], [".NET", "Azure"])
         self.assertEqual(self.call("version", dict(num=num))["body"], first)
         self.assertEqual(self.call("archivePdf", dict(num=num)), before)
+
+    def test_bilingual_context_and_delivery_boundary(self):
+        description = """What we're looking for
+C++ and Unreal Engine development experience
+General experience with web services
+UMG and Slate experience is a plus
+Strong analytical and problem-solving skills
+Nice to have: Blender, Houdini
+Benefits: free English classes and gym"""
+        keys = skill_tail.extract(description)
+        self.assertEqual(
+            keys,
+            [
+                "C++",
+                "Unreal Engine",
+                "Web services",
+                "UMG",
+                "Slate",
+                "Analytical thinking",
+                "Resolução de problemas",
+                "Blender",
+                "Houdini",
+            ],
+        )
+        self.assertEqual(
+            skill_tail.extract(
+                "Diferenciais: UMG e Slate. Benefícios: curso de francês."
+            ),
+            ["UMG", "Slate"],
+        )
+        self.assertEqual(
+            skill_tail.extract(
+                "Requirements: .NET, C++, C#, Node.js, TypeScript. SQL is not required."
+            ),
+            [".NET", "C++", "C#", "Node.js", "TypeScript"],
+        )
+        many = skill_tail.extract(
+            "Skills: " + ", ".join("Widget" + str(i) for i in range(25))
+        )
+        self.assertEqual(len(many), 25)
+        for profile in [many, []]:
+            body, added, review = skill_tail.compose(CV, many, profile, [], "pt")
+            self.assertEqual(added, many)
+            self.assertEqual(review, [] if profile else many)
+            self.assertNotIn("Widget", body.split("Habilidades")[0])
+            self.assertEqual(skill_tail.compose(body, many, profile, [], "pt")[1], [])
+
+    def test_saved_pdf_score_is_specific_to_one_posting(self):
+        d = self.draft()
+        second = self.add(AD, "different")
+        data = self.call(
+            "search",
+            dict(
+                profile={"affinityMode": "equipped", "signals": True},
+                version=d["version"],
+            ),
+        )
+        scores = {j["id"]: j["score"] for j in data["items"]}
+        self.assertEqual(scores[self.job], d["analysis"]["after"]["score"])
+        self.assertEqual(scores[second], d["analysis"]["before"])
+        self.assertGreater(scores[self.job], scores[second])
+        self.assertEqual(
+            d["analysis"]["after"],
+            self.call("evaluate", d["analysis"] | dict(text=d["text"])),
+        )
+
+    def test_tools_in_responsibilities(self):
+        job = self.add(
+            "Build immersive simulations and XR experiences using C# scripting in Unity. Optimize asset pipelines and resolve technical bottlenecks. Benefits: English classes.",
+            "immersive",
+        )
+        d = self.draft(job)
+        for term in (
+            "XR",
+            "simulações",
+            "C#",
+            "Scripting",
+            "Unity",
+            "Pipelines de assets",
+            "Otimização de desempenho",
+        ):
+            self.assertIn(term, d["text"].split("Habilidades")[-1])
 
     def test_prior_release_and_list_formats(self):
         for original, expected in [

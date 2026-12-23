@@ -142,6 +142,8 @@ def inspect(service, db, job):
     market = fit.priorities(job, extra)
     kit = workkit.equipped(service, db) if mode != "base" else []
     sources = {n: searchlab.vector(text, kit, extra) for n, text in docs.items()}
+    if mode != "base":
+        sources.update(searchlab.posting_vectors(db, docs, kit, extra, job["id"]).get(job["id"], {}))
     current = active if active in docs else next(iter(docs), 0)
     selected = (
         searchlab.choose(mode, current, bases, code, docs, sources, market)

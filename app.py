@@ -12,7 +12,7 @@ from threading import Thread
 from urllib.parse import unquote, urlsplit
 
 from jobpilot.archive import preview, preview_pages
-from jobpilot import vault, launcher
+from jobpilot import vault, launcher, fill_link
 from jobpilot.documents import MAX_FILE, export_pdf, extract
 from jobpilot.service import Service, encode
 from jobpilot.runtime import running_bundle
@@ -148,6 +148,8 @@ class Page(BaseHTTPRequestHandler):
                     ) from None
                 return self.respond({"text": text})
             payload = json.loads(body)
+            if cmd == "fillLink":
+                return self.respond(fill_link.link(self.server.service.folder, payload))
             if cmd == "launcher":
                 return self.respond(
                     {"state": launcher.configure(payload["enable"] is True)}
@@ -193,6 +195,10 @@ def main():
     )
     if "--test" in sys.argv and not getattr(sys, "frozen", False):
         folder = Path(sys.argv[sys.argv.index("--test") + 1])
+    if sys.argv[1:] == ["--enable-fill-launcher"] and getattr(sys, "frozen", False):
+        if launcher.configure(True) != "on":
+            raise SystemExit(1)
+        return
     preview_test = "--test" in sys.argv and not getattr(sys, "frozen", False)
     desktop = not preview_test and sys.argv[1:] != ["--cycle"]
     if desktop and os.name == "nt":

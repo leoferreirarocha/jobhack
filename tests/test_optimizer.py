@@ -229,11 +229,18 @@ class OptimizerTests(TestCase):
             self.s.save_jobs(db, [role])
         self.call(
             "plan",
-            self.plan | dict(strategy="skills", minimumBase=0, goal=1, approvedIds=[]),
+            self.plan
+            | dict(
+                strategy="skills",
+                minimumBase=0,
+                goal=1,
+                approvedIds=[],
+                allowPostingSkills=True,
+            ),
         )
         preview = self.call("preview", dict(id=role["id"]))
         self.assertTrue(
-            preview["text"].endswith("Excel, SQL")
+            preview["text"].endswith("Excel, SQL, .NET, Azure, API, JavaScript, React")
             and "Azure" in preview["reviewSkills"],
             preview["text"][-180:],
         )
@@ -274,10 +281,22 @@ class OptimizerTests(TestCase):
                 self.assertNotIn("Foco da vaga", output["text"])
                 self.assertIn("Excel", skills)
                 for term in ["Azure", "React", ".NET", "JavaScript"]:
-                    self.assertNotIn(term, skills)
+                    self.assertIn(term, skills)
                     self.assertIn(term, output["reviewSkills"])
         self.call("plan", DEFAULT_PLAN)
         self.assertEqual(self.call("preview", dict(id=role["id"]))["text"], MAIN)
+
+    def test_existing_authorization_does_not_expand_on_upgrade(self):
+        role = job("Analyst", "Excel, SQL, .NET, Azure, React", 55)
+        with self.s.connection() as db:
+            self.s.save_jobs(db, [role])
+        self.call("plan", self.plan | dict(strategy="skills", minimumBase=0, goal=1))
+        preview = self.call("preview", dict(id=role["id"]))
+        self.assertIn("Azure", preview["text"])
+        self.assertEqual(preview["screening"], "Review unconfirmed skills")
+        row = next(r for r in self.s.cycle("queue")["rows"] if r["id"] == role["id"])
+        self.assertFalse(row["ticket"])
+        self.tx.assert_not_called()
 
     def test_two_stage_skills_plan(self):
         # Exercise the UI defaults with the actual draft generator and a fake transport.
@@ -307,7 +326,9 @@ class OptimizerTests(TestCase):
         self.tx.assert_not_called()
 
     def test_unreachable_goal_is_never_sent(self):
-        self.call("plan", self.plan | dict(approvedIds=[]))
+        self.call(
+            "plan", self.plan | dict(approvedIds=[], goal=100, allowPostingSkills=True)
+        )
         rows = self.s.cycle("queue")["rows"]
         self.assertTrue(
             all(

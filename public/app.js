@@ -609,6 +609,8 @@ function auto() {
  <small>${t("Keep the PC on, signed in and the app in the same location. Windows runs the schedule with the filters you save here.")}</small></div>
  <section class="panel stack"><h2>${t("Email delivery")}</h2>
  ${check("send", t("Enable automatic applications by email"), p.send)}
+ ${check("allowPostingSkills", L("Allow email delivery with skills added from the listing only", "Permitir envio por e-mail com habilidades vindas apenas do anúncio"), p.allowPostingSkills === true)}
+ <small>${L("Drafts include all detected skills. Leave this off to hold delivery for review when a skill is missing from your saved profile.", "Rascunhos incluem todas as habilidades detectadas. Desmarcado, o envio aguarda revisão quando uma habilidade não consta no perfil autorizado.")}</small>
  ${optimizerPlan(p)}<div class="legacyPilot stack">${pilotOption(p)}
  ${check("skillsOnly", L("Add the posting’s skills to the original PDF", "Incluir as habilidades da vaga no currículo original"), p.skillsOnly ?? (!p.send && !p.reorder && !p.tailored && !p.smart))}
  ${check("tailored", L("Tailor a PDF for each application", "Personalizar o PDF para cada vaga"), p.tailored)} ${check("reorder", t("Reorder original bullet points within each role"), p.reorder)}
@@ -856,6 +858,7 @@ async function handle(action, id) {
         confirm(t("Quit JobHack? Scheduled tasks will continue in Windows."))
       ) {
         await api("exit");
+        window.dispatchEvent(new Event("jobhack-exit"));
         document.body.innerHTML = empty(
           t("JobHack closed. You can close this tab."),
         );
@@ -1233,6 +1236,7 @@ document.addEventListener("submit", async (e) => {
         data.smart = f.has("smart");
         data.tailored = f.has("tailored");
         data.skillsOnly = f.has("skillsOnly");
+        data.allowPostingSkills = f.has("allowPostingSkills");
         data.reorder = f.has("reorder");
         data.approved = f.has("approved");
         await api("plan", data);

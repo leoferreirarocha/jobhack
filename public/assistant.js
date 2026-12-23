@@ -83,6 +83,7 @@ function connectAssistant() {
   document.documentElement.dataset.jobhackVersion = "0.21";
   document.documentElement.dataset.jobhackDesk = crypto.randomUUID();
   listenCompanion();
+  connectFillLink();
   document.addEventListener("jobhack-desk", (event) => {
     if (!event.cancelable || typeof event.detail !== "string" || dialog.open)
       return;

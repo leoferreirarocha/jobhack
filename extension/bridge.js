@@ -1,8 +1,8 @@
 // activeTab only: pin a single local document, never its launch URL or credentials.
 const linkLabels = {
   connectHint: L(
-    "Start JobHack.exe, then open this extension in its local tab. You can still fill forms without connecting.",
-    "Abra o JobHack.exe e clique na extensão na aba local. O preenchimento também funciona sem conexão.",
+    "Open JobHack. In its local tab press Alt+Shift+K and choose Connect tab once. This browser will reconnect after restarts.",
+    "Abra o JobHack. Na aba local, pressione Alt+Shift+K e escolha Conectar aba uma vez. Este navegador voltará a se conectar após reinícios.",
   ),
   toolsLabel: L("Contact tools", "Ferramentas de contato"),
   home: L("Open JobHack", "Abrir JobHack"),
@@ -17,46 +17,6 @@ const linkLabels = {
   ),
 };
 for (const [id, text] of Object.entries(linkLabels)) $(id).textContent = text;
-async function showPilot(link) {
-  try {
-    const { id, origin, instance } = JSON.parse(link);
-    const status = await onTab(
-      id,
-      (origin, instance) => {
-        if (
-          location.origin !== origin ||
-          document.documentElement.dataset.jobhackDesk !== instance
-        )
-          return null;
-        return document.documentElement.dataset.jobhackPilot;
-      },
-      origin,
-      instance,
-    );
-    if (link === localStorage.desk)
-      $("pilot").textContent =
-        linkLabels.pilot +
-        " · " +
-        (status === "enabled"
-          ? L("Sending on", "Envio ativo")
-          : L("Sending off", "Envio inativo"));
-  } catch {
-    if (link === localStorage.desk) reconnect();
-  }
-}
-const paintLink = () => {
-  const linked = !!localStorage.desk;
-  $("shortcuts").hidden = !linked;
-  $("connectHint").hidden = linked;
-  $("signal").textContent = linked
-    ? L("Connected", "Conectado") +
-      " · " +
-      JSON.parse(localStorage.desk).origin.split(":").at(-1)
-    : L("On the JobHack tab", "Na aba do JobHack");
-  $("pair").textContent = linked
-    ? L("Disconnect", "Desconectar")
-    : L("Connect tab", "Conectar aba");
-};
 const activeTab = async () =>
   (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
 async function onTab(tabId, func, ...args) {
@@ -68,51 +28,151 @@ async function onTab(tabId, func, ...args) {
   if (!response?.result) throw Error("unreadable");
   return response.result;
 }
-const reconnect = () => {
-  localStorage.removeItem("desk");
-  paintLink();
-  notice(
-    L(
-      "Open the JobHack 0.21 preview and connect its local tab again.",
-      "Abra a prévia do JobHack 0.21 e reconecte a aba local.",
-    ),
-  );
-};
-$("pair").onclick = async () => {
-  if (localStorage.desk) {
-    localStorage.removeItem("desk");
-    paintLink();
-    notice("");
-    return;
-  }
+
+function paintLink() {
+  const desk = localStorage.desk && JSON.parse(localStorage.desk);
+  $("shortcuts").hidden = !desk;
+  $("connectHint").hidden = !!desk;
+  $("signal").textContent = desk
+    ? L("Connected", "Conectado") + " · " + new URL(desk.origin).port
+    : L("Disconnected", "Desconectado");
+  $("pair").textContent = desk
+    ? L("Disconnect", "Desconectar")
+    : L("Connect tab", "Conectar aba");
+  $("startDesk").textContent = linkLabels.home;
+  if (!desk) $("pilot").textContent = linkLabels.pilot;
+}
+
+function sendToDesk(action, payload, instance) {
+  return chrome.runtime.sendMessage({
+    type: "fill-request",
+    action,
+    payload,
+    instance,
+    key: localStorage.fillKey,
+  });
+}
+
+let checkId = 0;
+async function syncDesktop() {
+  const n = ++checkId;
+  const key = localStorage.fillKey;
+  let link, status;
   try {
-    const { id } = await activeTab();
-    const desk = await onTab(id, () => {
-      const instance = document.documentElement.dataset.jobhackDesk;
+    if (key) {
+      ({ link } = await sendToDesk("locate"));
+      if (link) status = await sendToDesk("status", null, link.instance);
+    }
+  } catch {
+    /* A suspended extension may be starting up. */
+  }
+  if (n !== checkId || key !== localStorage.fillKey) return;
+  const old = localStorage.desk;
+  if (!status?.pilot) {
+    localStorage.removeItem("desk");
+  } else {
+    localStorage.desk = JSON.stringify(link);
+    $("pilot").textContent =
+      linkLabels.pilot +
+      " · " +
+      (status.pilot === "enabled"
+        ? L("Sending on", "Envio ativo")
+        : L("Sending off", "Envio inativo"));
+  }
+  if (old !== localStorage.desk) {
+    clearListing();
+    notice("");
+  }
+  paintLink();
+}
+function reconnect() {
+  localStorage.removeItem("desk");
+  clearListing();
+  paintLink();
+  notice(linkLabels.connectHint);
+  syncDesktop();
+}
+async function pairDesktop() {
+  const { id } = await activeTab();
+  const key = await onTab(
+    id,
+    async (extension) => {
       if (
         window !== window.top ||
         location.protocol !== "http:" ||
         !["localhost", "127.0.0.1"].includes(location.hostname) ||
         document.documentElement.dataset.jobhackVersion !== "0.21" ||
         !location.port ||
-        !instance
+        !document.documentElement.dataset.jobhackDesk
       )
         return null;
-      return { instance, origin: location.origin };
-    });
-    localStorage.desk = JSON.stringify({ id, ...desk });
-    paintLink();
-    showPilot(localStorage.desk);
-    notice(
-      L(
-        "Connected until this JobHack page closes or reloads.",
-        "Conectado até fechar ou recarregar esta página do JobHack.",
-      ),
-    );
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          document.removeEventListener("jobhack-paired", done);
+          resolve(null);
+        }, 4000);
+        function done(event) {
+          clearTimeout(timer);
+          resolve(event.detail);
+        }
+        document.addEventListener("jobhack-paired", done, { once: true });
+        document.dispatchEvent(
+          new CustomEvent("jobhack-pair", { detail: extension }),
+        );
+      });
+    },
+    chrome.runtime.id,
+  );
+  if (!/^[0-9a-f]{64}$/.test(key)) throw Error("pair");
+  localStorage.fillKey = key;
+  await syncDesktop();
+}
+$("pair").onclick = async () => {
+  $("pair").disabled = true;
+  try {
+    if (localStorage.desk) {
+      const { instance } = JSON.parse(localStorage.desk);
+      const pending = sendToDesk("forget", null, instance);
+      localStorage.removeItem("fillKey");
+      reconnect();
+      await pending;
+    } else {
+      await pairDesktop();
+    }
   } catch {
     reconnect();
+  } finally {
+    $("pair").disabled = false;
   }
 };
+async function openDesktop() {
+  // Keep the cold launch in the browser's click handler, with a real user gesture.
+  if (!localStorage.desk) {
+    notice(
+      L(
+        "Opening JobHack… If it stays closed, launch JobHack.exe and enable the shortcut in Preferences. On first use, connect this panel from that tab.",
+        "Abrindo JobHack… Se não abrir, inicie JobHack.exe e ative o atalho nas Preferências. Na primeira vez, conecte o painel na aba local.",
+      ),
+    );
+    location.href = "jobhack-preview://open";
+    return;
+  }
+  try {
+    const { link } = await sendToDesk("locate");
+    if (!link) throw Error("closed");
+    const tab = await chrome.tabs.update(link.id, { active: true });
+    await chrome.windows.update(tab.windowId, { focused: true });
+    await syncDesktop();
+  } catch {
+    reconnect();
+    notice(
+      L(
+        "The previous tab closed. Choose Open JobHack to restart.",
+        "A aba anterior fechou. Use Abrir JobHack para reiniciar.",
+      ),
+    );
+  }
+}
 const listingErrors = {
   multiple: L(
     "Several jobs found. Open the individual listing.",
@@ -173,37 +233,9 @@ async function routeToDesk(action) {
     }
   }
   try {
-    const { id, instance, origin } = JSON.parse(localStorage.desk);
-    const result = await onTab(
-      id,
-      (instance, origin, request) => {
-        if (
-          location.origin !== origin ||
-          document.documentElement.dataset.jobhackDesk !== instance
-        )
-          return null;
-        if (request.action === "home") return { ok: true };
-        if (request.action === "card") {
-          const form = document.querySelector("dialog[open] #transferFields");
-          if (!form) return { missing: true };
-          return {
-            fields: Object.fromEntries(
-              [...form.querySelectorAll("input,textarea")]
-                .filter((el) => el.value.trim())
-                .map((el) => [el.name, el.value.trim()]),
-            ),
-          };
-        }
-        const event = new CustomEvent("jobhack-desk", {
-          cancelable: true,
-          detail: JSON.stringify(request),
-        });
-        return { ok: !document.dispatchEvent(event) };
-      },
-      instance,
-      origin,
-      request,
-    );
+    const { id, instance } = JSON.parse(localStorage.desk);
+    const result = await sendToDesk(request.action, request, instance);
+    if (!result || result.disconnected || result.error) return reconnect();
     if (result.missing)
       return notice(
         L(
@@ -236,5 +268,22 @@ async function routeToDesk(action) {
 for (const key of ["home", "pilot", "assistant", "card", "clip", "capture"])
   $(key).onclick = () => routeToDesk(key);
 
-paintLink();
-if (localStorage.desk) showPilot(localStorage.desk);
+$("home").onclick = openDesktop;
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.type === "desktop-change") syncDesktop();
+});
+window.addEventListener("storage", (e) => {
+  if (e.key === "fillKey") syncDesktop();
+  if (e.key === "desk") {
+    clearListing();
+    paintLink();
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncDesktop();
+});
+// A port can survive a stopped local server. Avoid reporting it as connected.
+setInterval(() => {
+  if (localStorage.desk && !document.hidden) syncDesktop();
+}, 20000);
+window.addEventListener("DOMContentLoaded", () => syncDesktop());

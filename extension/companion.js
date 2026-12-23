@@ -6,16 +6,7 @@ const extButtons = {
   startDesk: L("Open JobHack", "Abrir JobHack"),
 };
 for (const [id, label] of Object.entries(extButtons)) $(id).textContent = label;
-$("startDesk").onclick = async () => {
-  if (localStorage.desk) return routeToDesk("home");
-  location.href = "jobhack-preview://open";
-  notice(
-    L(
-      "Enable the extension shortcut once in JobHack preferences. Connect its tab to analyze listings.",
-      "Ative o atalho da extensão nas preferências do JobHack uma vez. Conecte a aba para analisar vagas.",
-    ),
-  );
-};
+$("startDesk").onclick = openDesktop;
 if (location.search === "?side") {
   document.body.classList.add("side");
   $("side").hidden = true;
@@ -27,9 +18,8 @@ if (location.search === "?side") {
     $("preview").hidden = true;
     clearListing();
     notice("");
-    paintLink();
+    syncDesktop();
   });
-  window.addEventListener("storage", paintLink);
 } else if (chrome.sidePanel?.open) {
   $("side").onclick = async () => {
     try {
@@ -49,31 +39,6 @@ $("intro").textContent = L(
   "On each new page press Alt+Shift+K to use Fill here.",
   "Em uma nova página, pressione Alt+Shift+K para usar o Fill nesta aba.",
 );
-function askDesktop(origin, instance, job, action) {
-  if (
-    location.origin !== origin ||
-    document.documentElement.dataset.jobhackDesk !== instance
-  )
-    return null;
-  const id = crypto.randomUUID(),
-    name = "jobhack-reply-" + id;
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      document.removeEventListener(name, receive);
-      resolve({ timeout: true });
-    }, 30000);
-    function receive(ev) {
-      clearTimeout(timer);
-      resolve(JSON.parse(ev.detail));
-    }
-    document.addEventListener(name, receive, { once: true });
-    document.dispatchEvent(
-      new CustomEvent("jobhack-listing", {
-        detail: JSON.stringify({ id, action, job }),
-      }),
-    );
-  });
-}
 function affinityBadge(text, expected, close, title) {
   if (location.href !== expected) return { stale: true };
   document.querySelector("jobhack-affinity[data-jh]")?.remove();
@@ -175,7 +140,10 @@ function insight(data, job) {
     );
   if (data.review?.length)
     line(
-      L("Not included, review in JobHack", "Fora do PDF, revisar no JobHack") +
+      L(
+        "Added from the listing · check before sending",
+        "Incluídas da vaga · revise antes de enviar",
+      ) +
         " · " +
         data.review.join(", "),
     );
@@ -220,7 +188,7 @@ function insight(data, job) {
       a.rel = "noreferrer noopener";
     } else line(c);
     const context =
-      job.text.split("\\n").find((s) => s.includes(c)) ||
+      job.text.split("\n").find((s) => s.includes(c)) ||
       job.contactContext?.[c];
     if (context) {
       const from = Math.max(0, context.indexOf(c) - 65);
@@ -260,8 +228,9 @@ async function listingAction(action) {
         ),
       );
     if (!job.text || job.error) return notice(linkLabels.selectionHint);
-    const { id, origin, instance } = JSON.parse(desk);
-    const answer = await onTab(id, askDesktop, origin, instance, job, action);
+    const { instance } = JSON.parse(desk);
+    const answer = await sendToDesk(action, job, instance);
+    if (!answer || answer.disconnected) return reconnect();
     if (desk !== localStorage.desk) return;
     if (answer.error === "restart-required")
       return notice(

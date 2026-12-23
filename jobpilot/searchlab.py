@@ -11,6 +11,22 @@ def vector(body, kit, extra):
     return {k: entry[0] for k, entry in affinity.index(expanded, extra).items()}
 
 
+def posting_vectors(db, docs, items, extra, job_id=None):
+    """Count the actual PDF on its own listing, never on unrelated jobs."""
+    if not any(docs):
+        return {}
+    query = "SELECT num,job,body FROM versions WHERE instr(style, 'autoSkills')>0"
+    args = ()
+    if job_id is not None:
+        query += " AND job=?"
+        args = (job_id,)
+    result = {}
+    for num, job, text in db.execute(query, args):
+        if num in docs:
+            result.setdefault(job, {})[num] = vector(text, items, extra)
+    return result
+
+
 def deck(service, db):
     base = service.get(db, "resume", "")
     extra = terms(service.get(db, "profile", {}).get("extra", ""))
@@ -20,6 +36,7 @@ def deck(service, db):
     cards = career.deck(db, base, extra)
     linked = service.get(db, "linkedOwner", {})
     vectors = {}
+    posting = posting_vectors(db, docs, items, extra)
     for c in cards:
         text = docs[c["num"]]
         c["docLang"] = languages.document(text)
@@ -33,6 +50,9 @@ def deck(service, db):
         if text not in vectors:
             vectors[text] = vector(text, items, extra)
         c["quality"] = vectors[text]
+        score_vector = posting.get(c.get("job"), {}).get(c["num"])
+        if score_vector is not None:
+            c["postingQuality"] = score_vector
     return dict(gearKeys=sorted(workkit.item_terms(items, extra)), cards=cards)
 
 
@@ -145,6 +165,7 @@ def search(service, db, jobs, filters, active, gaming, extra):
         if mode == "bestLanguage"
         else None
     )
+    targeted = posting_vectors(db, docs, kit, extra) if mode != "base" else {}
     selected = raw if mode == "base" else sources[current]
     raw_bases = {
         n: (vector(docs[n], [], extra) if kit else sources[n])
@@ -160,12 +181,14 @@ def search(service, db, jobs, filters, active, gaming, extra):
         code = languages.posting(job)
         item["postingLang"] = code
         localized = bases.get(code)
-        best = choose(mode, current, bases, code, docs, sources, market, doc_languages)
+        local = targeted.get(job["id"])
+        vectors = sources | local if local else sources
+        best = choose(mode, current, bases, code, docs, vectors, market, doc_languages)
         if best is None:
             item.update(score=None, weights=[], languageMissing=True)
             return
         reference = raw_bases.get(localized, raw)
-        v = reference if mode == "base" else sources[best]
+        v = reference if mode == "base" else vectors[best]
         grade = score(v, market) if best in docs else None
         matches = [k for k, w in market if points(v, k)]
         missing = [k for k, w in market if not points(v, k)]
@@ -178,7 +201,13 @@ def search(service, db, jobs, filters, active, gaming, extra):
             baseScore=score(reference, market) if base else None,
             coverage=round(100 * len(matches) / len(market)) if market else None,
         )
-        if kit and grade is not None and mode != "base" and best == current:
+        if (
+            kit
+            and grade is not None
+            and mode != "base"
+            and best == current
+            and best not in (local or {})
+        ):
             item["gain"] = grade - score(raw_current, market)
 
     result = find(

@@ -74,11 +74,17 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         p.locator("dialog .briefDock [data-action=adapt]").click()
         p.wait_for_selector("#paper-draft[data-state=ok]")
         assert "?view=edit" in p.url
+        draft = p.input_value("#draft")
+        assert all(k in draft.split("Skills")[-1] for k in ("Python", "SQL", "Docker", "Power BI"))
+        assert p.locator(".draftDesk details:has(#confirmSkills) summary").inner_text().startswith("In the PDF")
+
         p.locator(".draftDesk details:has(#confirmSkills) summary").click()
         p.locator(".draftDesk [data-skill]").first.check()
         p.click("#confirmSkills")
         p.locator(".draftDesk [data-skill]:checked").wait_for(state="detached")
         assert p.evaluate("state.expertise.length===1")
+        assert p.input_value("#draft") == draft
+        assert p.evaluate("!JSON.parse(document.querySelector('#draft').dataset.autoSkills).includes(state.expertise[0])")
         p.fill("#draft", p.input_value("#draft") + "\nTest note")
         p.go_back()
         p.wait_for_selector("[data-action=resume-edit]")

@@ -304,7 +304,7 @@ with s.connection() as db:
               script.textContent=JSON.stringify({'@graph':[{'@type':'Organization'},{'@type':'JobPosting', title:'Designer',
               hiringOrganization:{name:'Sample Games'},description:'<h2>Overview</h2><p>Plan &amp; improve levels for the game.</p><script>ignored</script>',
               jobLocationType:'TELECOMMUTE',applicantLocationRequirements:{name:'Brazil'},
-              baseSalary:{currency:'BRL',value:{minValue:3500,maxValue:6000,unitText:'MONTH'}},skills:['Unity','C#']}]});
+              baseSalary:{currency:'BRL',value:{minValue:3500,maxValue:6000,unitText:'MONTH'}},skills:['Unity','C#','.NET','Azure','API','JavaScript','React']}]});
               document.head.append(script);
               history.pushState({},'', '/jobs?currentJobId=4321&token=private#ignore');
               getSelection().removeAllRanges()
@@ -353,6 +353,12 @@ with s.connection() as db:
                 pdf.suggested_filename
             )
             assert pdf.path().read_bytes().startswith(b"%PDF")
+            subprocess.run(
+                [py, "-c", "from jobpilot.documents import extract;import sys,pathlib;"
+                 "t=extract('test.pdf',pathlib.Path(sys.argv[1]).read_bytes());"
+                 "assert all(k in t.split('Skills')[-1] for k in ['.NET','Azure','API','JavaScript','React']),t[-170:]",
+                 str(pdf.path())], cwd=root,check=True)
+
             panel.wait_for_selector("#tailor:has-text('Download again')")
             before = desk.evaluate("cards.length")
             with desk.expect_download(timeout=10000) as repeated:
@@ -425,12 +431,39 @@ with s.connection() as db:
             )
             desk.reload()
             desk.wait_for_selector("html[data-jobhack-desk]")
-            press("home")
-            panel.wait_for_selector("#notice:has-text('connect its local tab again')")
-            assert panel.evaluate("!localStorage.desk")
-            print(
-                "Local connection, contact card, unsaved plan, selection and stale connection passed."
+            panel.wait_for_function("previous => !!localStorage.desk && JSON.parse(localStorage.desk).instance !== previous", arg=link["instance"], timeout=8000)
+            page.bring_to_front()
+            press("startDesk")
+            desk.wait_for_function("() => document.visibilityState === 'visible'",timeout=3500)
+            panel.wait_for_selector("#pilot:has-text('Sending off')")
+            assert panel.evaluate("JSON.parse(localStorage.desk).id") == link["id"]
+            previous_url = desk.url
+            desk.close()
+            panel.wait_for_function("() => !localStorage.desk", timeout=4000)
+            panel.wait_for_selector("#signal:has-text('Disconnected')")
+            print("Pairing survived reload, Open focused the app, closing cleared the connection.")
+            app.terminate()
+            app.wait(timeout=10)
+            app = subprocess.Popen(
+                [os.getenv("JOBHACK_PYTHON", sys.executable), "app.py", "--test", db],
+                cwd=folder.parent,stdout=subprocess.PIPE,text=True,
             )
+            desk = ctx.new_page()
+            desk.goto(app.stdout.readline().strip())
+            assert previous_url != desk.url
+            desk.wait_for_selector("html[data-jobhack-desk]")
+            panel.wait_for_selector("#pilot:has-text('Sending off')",timeout=7500)
+            assert panel.evaluate("JSON.parse(localStorage.desk).origin")==desk.evaluate("location.origin")
+            assert panel.evaluate("JSON.parse(localStorage.desk).id") != link["id"]
+            page.bring_to_front()
+            press("match")
+            panel.wait_for_selector("#insights strong",timeout=7000)
+            press("pair")
+            panel.wait_for_function("() => !localStorage.fillKey && !localStorage.desk")
+            desk.reload()
+            desk.wait_for_selector("html[data-jobhack-desk]")
+            assert not panel.evaluate("localStorage.desk")
+            print("New desktop port and tab reconnected without host permissions. Disconnect persisted.")
         finally:
             app.terminate()
             app.wait(timeout=10)

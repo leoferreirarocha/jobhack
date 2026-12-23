@@ -85,13 +85,14 @@ class RewriteTests(TestCase):
         self.assertNotIn("Schedule", body)
         for k in [
             "SQL",
-            "Maya",
-            "Python",
             "Currently enrolled",
             "Java",
             "Unit testing",
         ]:
             self.assertNotIn(k, body)
+        for term in ["Maya", "Python"]:
+            self.assertIn(term, draft["autoSkills"])
+            self.assertNotIn(term, body.split("\nSkills\n")[0])
         self.assertIn("enrollment", a["trace"]["checks"])
         self.assertEqual(self.call("evaluate", a | dict(text=body)), a["after"])
         self.assertEqual(self.call("version", dict(num=draft["version"]))["body"], body)
@@ -142,9 +143,10 @@ class RewriteTests(TestCase):
     def test_related_tools_do_not_become_facts(self):
         self.declare([])
         out = self.draft(self.ad("Tools designer", "Required: Godot"))
-        self.assertEqual(out["analysis"]["after"]["score"], 0)
+        self.assertFalse(any(r["proof"] for r in out["analysis"]["after"]["reasons"]))
         self.assertIn("Unity", out["text"])
-        self.assertNotIn("Godot", out["text"])
+        self.assertIn("Godot", out["autoSkills"])
+        self.assertNotIn("Godot", out["text"].split("\nSkills\n")[0])
         self.assertIn(["Unity", "Godot"], out["analysis"]["trace"]["related"])
 
     def test_equipped_version_recovers_only_identical_work_context(self):
@@ -177,7 +179,7 @@ class RewriteTests(TestCase):
             "resume", dict(text=BASE.replace("Sample Applicant", "A Different Person"))
         )
         self.assertFalse(self.s.state()["expertise"])
-        self.assertNotIn("ArcGIS", self.draft(ask)["text"])
+        self.assertIn("ArcGIS", self.draft(ask)["autoSkills"])
 
     def test_public_search_is_not_evidence(self):
         self.declare([])
@@ -191,12 +193,19 @@ class RewriteTests(TestCase):
                 }
             ),
         )
-        self.assertNotIn("Blender", self.draft()["text"])
+        self.assertIn("Blender", self.draft()["autoSkills"])
 
     def test_plan_freezes_declarations_and_holds_enrollment(self):
         self.call(
             "plan",
-            DEFAULT_PLAN | dict(optimizer=True, minimumBase=0, goal=1, approvedIds=[]),
+            DEFAULT_PLAN
+            | dict(
+                optimizer=True,
+                minimumBase=0,
+                goal=1,
+                approvedIds=[],
+                allowPostingSkills=True,
+            ),
         )
         self.declare(["SQL"])
         preview = self.call("preview", dict(id=self.job["id"]))

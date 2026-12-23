@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from pypdf import PdfReader
-from jobpilot import affinity, fit, optimizer, onepage, requirements
+from jobpilot import affinity, fit, optimizer, onepage, requirements, skill_tail
 from jobpilot.service import Service
 from jobpilot.sources import listing
 from jobpilot.matching import analyze
@@ -46,7 +46,18 @@ class SectorTests(unittest.TestCase):
                     self.assertGreaterEqual(a["trace"]["rewritten"], 1)
                     self.assertTrue(a["trace"]["featured"])
                     self.assertNotIn(a["trace"]["practice"], d["text"])
-                    self.assertTrue(d["gaps"])
+                    # Text coverage may be complete while evidence is still missing.
+                    self.assertTrue(d["autoSkills"])
+                    evidence = skill_tail.evidence_text(d["text"], d["autoSkills"])
+                    self.assertNotEqual(evidence, d["text"])
+                    self.assertTrue(
+                        any(
+                            not r["points"]
+                            for r in affinity.inspect(
+                                evidence, a["market"], a["extra"], case.title
+                            )["reasons"]
+                        )
+                    )
                     for line in case.resume.splitlines():
                         if " | " in line or "@" in line:
                             self.assertIn(line, d["text"])
@@ -85,9 +96,14 @@ class SectorTests(unittest.TestCase):
         d, _ = run(c)
         self.assertIn(["Ensino", "Training"], d["analysis"]["trace"]["related"])
         self.assertIn("Excel", d["text"])
-        self.assertNotIn("Google Sheets", d["text"])
-        self.assertNotIn("staff training", d["text"])
-        self.assertEqual(0, d["analysis"]["after"]["score"])
+        self.assertIn("Google Sheets", d["autoSkills"])
+        evidence = skill_tail.evidence_text(d["text"], d["autoSkills"])
+        self.assertNotIn("Google Sheets", evidence)
+        self.assertNotIn("staff training", evidence)
+        a = d["analysis"]
+        self.assertEqual(
+            0, affinity.inspect(evidence, a["market"], a["extra"], c.title)["score"]
+        )
 
     def test_same_nominal_terms_no_keyword_stuffing(self):
         listing = "A\nExperience\n- SQL, Excel, SQL, Excel, SQL, Excel, SQL"

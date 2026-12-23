@@ -162,7 +162,7 @@ class Service:
                 lang,
                 plan.get("style"),
             )
-            return skill_tail.finalize(out, job, [], extra, lang)
+            return skill_tail.finalize(out, job, [], extra, lang, original=resume)
         if plan.get("reorder"):
             resume = draft(resume, job["title"], job["common"], reorder_only=True)
         packet = dict(text=resume, autoSkills=[])
@@ -388,7 +388,7 @@ class Service:
                 blocked = knowledge.denied(text, labels)
                 if any(set(skill_tail.extract(x, labels)) & blocked for x in labels):
                     raise ValueError("Resolve conflicting skills first.")
-                existing = normalize_skill(" ".join(items))
+                existing = normalize_skill(" | ".join(items))
                 skill_tail.append_list(
                     items,
                     [
@@ -396,8 +396,8 @@ class Service:
                         for x in labels
                         if normalize_skill(x)
                         not in {
-                            normalize_skill(t.strip())
-                            for t in skill_re.split("[,;|]", existing)
+                            normalize_skill(t.strip().lstrip("- "))
+                            for t in skill_re.split("[,;|·•]", existing)
                         }
                     ],
                 )
@@ -458,9 +458,8 @@ class Service:
             market = data["market"]
             if len(market) > 80 or len(data["text"]) > 65000:
                 raise ValueError("Invalid analysis.")
-            body = skill_tail.evidence_text(
-                data["text"], data.get("trace", {}).get("postingSkills", [])
-            )
+            # Editor and generated PDF must measure the same visible text.
+            body = data["text"]
             score = fit.inspect(
                 body, market, data.get("extra", []), data.get("title", "")
             )
@@ -874,15 +873,7 @@ class Service:
                         job if data.get("id") else None,
                     )
                 if data.get("id") and not skills_only and out.get("analysis"):
-                    # Rewrites expose unclaimed requirements in the editor, outside the document.
-                    _, _, pending = skill_tail.compose(
-                        out["text"],
-                        skill_tail.extract(job["text"], extra),
-                        knowledge.profile(self, db),
-                        extra,
-                        lang,
-                    )
-                    out["reviewSkills"] = pending
+                    skill_tail.finalize(out, job, knowledge.profile(self, db), extra, lang)
                 progress.award(db, "draft")
                 source = job if data.get("id") else career.role_job(target)
                 number = career.craft(db, source, out, style, now())
@@ -1135,6 +1126,7 @@ class Service:
                     self.put(db, "secret", "")
                 plan["smart"] = data.get("smart") is True
                 plan["skillsOnly"] = data.get("skillsOnly") is True
+                plan["allowPostingSkills"] = data.get("allowPostingSkills") is True
                 approved = {}
                 if data.get("optimizer") is True:
                     approved = optimizer.snapshot(self, db, data, plan)
@@ -1452,7 +1444,7 @@ class Service:
                                 and job["score"] < int(profile.get("minMatch") or 0)
                             ):
                                 failure = "Cobertura abaixo do mínimo ou indisponível"
-                            elif prepared.get("autoSkills"):
+                            elif prepared.get("pendingSkills"):
                                 failure = "Review unconfirmed skills"
                             elif not job.get("proofCount"):
                                 failure = (
@@ -1473,10 +1465,8 @@ class Service:
                         basic = self.attachment(
                             resume, job, plan, terms(profile.get("extra", ""))
                         )
-                        if skill_tail.review_attachment(
-                            basic["text"],
-                            {"text": resume},
-                            terms(profile.get("extra", "")),
+                        if skill_tail.pending(
+                            basic, {"text": resume}, terms(profile.get("extra", "")), plan,
                         ):
                             reason = "Review unconfirmed skills"
                     except ValueError:
@@ -1539,10 +1529,8 @@ class Service:
                             resume, job, plan, terms(profile.get("extra", ""))
                         )
                         attachment = packet["text"]
-                        if skill_tail.review_attachment(
-                            attachment,
-                            approved or {"text": resume},
-                            terms(profile.get("extra", "")),
+                        if skill_tail.pending(
+                            packet, approved or {"text": resume}, terms(profile.get("extra", "")), plan,
                         ):
                             raise ValueError("Review unconfirmed skills")
                         if (

@@ -347,9 +347,9 @@ def prepare(job, plan, source, extra, *, preview=False):
     if not plan.get("optimizer"):
         draft, final = fit.prepare(job, plan, source, extra)
         skill_tail.finalize(
-            draft, job, source.get("expertise", []), extra, plan.get("language", "en")
+            draft, job, source.get("expertise", []), extra, plan.get("language", "en"), original=source["text"]
         )
-        draft["autoSkills"] = skill_tail.review_attachment(draft["text"], source, extra)
+        draft["pendingSkills"] = skill_tail.pending(draft, source, extra, plan)
         after = draft["analysis"]["after"]
         final.update(
             score=after["score"],
@@ -359,7 +359,7 @@ def prepare(job, plan, source, extra, *, preview=False):
         return (
             draft,
             final,
-            ("Review unconfirmed skills" if draft.get("autoSkills") else ""),
+            ("Review unconfirmed skills" if draft.get("pendingSkills") else ""),
         )
     from . import languages
 
@@ -418,7 +418,7 @@ def prepare(job, plan, source, extra, *, preview=False):
             archives=docs if modern else None,
         )
         skill_tail.finalize(
-            draft, job, source.get("expertise", []), extra, plan["language"]
+            draft, job, source.get("expertise", []), extra, plan["language"], original=source["text"]
         )
     data = draft["analysis"]
     if "selected" in source:
@@ -426,8 +426,8 @@ def prepare(job, plan, source, extra, *, preview=False):
     draft["postingLang"] = languages.posting(job)
     draft["docLang"] = languages.document(draft["text"])
     data["trace"]["conditions"] = requirements.conditions(job)
-    draft["autoSkills"] = skill_tail.review_attachment(draft["text"], source, extra)
-    if draft.get("autoSkills"):
+    draft["pendingSkills"] = skill_tail.pending(draft, source, extra, plan)
+    if draft.get("pendingSkills"):
         reason = "Review unconfirmed skills"
     if (
         languages.posting(job)

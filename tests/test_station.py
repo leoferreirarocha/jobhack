@@ -74,7 +74,8 @@ class Station(TestCase):
         before = self.call("draft", dict(id=self.id))
         self.equip()
         d = self.call("draft", dict(id=self.id))
-        self.assertNotIn("Ruby", d["text"])
+        self.assertIn("Ruby", d["autoSkills"])
+        self.assertNotIn("Ruby", d["text"].split("Skills\n")[0])
         self.assertIn("Basic Excel", d["text"])
         self.assertIn("Quarterly report", d["text"])
         self.assertGreater(
@@ -136,6 +137,7 @@ class Station(TestCase):
         plan = DEFAULT_PLAN | dict(
             send=True,
             smart=True,
+            allowPostingSkills=True,
             domains="example.org",
             name="Example",
             sender="person@example.org",

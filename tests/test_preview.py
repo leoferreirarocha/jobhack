@@ -82,7 +82,7 @@ class ReviewBranch(unittest.TestCase):
         pdf = documents.extract(
             "test.pdf", self.act("archivePdf", dict(num=draft["version"]))
         )
-        self.assertNotIn("Docker", pdf)
+        self.assertIn("Docker", pdf)
         self.assertEqual(pdf.count("Azure"), 1)
         updated = self.act(
             "confirmSkills", dict(text=draft["text"], skills=["Docker"], language="en")
@@ -90,9 +90,9 @@ class ReviewBranch(unittest.TestCase):
         self.assertIn("Docker", updated["text"])
         after = self.act("extensionDraft", ROW)
         self.assertIn("Docker", after["text"])
-        self.assertGreater(
-            after["analysis"]["after"]["score"], draft["analysis"]["after"]["score"]
-        )
+        self.assertEqual(after["text"], draft["text"])
+        self.assertNotIn("Docker", after["autoSkills"])
+        self.assertEqual(updated["text"].count("Docker"), 1)
         self.assertEqual(self.act("state", {})["expertise"], ["Docker"])
 
     def test_snapshot_changed_listing_and_archive(self):
@@ -126,7 +126,7 @@ class ReviewBranch(unittest.TestCase):
                     self.s, db, dict(minimumBase=0, goal=1, strategy=strategy), plan
                 )
             draft, _, _ = optimizer.prepare(self.job, plan, packet, [], preview=True)
-            self.assertNotIn("Docker", draft["text"])
+            self.assertIn("Docker", draft["text"])
             self.assertNotIn("Azure", " ".join(skill_tail.split(draft["text"])[2]))
 
     def test_scoped_owner_override(self):

@@ -22,7 +22,8 @@ with TemporaryDirectory() as folder:
         text=True,
     )
     origin = None
-    first = subprocess.Popen([sys.executable, "-c", script], **kwargs)
+    python = os.getenv("JOBHACK_PYTHON", sys.executable)
+    first = subprocess.Popen([python, "-c", script], **kwargs)
     try:
         events = Queue()
 
@@ -33,7 +34,7 @@ with TemporaryDirectory() as folder:
         Thread(target=reader, daemon=True).start()
         origin = events.get(timeout=15)
         assert origin.startswith("http://localhost:")
-        second = subprocess.run([sys.executable, "-c", script], timeout=10, **kwargs)
+        second = subprocess.run([python, "-c", script], timeout=10, **kwargs)
         assert second.returncode == 0 and not second.stdout
         assert events.get(timeout=10) == origin
         assert (Path(folder) / "JobHackPreview021" / "jobpilot.sqlite3").is_file()

@@ -1,4 +1,4 @@
-# JobHack · 0.21.0 preview
+# JobHack · 0.21.1 preview
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,11 +8,11 @@ Find jobs, tailor a resume for a role or a single posting, and review introducti
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## Preview 0.21.0
+## Preview 0.21.1
 
 This is a parallel test branch. Keep your regular installation, profile and browser extension. Run the preview from its own folder. It has a different Windows task, shortcut and local data directory. It starts without email authorization. The public beta remains on the main branch.
 
-- Choose **Adjust skills** for a targeted list or **Reorganize resume** to revise the professional sections. Confirm missing skills in the editor. You can declare skills without a work example. A posting alone cannot confirm a candidate’s experience.
+- Choose **Adjust skills** for a targeted list or **Reorganize resume** to revise the professional sections. Both modes append recognized requirements and preferences to Skills. Review the generated list for accuracy before sharing. Only confirm skills that belong in your profile.
 - Compare the source with the result and check the live PDF. Use browser Back to return to the job and resume unfinished edits in this tab. Save a version before closing the browser.
 - Search and Fill share one selection policy. **Best · any language** can favor a different language. **Best · listing language** limits the comparison to a matching language when recognized.
 - Application portals require a manual submission. Review the local queue, approved email destinations, saved sources and current schedule. Confirmations made later do not change the saved authorization.
@@ -32,7 +32,7 @@ See [verification and limitations](CHECKS.md) before using the preview. The scre
 
 **Find a pattern.** Interview recommendations use roles recorded in your own interview history. Open **My jobs → Company map** to explore companies grouped by listing count and filter by location, work model or role. The diagram is a company network. Each monthly specialization can earn a profile frame after reaching the selected goal on at least two different days. **Preferences** offers lightweight, balanced and full-effects presets.
 
-## JobHack Fill 0.21.0 Preview
+## JobHack Fill 0.21.1 Preview
 
 ![JobHack Fill](extension/icons/icon-48.png) [Browser setup](#optional-browser-assistant)
 
@@ -40,7 +40,7 @@ See [verification and limitations](CHECKS.md) before using the preview. The scre
 2. On an HTTPS posting choose **Show affinity on listing**. Review possible duplicates and public recruiting contacts in the panel. Only the score badge is shown on the page. A site can observe that an element has been added.
 3. **Download tailored PDF** requests a file from the paired tab. Check the browser’s download list to confirm it was saved. **Download again** reuses the same version while the listing, source and session are unchanged.
 4. Scan a form and review each answer. Remembered answers are scoped by site or form and expire after a selected period. A saved answer still needs your approval before filling. Delete it under **My answers**.
-5. **Open JobHack** returns to the paired tab. For a cold start, first choose **Preferences → Enable extension shortcut** in the Windows build. This optional per-user `jobhack-preview://` handler launches the current executable and ignores URI data. Browsers may ask before opening it. Remove the shortcut in Preferences before moving the executable, or update it from the new build.
+5. **Open JobHack** returns to the paired tab. For a cold start, first choose **Preferences → Enable extension shortcut** in the Windows build. Packagers may also run `JobHack.exe --enable-fill-launcher` with the user's consent. This optional per-user `jobhack-preview://` handler launches the current executable and ignores URI data. Browsers may ask before opening it. Remove the shortcut in Preferences before moving the executable, or update it from the new build.
 
 The extension requests the [side panel permission](https://developer.chrome.com/docs/extensions/reference/api/sidePanel), [temporary tab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It requires no persistent host access.
 
@@ -72,9 +72,11 @@ The extension requests the [side panel permission](https://developer.chrome.com/
 
 ## Tailoring and PDFs
 
-Choose **Adjust skills** to add relevant confirmed skills or **Reorganize resume** for broader changes. Profile declarations remain available between jobs.
+Choose **Adjust skills** to merge recognized posting skills into the final Skills section, or **Reorganize resume** for broader changes and the same skills pass. The list has no 12-item limit. Profile declarations remain available between jobs.
 
-JobHack checks negative statements and shows unresolved skills outside the PDF. Only confirm a skill if it applies to you. The delivery check compares recognized additions against saved, authorized material. Always review your PDF.
+The editor and Fill downloads include recognized required and preferred skills, even when your source does not name them. The parser skips explicit contradictions, benefits and credentials. It can miss ambiguous names or mistake prose for a skill. Remove anything inaccurate before you share the PDF. The editor measures the visible text. The inventory excludes unconfirmed posting terms from evidence for future jobs.
+
+Autopilot previews include the same additions on tailored plans. Existing email authorizations do not expand. If a draft contains unconfirmed terms, delivery waits for review unless you explicitly enable **Allow email delivery with skills added from the listing only** and save the plan. This does not waive delivery filters, proof requirements or portal review. Keeping that option off is recommended if you need to verify unfamiliar terms.
 
 The live preview, audit, version history and downloads support multiple A4 pages. A small suggestion appears below the preview when there is more than one page. Scroll to check the breaks, or keep typing to see the new layout. The preview updates as edits settle.
 
@@ -229,7 +231,7 @@ Use **Equipped PDF** inside the job to download a chosen version. Equipping a do
 
 The separate extension ZIP can also be extracted anywhere you keep the folder. Choose the folder containing manifest.json. If upgrading an unpacked extension, replace its files and reload it in the browser extensions manager. Reconnect the app tab. The paired shortcuts work in the same browser profile. **Open JobHack** focuses the current app. **Autopilot** shows whether sending is enabled in the plan and opens its controls. Edit rules, simulate or approve delivery in the app itself. On an HTTPS job page, highlight up to 50,000 characters and choose **Clip selected listing**. Check the page title and company and verify the link before analysis. The selection shortcut strips query parameters and fragments. Full import keeps a short list of public job ID parameters. Verify the public link on sites that use other parameters. The first 50,000 characters fit the local editor. Longer imports show a warning.
 
-**Disconnect** drops the shortcut. Pair again after closing or reloading the app. The extension stores a tab ID, local origin and temporary page identifier. It does not store the launch token. The extension uses [temporary access to the current tab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It recognizes common Portuguese and English labels for basic contact details, state, area, school, profile links and a professional summary in visible, empty text fields. Embedded frames, unusual controls, file attachments, declarations and submission remain manual.
+**Disconnect** clears the pairing. After a one-time connection, reloading the local app or launching it again in the same browser profile reconnects Fill. The desktop stores a separate random pairing key and the extension ID outside portable backups. Fill keeps the key in browser storage and uses a local [Chrome message channel](https://developer.chrome.com/docs/extensions/develop/concepts/messaging) restricted to loopback pages. It does not store the desktop launch token or request permanent website access. The extension uses [temporary access to the current tab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting. It recognizes common Portuguese and English labels for basic contact details, state, area, school, profile links and a professional summary in visible, empty text fields. Embedded frames, unusual controls, file attachments, declarations and submission remain manual.
 
 ## Find game jobs
 
@@ -287,7 +289,7 @@ The plan captures the main resume, up to 100 explicitly selected revisions, the 
 
 With optimization off, **Use the final PDF and its evidence for screening** is optional and takes precedence over both older attachment options. Saving the plan captures the source revision, confirmed equipped entries and style. Later changes to your equipment only affect the plan when you save it again. The pilot keeps the role, location, salary, source, email and domain rules. It applies the minimum match and plan thresholds to the tailored document, requires two distinct matches and at least one with supporting context, and verifies the text of every page. Review a simulation and the attachment preview before authorizing delivery.
 
-With both screening options off, **Add the posting’s skills to the original PDF** keeps the saved text and appends supported requested skills. Clear this option and leave tailoring off to keep the original list. Existing delivery authorizations keep their original attachment settings. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
+With both screening options off, **Add the posting’s skills to the original PDF** keeps the saved text and appends the recognized posting skills. Clear this option and leave tailoring off to keep the original list. Existing delivery authorizations keep their original attachment settings. A manual draft never silently changes a scheduled application. An email attempt archives the exact attachment before transmission. Verify uncertain deliveries in your sent mail before taking any action. The app does not automatically retry them.
 
 Automatic applications require separate authorization and a clear instruction to send a resume by email to one allowed domain. Forms and special instructions require manual review. Inspect the preview before authorizing. Enabling **Tailor a PDF for each application** takes priority over bullet reordering. Saving a resume or connecting sources pauses automatic applications until you authorize them again. An accepted SMTP request does not prove receipt or review.
 

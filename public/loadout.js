@@ -106,8 +106,10 @@ function comparisons(j) {
   const keys = market.map(([k]) => k),
     total = market.reduce((v, [, w]) => v + w, 0),
     base = cards.find((c) => !c.num);
-  const evidence = (c, k) =>
-    Math.max(...k.split(" / ").map((t) => c?.quality[t] || 0));
+  const evidence = (c, k) => {
+    const quality = c?.job === j.id && c?.postingQuality ? c.postingQuality : c?.quality;
+    return Math.max(...k.split(" / ").map((t) => quality?.[t] || 0));
+  };
   const score = (c) =>
     roundedCoverage(
       market.reduce((v, [k, w]) => v + w * evidence(c, k), 0),

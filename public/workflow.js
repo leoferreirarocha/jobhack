@@ -57,8 +57,8 @@ function duplicateComparison(j) {
 function cvReview(d) {
   const labels = d.reviewSkills || [];
   if (!labels.length) return "";
-  return `<details class="inlineReview"><summary>${L("Left out of the PDF", "Fora do PDF")} · ${labels.length}</summary>
- <p>${L("Confirm only skills you have. They will be added to this draft and your local profile. Existing pilot approvals stay unchanged.", "Confirme apenas o que você conhece. Isso atualiza o rascunho e o perfil local. Autorizações do Piloto ficam inalteradas.")}</p>
+  return `<details class="inlineReview"><summary>${L("In the PDF · review before sending", "No PDF · revise antes de enviar")} · ${labels.length}</summary>
+ <p>${L("These skills came from the listing. Remove any that do not apply in the editor. Confirm only the ones you want to keep in your local profile.", "Estas habilidades vieram da vaga. Remova no editor as que não se aplicam. Confirme apenas as que deseja guardar no perfil local.")}</p>
  <div class="chips">${labels.map((s, i) => `<label><input type="checkbox" data-skill="${i}"> ${esc(s)}</label>`).join("")}</div>
  <button id="confirmSkills" type="button">${L("Confirm selected skills", "Confirmar selecionadas")}</button></details>`;
 }
@@ -94,6 +94,8 @@ function setupEditor(d) {
         state.expertise = updated.profile;
         if (!field.isConnected) return;
         field.value = updated.text;
+        d.autoSkills = (d.autoSkills || []).filter((k) => !names.includes(k));
+        field.dataset.autoSkills = JSON.stringify(d.autoSkills);
         if (d.analysis?.trace)
           d.analysis.trace.postingSkills = (
             d.analysis.trace.postingSkills || []
@@ -104,7 +106,12 @@ function setupEditor(d) {
         if (!count) button.closest("details").remove();
         else
           button.closest("details").querySelector("summary").textContent =
-            L("Left out of the PDF", "Fora do PDF") + " · " + count;
+            L(
+              "In the PDF · review before sending",
+              "No PDF · revise antes de enviar",
+            ) +
+            " · " +
+            count;
         toast(
           L(
             "Skills confirmed. Save the revised version.",

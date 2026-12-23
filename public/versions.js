@@ -287,7 +287,12 @@ async function historyPanel(id = "", before = null) {
 async function restore(num) {
   const v = await api("version", { num, editCopy: true });
   editorDraft(
-    { text: v.body, style: v.style, autoSkills: v.autoSkills },
+    {
+      text: v.body,
+      style: v.style,
+      autoSkills: v.autoSkills,
+      reviewSkills: v.autoSkills,
+    },
     v.job,
     v.title,
     `<small>${esc(v.company)} · ${v.postingSnapshot ? `<details><summary>${L("Original posting", "Vaga na criação")}</summary><p class="pre">${esc(v.postingSnapshot.text)}</p></details>` : ""}${L("Editing a copy of", "Editando cópia de")} #${v.num}${removeDoc(v.num)}</small>`,
