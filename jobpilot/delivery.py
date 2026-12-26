@@ -45,6 +45,17 @@ def protect(value, decrypt=False):
         windll.kernel32.LocalFree(c_void_p(result.ptr))
 
 
+def powershell(*args, **values):
+    """Windows PowerShell 5. Modules of a newer PowerShell, inherited from the terminal
+    that opened the app, would break its own commands."""
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    return subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", *args],
+        env=env | values, capture_output=True, text=True, timeout=60,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
 def windows_task(name, flag="", when=(), time=""):
     """Create or replace one task of the current user. No cadence removes it."""
     if os.name != "nt":

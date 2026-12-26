@@ -15,6 +15,7 @@ from threading import Lock, Thread
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from . import delivery
 from .version import VERSION, parts
 
 LATEST = "https://api.github.com/repos/leoferreirarocha/jobhack/releases/latest"
@@ -127,12 +128,8 @@ def verified(path, found):
 
 def signer(path):
     """Publisher of a valid Windows signature, or "" for an unsigned file."""
-    script = "$s=Get-AuthenticodeSignature -LiteralPath $env:JOBHACK_FILE; if($s.Status -eq 'Valid'){$s.SignerCertificate.Subject}elseif($s.Status -ne 'NotSigned'){'invalid'}"
-    done = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-        env=os.environ | dict(JOBHACK_FILE=str(path)), capture_output=True, text=True, timeout=60,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    script = "$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath $env:JOBHACK_FILE; if($s.Status -eq 'Valid'){$s.SignerCertificate.Subject}elseif($s.Status -ne 'NotSigned'){'invalid'}"
+    done = delivery.powershell("-Command", script, JOBHACK_FILE=str(path))
     if done.returncode:
         raise ValueError("Windows could not check the signature of the update.")
     return done.stdout.strip()

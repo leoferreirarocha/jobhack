@@ -14,7 +14,7 @@ if os.name != "nt" or os.getenv("JOBHACK_CLEAN_WINDOWS") != "1":
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from jobpilot import delivery, launcher, updates  # noqa: E402
+from jobpilot import daily, delivery, launcher, updates  # noqa: E402
 
 LOCAL = Path(os.environ["LOCALAPPDATA"])
 APP, DATA = LOCAL / "Programs" / "JobHack", LOCAL / "JobHackPreview021"
@@ -75,6 +75,10 @@ launcher.startup(True)
 del sys.frozen
 print("ok startup entry and link", flush=True)
 
+# Windows accepts the notification under the name of the app.
+assert daily.toast("JobHack", ["1 enviada, 0 pendências <&>", "ação"]), "The notification was refused"
+print("ok notification", flush=True)
+
 subprocess.run([str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=180)
 exe = APP / "JobHack.exe"
 assert exe.is_file() and (APP / "unins000.exe").is_file()
@@ -84,6 +88,9 @@ print("ok silent installation", flush=True)
 subprocess.Popen([str(exe), "--background"])
 wait("the installed app answers", page, 120)
 assert (DATA / "jobpilot.sqlite3").is_file()
+# The daily run ends by itself while the app is open.
+assert subprocess.run([str(exe), "--daily"], timeout=90).returncode == 0
+print("ok daily run", flush=True)
 
 print("signature:", updates.signer(exe) or "none", "/", updates.signer(SETUP) or "none", flush=True)
 updates.publisher(SETUP, exe)

@@ -253,11 +253,12 @@ function salaryFields(s) {
 }
 const pick = (box) =>
   Object.fromEntries([...box.querySelectorAll("[data-key]")].map((el) => [el.dataset.key, el.value.trim()]));
-async function saveSetup(form) {
+// Only what the person changed, for the fields shown in the form.
+function collectSetup(form, specs) {
   const f = new FormData(form),
     fields = {};
   const old = SETUP.data.values;
-  for (const spec of SETUP.data.fields.filter((x) => x.category === SETUP.tab)) {
+  for (const spec of specs) {
     if (spec.kind === "list") {
       const box = $("#list-" + spec.key);
       const rows = [...box.querySelectorAll(".setupRow")].map((el) => {
@@ -297,6 +298,10 @@ async function saveSetup(form) {
     if (state !== (was?.state || "known") || value !== before.trim())
       fields[spec.key] = state === "known" ? { value } : { state };
   }
+  return fields;
+}
+async function saveSetup(form) {
+  const fields = collectSetup(form, SETUP.data.fields.filter((x) => x.category === SETUP.tab));
   const r = await api("applySaveProfile", { fields });
   await mountSetup(false);
   toast(
@@ -339,12 +344,13 @@ function rulesPane() {
   return `<form id="rulesForm" class="panel stack"><div class="heading"><h2>${L("Answer rules", "Regras de resposta")}</h2>${badge(p.authorized ? L("Authorized on ", "Autorizadas em ") + stamp(p.authorized) : L("Not authorized", "Não autorizadas"), p.authorized ? "good" : "warm")}</div>
  <p>${L("Nothing is answered or sent until you authorize these rules. They stay valid until you change or revoke them.", "Nada é respondido ou enviado antes da sua autorização. As regras valem até você alterar ou revogar.")}</p>
  <div class="modeCards" role="radiogroup" aria-label="${L("Autonomy", "Autonomia")}">${Object.entries(modes).map(([k, [name, text]]) => `<label><input type="radio" name="mode" value="${k}" ${p.mode === k ? "checked" : ""}> ${name}<p>${text}</p></label>`).join("")}</div>
- <fieldset><legend>${L("What JobHack may answer alone", "O que o JobHack pode responder sozinho")}</legend>${Object.entries(answerCategories).map(([k, v]) => check("cat:" + k, two(v), p.categories[k] === "auto")).join("")}</fieldset>
  <fieldset class="stack"><legend>${L("When a job asks for a minimum time of experience", "Quando a vaga pede um tempo mínimo de experiência")}</legend>${Object.entries(minimumNames).map(([k, v]) => `<label class="check"><input type="radio" name="minimum" value="${k}" ${p.minimum === k ? "checked" : ""}>${esc(two(v))}</label>`).join("")}
  <div class="info">${L("With the last two options, a form can state more experience than your resume shows. You are responsible for that statement and an employer may verify it. These answers are marked “not from your history” in every receipt.", "Nas duas últimas opções, o formulário pode declarar mais experiência do que o seu currículo mostra. A declaração é sua, e a empresa pode verificar. Essas respostas aparecem como “não vem do seu histórico” em cada comprovante.")}</div></fieldset>
+ <details ${view === "guide" ? "" : "open"}><summary>${L("Details of the rules", "Detalhes das regras")}</summary><div class="stack">
+ <fieldset><legend>${L("What JobHack may answer alone", "O que o JobHack pode responder sozinho")}</legend>${Object.entries(answerCategories).map(([k, v]) => check("cat:" + k, two(v), p.categories[k] === "auto")).join("")}</fieldset>
  <fieldset class="stack"><legend>${L("Defaults", "Padrões")}</legend>${check("fallback", L("Skill in my profile without a duration: use the years below", "Competência no perfil sem duração: usar os anos abaixo"), p.fallback)}<div class="grid">${Object.entries({ any: ["Experience in general", "Experiência em geral"], professional: ["Professional experience", "Experiência profissional"], practical: ["Practical use", "Uso prático"], academic: ["Academic use", "Uso acadêmico"], knowledge: ["Knowledge", "Conhecimento"] }).map(([k, v]) => `<label>${esc(two(v))}<input name="y:${k}" inputmode="decimal" value="${esc(p.years[k])}"></label>`).join("")}</div>
  ${check("absentZero", L("Skill not found anywhere: answer 0 or No", "Competência não encontrada: responder 0 ou Não"), p.absentZero)}${check("openQuestions", L("Write answers to new open questions", "Escrever respostas para perguntas abertas novas"), p.openQuestions)}${check("optionalBlank", L("Leave optional fields blank instead of asking me", "Deixar campos opcionais em branco em vez de me perguntar"), p.optionalBlank)}</fieldset>
- <section class="stack"><h3>${L("Exceptions", "Exceções")}</h3><div id="ruleRows" class="stack">${p.rules.map(ruleRow).join("")}</div><div class="actions">${btn("ap-rule", L("Add exception", "Adicionar exceção"), "plus")}</div></section>
+ <section class="stack"><h3>${L("Exceptions", "Exceções")}</h3><div id="ruleRows" class="stack">${p.rules.map(ruleRow).join("")}</div><div class="actions">${btn("ap-rule", L("Add exception", "Adicionar exceção"), "plus")}</div></section></div></details>
  <div class="actions"><button class="primary" name="go" value="authorize">${p.authorized ? L("Save rules", "Salvar regras") : L("Authorize these rules", "Autorizar estas regras")}</button>${p.authorized ? btn("ap-revoke", L("Revoke authorization", "Revogar autorização"), "x", "danger") : ""}</div>
  <details><summary>${L("Changes to your rules", "Alterações das suas regras")}</summary><ul class="acFeed">${SETUP.data.policyLog.slice().reverse().map((x) => `<li><time>${stamp(x.at)}</time><span>${esc(modes[x.mode][0])}</span>${badge(x.authorized ? L("Authorized", "Autorizadas") : L("Revoked", "Revogadas"))}</li>`).join("")}</ul></details></form>`;
 }
@@ -387,6 +393,7 @@ async function saveRules(form) {
   }
   await api("applyPolicy", data);
   await mountSetup(false);
+  if ($("#guideRoot")) await mountGuide("pilot");
   toast(L("Rules saved.", "Regras salvas."));
 }
 

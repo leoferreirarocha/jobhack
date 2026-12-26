@@ -358,3 +358,28 @@ body.quiet.focusMode .scene:before {
     font-size: 13px;
   }
 }
+/* The first jobs stay on the first screen. */
+body[data-view="explore"] .subnav {
+  margin-top: 2px;
+}
+body[data-view="explore"] .subnav button {
+  min-height: 34px;
+  padding-block: 6px;
+}
+@media (max-width: 400px) {
+  .mast {
+    padding-top: 4px;
+    row-gap: 0;
+  }
+  body[data-view="explore"] #nav button {
+    min-height: 34px;
+    padding-block: 6px;
+  }
+  body[data-view="explore"] .subnav {
+    margin-top: 0;
+  }
+  body[data-view="explore"] .subnav button {
+    min-height: 32px;
+    padding-block: 5px;
+  }
+}

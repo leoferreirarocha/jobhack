@@ -2,7 +2,6 @@
 The same run reads the mailbox and looks at the portals, when those are on."""
 
 import base64
-import os
 import re
 import subprocess
 import sys
@@ -91,10 +90,9 @@ def toast(title, lines):
     body = "".join(f"<text>{escape(line[:200])}</text>" for line in (title, *lines[:2]))
     xml = f"<toast{opens}><visual><binding template=\"ToastGeneric\">{body}</binding></visual></toast>"
     try:
-        return not subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(SCRIPT.encode("utf-16-le")).decode()],
-            env=os.environ | dict(JOBHACK_TOAST=base64.b64encode(xml.encode()).decode(), JOBHACK_ID=NAME),
-            capture_output=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        return not delivery.powershell(
+            "-EncodedCommand", base64.b64encode(SCRIPT.encode("utf-16-le")).decode(),
+            JOBHACK_TOAST=base64.b64encode(xml.encode()).decode(), JOBHACK_ID=NAME,
         ).returncode
     except (OSError, subprocess.SubprocessError):
         return False

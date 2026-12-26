@@ -391,3 +391,72 @@
   margin-top: 18px;
   gap: 28px;
 }
+.guideSteps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.guideSteps button {
+  width: 100%;
+  justify-content: start;
+  gap: 10px;
+  background: none;
+  border: 0;
+  border-top: 3px solid var(--line);
+  border-radius: 0;
+  padding: 12px 2px;
+  color: var(--sub);
+}
+.guideSteps .done button {
+  border-color: var(--mint);
+}
+.guideSteps button[aria-current] {
+  border-color: var(--pink);
+  color: var(--ink);
+}
+.guideFile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 22px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.guideFile:focus-within,
+.guideFile:hover {
+  border-color: var(--pink);
+}
+.guideFile input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.guide #salaryBox :is(fieldset, h3, #salaryRules, .actions) {
+  display: none;
+}
+body[data-view="guide"] #syncLine {
+  visibility: hidden;
+}
+@media (max-width: 560px) {
+  .guideSteps button {
+    flex-direction: column;
+    gap: 2px;
+    align-items: start;
+    font-size: 13px;
+  }
+}
+@media (max-width: 340px) {
+  body.compactHome #heroSync #sync {
+    min-height: 34px;
+    white-space: nowrap;
+  }
+  body.compactHome #heroSync #sync i,
+  body.compactHome .moreTools summary i:first-child {
+    display: none;
+  }
+}

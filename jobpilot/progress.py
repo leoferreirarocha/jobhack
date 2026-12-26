@@ -58,6 +58,7 @@ def options(raw):
         "performance": raw.get("performance")
         if raw.get("performance") in {"lite", "mid", "full"}
         else "full",
+        "guide": raw.get("guide") is not False,
         "game": raw.get("game") is not False,
         "gear": raw.get("gear") if raw.get("gear") in GEAR else "base",
         "style": preferences(raw.get("style")),

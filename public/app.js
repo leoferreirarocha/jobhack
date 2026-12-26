@@ -224,7 +224,7 @@ async function sync(mode = "sync") {
   }
 }
 function render() {
-  const selected = navigation().find((n) => n[0] === view);
+  const selected = view === "guide" ? ["guide", L("Get started", "Primeiros passos")] : navigation().find((n) => n[0] === view);
   $("#title").textContent = selected[1];
   document.title = "JobHack • " + selected[1];
   navBar();
@@ -240,6 +240,7 @@ function render() {
     reports,
     sources,
     privacy,
+    guide,
   }[view]();
   document.body.classList.toggle("compactHome", !!state.resume);
   if (view === "explore") $("#heroSync").append($("#syncLine"));
@@ -255,6 +256,7 @@ function render() {
     mountCenter();
   }
   if (view === "setup") mountSetup().catch(fail);
+  if (view === "guide") mountGuide().catch(fail);
   afterRender();
   workflowMount();
   mountScroll();
@@ -696,6 +698,7 @@ async function handle(action, id) {
   if (action.startsWith("opt-")) return optAction(action.slice(4), id);
   if (action.startsWith("quest-")) return questAction(action.slice(6), id);
   if (action.startsWith("ac-")) return centerAction(action.slice(3), id);
+  if (action.startsWith("guide-")) return guideAction(action.slice(6), id);
   if (action.startsWith("watch-")) return watchAction(action.slice(6), id);
   if (action.startsWith("update-")) return updateAction(action.slice(7));
   if (action.startsWith("ap-")) return setupAction(action.slice(3), id);
@@ -1136,6 +1139,7 @@ document.addEventListener("submit", async (e) => {
   try {
     if (["campaign", "acSearch", "acBankSearch", "acBank", "acSignin", "acReview"].includes(form.id))
       return await centerSubmit(form, data);
+    if (["guideResume", "guideProfile", "guidePilot"].includes(form.id)) return await guideSubmit(form);
     if (["watchDaily", "watchMail"].includes(form.id)) return await watchSubmit(form);
     if (["setupForm", "rulesForm", "askForm", "apiForm"].includes(form.id))
       return await setupSubmit(form, data);
@@ -1255,6 +1259,8 @@ async function start() {
       i.style.setProperty("--icon", "url(/icons/" + i.dataset.icon + ".svg)"),
     );
   await load();
+  // Someone new starts by the guide. It can be left and opened again in Applications.
+  if (!state.resume && state.settings.guide && !tracked.items.length && !cards.some((c) => c.num)) view = "guide";
   render();
   connectAssistant();
   restoreImportQueue();
@@ -1262,7 +1268,10 @@ async function start() {
   startWatch().catch(() => {});
   setInterval(() => api("ping").catch(() => {}), 60000);
   // Another window or the schedule may be searching already: the app opens anyway.
-  if (state.boards.length && !state.reports.length) await sync().catch(fail);
+  if (state.boards.length && !state.reports.length) {
+    await sync().catch(fail);
+    if (view === "guide") guideCount();
+  }
 }
 start().catch((err) => {
   content.innerHTML = empty(t("Could not open JobHack"), err.message);

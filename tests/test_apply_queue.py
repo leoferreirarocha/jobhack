@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from jobpilot import delivery, launcher, vault
-from jobpilot.apply import adapters, bank, browser, center, documents, engine, policy, profile, queue, report, store
+from jobpilot.apply import adapters, browser, center, engine, policy, profile, queue, report, store
 from jobpilot.matching import analyze
 from jobpilot.service import Service
 from jobpilot.sources import listing

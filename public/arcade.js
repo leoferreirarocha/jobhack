@@ -145,11 +145,11 @@ function glyph(name) {
 function navBar() {
   const list = places(),
     here = list.findIndex(([, views]) => views.some((v) => v[0] === view)),
-    tabs = list[here][1];
+    tabs = list[here]?.[1] || [];
   $("#nav").innerHTML = list
     .map(([name, views], i) => btn("nav", name + (views[0][0] === "auto" && state.pending ? " · " + state.pending : ""), "", i === here ? "active" : "", views[0][0]))
     .join("");
-  $("#nav .active").setAttribute("aria-current", "page");
+  $("#nav .active")?.setAttribute("aria-current", "page");
   $("#subnav").hidden = tabs.length < 2;
   $("#subnav").innerHTML = tabs.map(([k, name, short]) => btn("nav", short || name, "", k === view ? "active" : "", k)).join("");
   $("#subnav .active")?.setAttribute("aria-current", "page");
