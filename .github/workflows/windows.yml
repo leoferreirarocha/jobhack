@@ -1,0 +1,29 @@
+name: Windows
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      # Tests, then JobHack.exe and the extension.
+      - run: ./build.ps1
+        shell: pwsh
+      - run: python tests/check_instance.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JobHack
+          path: dist
