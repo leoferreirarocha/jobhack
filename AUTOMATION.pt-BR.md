@@ -9,7 +9,7 @@ Avaliação técnica do código anterior, decisões tomadas, uso, limites e o qu
 | Formulários do Greenhouse, Lever, Ashby, Workable, Gupy e um site próprio | Testados com páginas fictícias locais. **Nenhum portal real foi acessado.** |
 | Anexo do currículo pela extensão | Testado no Chromium com formulário fictício |
 | Campanha de 4.200 vagas, com queda no meio | Testada com portal simulado: nenhuma candidatura repetida |
-| Windows: executável, DPAPI, agenda, início com o Windows, instalador e atualização | WINDOWSSTATUS |
+| Windows: executável, DPAPI, agenda, início com o Windows, instalador e atualização | Testados num Windows limpo do GitHub: testes do motor, agenda, início com o Windows, instalação e abertura. Atualização, aviso diário e remoção: **ainda sem resultado** |
 | Leitura do e-mail | Testada com caixa postal simulada. **Nenhuma caixa real foi lida** |
 | Teste dos portais | Testado com páginas fictícias locais, inclusive com um formulário alterado |
 | APIs oficiais (Greenhouse, Ashby, Workable) | Testadas com servidor simulado. Exigem chave emitida pela empresa |
