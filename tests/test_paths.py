@@ -162,17 +162,17 @@ class CareerTests(unittest.TestCase):
             save(id=person["id"], card=person | dict(name="Sam"))["items"][0]["name"],
             "Sam",
         )
-        card = dict(
-            kind="gig",
-            name="Design",
-            company="Demo",
-            url="https://example.org",
-            text="A poster",
-        )
-        imported = self.s.action("toolkit", dict(op="import", hero="", cards=[card]))
-        self.assertEqual(len(imported["items"]), 2)
+        card = dict(kind="project", name="Design", url="https://example.org")
+        self.assertEqual(len(save(card=card)["items"]), 2)
         with self.assertRaises(ValueError):
             self.s.action("toolkit", dict(op="import", hero="", cards=[person]))
+        # Records of the retired freelance board stay stored and out of the way.
+        with self.s.connection() as db:
+            old = self.s.get(db, "workbench") + [card | dict(kind="gig", id="0" * 32)]
+            self.s.put(db, "workbench", old)
+        self.assertEqual(len(self.s.action("state", {})["tools"]["items"]), 2)
+        with self.assertRaises(ValueError):
+            save(card=card | dict(kind="gig"))
         with self.assertRaises(ValueError):
             save(card=card | dict(url="javascript:void(0)"))
         with self.assertRaises(ValueError):

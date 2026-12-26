@@ -470,11 +470,7 @@ with s.connection() as db:
         snap("city2")
         action("close")
         action("assistant")
-        page.wait_for_selector("#transferFields")
-        assert (
-            page.locator("#transferFields input[name=full]").input_value()
-            == "Alex Example"
-        )
+        page.wait_for_selector("#fillFolder")
         action("close")
         print(
             "Deck, skill tree, city growth, interview boss and weekly checks passed",
@@ -538,8 +534,8 @@ with s.connection() as db:
         print(page.locator("#prospects").inner_text()[:180])
         nav("auto")
         click("#routines > summary")
-        assert page.locator("#plan [name=skillsOnly]").is_checked()
-        page.check("#plan [name=optimizer]")
+        assert page.locator("#plan [name=optimizer]").count() == 2
+        page.check("#plan [name=optimizer][value=on]")
         assert page.locator("#plan [name=strategy]").input_value() == "skills"
         assert page.input_value("#plan [name=minimumBase]") == "30"
         assert page.input_value("#plan [name=goal]") == "50"
@@ -791,46 +787,21 @@ with s.connection() as db:
         page.wait_for_selector(".logRow:has-text('Sample first contact')")
         action("close")
         action("tool-hub")
-        action("tool-gig")
-        action("tool-edit")
-        page.fill("#toolForm [name=name]", "Sample illustration")
-        page.fill("#toolForm [name=company]", "Example")
-        page.fill("#toolForm [name=url]", "https://example.org/gig")
-        page.fill("#toolForm [name=text]", "Design a poster")
-        action("tool-save")
-        page.wait_for_selector(".record:has-text('Sample illustration')")
-        click(".medalBook summary")
-        with page.expect_download() as download:
-            action("tool-export")
-        import json
-
-        shared = json.loads(download.value.path().read_bytes())
-        assert len(shared) == 1 and "id" not in shared[0] and "hero" not in shared[0]
-        action("close")
-        action("tool-hub")
+        assert not page.locator("[data-action=tool-gig]").count()
         action("tool-quiz")
-        click(".medalBook summary")
-        rows = [
-            dict(
-                kind="quiz",
+        for i in range(3):
+            action("tool-edit")
+            for key, value in dict(
                 name=f"What comes after {i}?",
-                answer=str(i + 1),
                 variant=f"{i} plus one?",
+                answer=str(i + 1),
                 b=str(i + 2),
                 c=str(i + 3),
                 text="Add one",
-            )
-            for i in range(3)
-        ]
-        page.set_input_files(
-            "#packFile",
-            {
-                "name": "quiz.json",
-                "mimeType": "application/json",
-                "buffer": json.dumps(rows).encode(),
-            },
-        )
-        action("tool-import")
+            ).items():
+                page.fill(f"#toolForm [name={key}]", value)
+            action("tool-save")
+            page.wait_for_selector(f".record:has-text('What comes after {i}?')")
         page.wait_for_selector("[data-action=tool-drill]")
         action("tool-drill")
         page.wait_for_selector(".arena")
@@ -843,7 +814,7 @@ with s.connection() as db:
         assert page.evaluate("session.drill==='logic'")
         action("close")
         assert not errors, errors
-        print("Local packs, studio links, contacts, alerts and duel checks passed")
+        print("Own challenges, studio links, contacts, alerts and duel checks passed")
         action("map-open")
         page.wait_for_selector(".traveler")
         click('dialog [data-action=map-zone][data-id="studio"]')

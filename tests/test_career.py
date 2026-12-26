@@ -62,7 +62,7 @@ class CareerTests(TestCase):
         self.assertTrue(other.action("archivePdf", {"num": rev}).startswith(b"%PDF"))
 
     def test_equipping_is_persistent_and_separate_from_scheduled_search(self):
-        plan = DEFAULT_PLAN | dict(threshold=80, tailored=True)
+        plan = DEFAULT_PLAN | dict(threshold=80)
         with self.s.connection() as db:
             self.s.put(db, "plan", plan)
             self.s.put(db, "subscription", self.profile)

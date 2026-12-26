@@ -18,7 +18,6 @@ KINDS = {
         "url": 800,
         "address": 160,
     },
-    "gig": {"name": 100, "company": 100, "text": 1500, "url": 800, "due": 10},
     "quiz": {
         "name": 300,
         "answer": 260,
@@ -32,7 +31,11 @@ KINDS = {
 
 def view(service, db):
     return dict(
-        items=service.get(db, "workbench", []), read=service.get(db, "alertsRead", 0)
+        # Records of kinds that no longer exist stay in the database, unseen.
+        items=[
+            x for x in service.get(db, "workbench", []) if x.get("kind") in KINDS
+        ],
+        read=service.get(db, "alertsRead", 0),
     )
 
 
@@ -82,8 +85,6 @@ def clean(item, hero):
             raise ValueError(
                 "Provide two scenarios, three distinct answers and an explanation."
             )
-    if kind == "gig" and not (card["text"] and card["url"] and card["company"]):
-        raise ValueError("Enter a description, hiring organization and link.")
     return card
 
 
@@ -190,35 +191,22 @@ def action(service, data):
             contact["due"] = data.get("due", "")
             clean(contact, contact["hero"])
             service.put(db, "workbench", items)
-        elif op in ("save", "delete", "import"):
+        elif op in ("save", "delete"):
             if data.get("hero") != hero:
                 raise ValueError("Reopen this career.")
-            if op == "import":
-                incoming = data.get("cards")
-                if (
-                    not isinstance(incoming, list)
-                    or not 1 <= len(incoming) <= 80
-                    or any(
-                        not isinstance(i, dict) or i.get("kind") not in ("quiz", "gig")
-                        for i in incoming
-                    )
-                ):
-                    raise ValueError("Import 1–80 challenges or opportunities.")
-                items.extend(clean(i, hero) for i in incoming)
-            else:
-                key = data.get("id")
-                found = next((i for i in items if i["id"] == key), None)
-                if key and not found:
-                    raise ValueError("Reopen this item.")
+            key = data.get("id")
+            found = next((i for i in items if i["id"] == key), None)
+            if key and not found:
+                raise ValueError("Reopen this item.")
+            if found:
+                items.remove(found)
+            if op == "save":
+                card = clean(data["card"], found["hero"] if found else hero)
                 if found:
-                    items.remove(found)
-                if op == "save":
-                    card = clean(data["card"], found["hero"] if found else hero)
-                    if found:
-                        card["id"] = found["id"]
-                        if card["kind"] == "person":
-                            card["history"] = found.get("history", [])
-                    items.append(card)
+                    card["id"] = found["id"]
+                    if card["kind"] == "person":
+                        card["history"] = found.get("history", [])
+                items.append(card)
             if len(items) > 350:
                 raise ValueError("Maximum 350 records.")
             service.put(db, "workbench", items)

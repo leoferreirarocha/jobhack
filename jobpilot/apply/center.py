@@ -430,10 +430,7 @@ def document_kind(service, db, url):
     _, row = queued(db, url)
     if row and queue.load(db, row[0])["version"]:
         return ["The one prepared for this job", "O preparado para esta vaga"]
-    plan = service.get(db, "plan", {}) or {}
-    if plan.get("smart") or plan.get("tailored") or plan.get("reorder") or plan.get("skillsOnly"):
-        return ["Tailored by your saved plan", "Adaptado conforme sua rotina salva"]
-    return ["Your saved resume, unchanged", "Seu currículo salvo, sem alterações"]
+    return ["Your resume, tailored to this page", "Seu currículo, adaptado a esta página"]
 
 
 def document(service, db, data):
@@ -445,7 +442,7 @@ def document(service, db, data):
     _, row = queued(db, url)
     task = queue.load(db, row[0]) if row else None
     source = db.execute("SELECT body FROM jobs WHERE id=?", (task["job"],)).fetchone() if task else None
-    opts = queue.options(dict(document="auto"))
+    opts = queue.options(dict(document="adapted"))
     if source:
         job, opts = json.loads(source[0]), queue.campaign(db, task["campaign"])["options"]
     elif str(data.get("text") or "").strip() and str(data.get("company") or "").strip():

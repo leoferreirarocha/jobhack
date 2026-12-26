@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
-import json, os, subprocess, sys
+import json, os, shutil, subprocess, sys
 
 folder = Path(__file__).resolve().parents[1] / "extension"
 assert "host_permissions" not in json.loads((folder / "manifest.json").read_text())
@@ -13,7 +13,13 @@ assert set(json.loads((folder / "manifest.json").read_text())["permissions"]) ==
     "sidePanel",
 }
 with TemporaryDirectory() as temp, sync_playwright() as p:
-    fixture = folder
+    # A copy, because the last step updates its files.
+    fixture = Path(temp) / "extension"
+    shutil.copytree(folder, fixture)
+    # Unpacked extensions reload only with the developer mode the guide asks for.
+    preferences = Path(temp) / "profile" / "Default" / "Preferences"
+    preferences.parent.mkdir(parents=True)
+    preferences.write_text('{"extensions": {"ui": {"developer_mode": true}}}')
     ctx = p.chromium.launch_persistent_context(
         str(Path(temp) / "profile"),
         channel="chromium",
@@ -85,97 +91,14 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
                     path,
                 ) == [int(size), int(size)]
         assert pop.locator("header img").evaluate("el=>el.naturalWidth===64")
-        for k, value in {
-            "full": "Sample Example",
-            "email": "test@example.org",
-            "phone": "555-0000",
-            "github": "https://example.org/demo",
-            "pitch": "Fictional summary",
-            "city": "New city",
-            "region": "Example state",
-            "school": "Example College",
-            "field": "Design",
-            "linkedin": "https://example.org/sample",
-        }.items():
-            pop.fill("#value-" + k, value)
-        pop.click("#save")
-        page.bring_to_front()
-        pop.evaluate("document.querySelector('#scan').click()")
-        pop.wait_for_timeout(250)
-        print(pop.locator("#notice").inner_text())
-        pop.wait_for_selector("#rows input")
-        assert pop.locator("#rows input").count() == 9
-        assert pop.locator("#rows input:checked").count() == 0
-        assert page.input_value("#n") == ""
-        for i in [0, 1, 2, 4, 5, 6, 7, 8]:
-            pop.locator("#rows input").nth(i).check()
-        page.evaluate("document.querySelector('#phone').value='Typed after review'")
-        page.bring_to_front()
-        pop.evaluate("document.querySelector('#fill').click()")
-        pop.wait_for_selector("#notice:has-text('7 / 8')")
-        assert page.input_value("#n") == "Sample Example"
-        assert page.input_value("#em") == "test@example.org"
-        assert page.input_value("#filled") == "Already here"
-        assert page.input_value("#phone") == "Typed after review"
-        assert page.input_value("#bio") == "Fictional summary"
-        assert page.input_value("#gh") == ""
-        assert page.input_value("#region") == "Example state"
-        assert page.input_value("#edu") == "Example College"
-        assert page.input_value("#major") == "Design"
-        assert page.input_value("#urls") == "https://example.org/sample"
-        assert not page.evaluate("!!window.submitted")
-        assert not page.locator("input[type=checkbox]").is_checked()
-        print("Extension fixture passed, no form submitted.")
-        page.evaluate("""() => document.querySelector('form').insertAdjacentHTML('beforeend',
-        '<label>How many years of experience with SQL?<input type="number" id="years"></label><label>What is your salary expectation?<input id="private"></label>')""")
-        page.bring_to_front()
-        pop.evaluate("document.querySelector('#scan').click()")
-        pop.wait_for_selector(".question")
-        assert pop.locator(".question").count() == 1
-        pop.fill(".question input:not([type=checkbox])", "2")
-        pop.click(".question button")
-        assert not page.input_value("#years")
-        pop.reload()
-        page.bring_to_front()
-        pop.evaluate("document.querySelector('#scan').click()")
-        pop.wait_for_selector(".question")
-        assert pop.input_value(".question input:not([type=checkbox])") == "2"
-        assert not pop.locator(".question input[type=checkbox]").is_checked()
-        pop.check(".question input[type=checkbox]")
-        page.bring_to_front()
-        pop.evaluate("document.querySelector('#fill').click()")
-        pop.wait_for_selector("#notice:has-text('1 / 1')")
-        assert page.input_value("#years") == "2" and not page.input_value("#private")
-        print("Remembered answer reviewed, applied and isolated from sensitive fields.")
-        page.evaluate("""() => {
-          history.replaceState({}, "", "/job?currentJobId=9001&ref=ignored");
-          document.querySelector("form").insertAdjacentHTML("beforeend",
-          '<label>Qual sua pretensão salarial?<input id="amount"></label><label>What is your availability?<input id="variable"></label>');
-        }""")
-        def scan_availability():
-            pop.reload()
-            page.bring_to_front()
-            pop.evaluate("document.querySelector('#scan').click()")
-            pop.wait_for_selector(".question:has-text('availability')")
-            assert pop.locator(".question").count() == 1
-            return pop.input_value(".question input:not([type=checkbox])")
-
-        assert scan_availability() == ""
-        pop.fill(".question input:not([type=checkbox])", "weekdays")
-        pop.click(".question button")
-        assert scan_availability() == "weekdays"
-        assert "ignored" not in pop.evaluate("localStorage.remembered")
-        page.evaluate("history.replaceState({}, '', '/job?currentJobId=9002')")
-        assert scan_availability() == ""
-        page.evaluate("history.replaceState({}, '', '/job?currentJobId=9001')")
+        # Copies of the answers kept by earlier versions leave the browser.
         pop.evaluate("""() => {
-          const saved = JSON.parse(localStorage.remembered);
-          for (const x of Object.values(saved)) if (x.variable) x.expires = Date.now() - 1;
-          localStorage.remembered = JSON.stringify(saved);
+          localStorage.answers = JSON.stringify({full: "Sample Example"});
+          localStorage.remembered = "{}";
         }""")
-        assert scan_availability() == ""
-        assert not page.input_value("#variable") and not page.input_value("#amount")
-        print("Variable answers isolated by job ID, expired and never auto-filled.")
+        pop.reload()
+        assert pop.evaluate("localStorage.answers ?? localStorage.remembered ?? ''") == ""
+        assert page.input_value("#n") == "" and not page.evaluate("!!window.submitted")
         # Use the real local server with a disposable database and a separate tab.
         root = folder.parent
         py = os.environ.get("JOBHACK_PYTHON", sys.executable)
@@ -253,18 +176,8 @@ with s.connection() as db:
                 "origin"
             ] == desk.evaluate("location.origin")
             panel.wait_for_selector("#pilot:has-text('Sending off')")
-            press("assistant")
-            desk.wait_for_selector("#transferFields", timeout=4500)
-            press("card")
-            panel.wait_for_selector("#notice:has-text('Card read')")
-            assert panel.input_value("#value-first") == "Robin"
-            assert panel.input_value("#value-last") == "Demo Example"
-            assert panel.input_value("#value-phone") == "+1 555 111 2222"
-            assert "Sample designer" in panel.input_value("#value-pitch")
-            assert (
-                panel.evaluate("JSON.parse(localStorage.answers).full")
-                == "Sample Example"
-            )
+            desk.evaluate("assistantPanel()")
+            desk.wait_for_selector("dialog h2:has-text('Connected')")
             press("pilot")
             panel.wait_for_selector("#notice:has-text('Finish editing')")
             desk.click('dialog [data-action="close"]')
@@ -465,6 +378,28 @@ with s.connection() as db:
             desk.wait_for_selector("html[data-jobhack-desk]")
             assert not panel.evaluate("localStorage.desk")
             print("New desktop port and tab reconnected without host permissions. Disconnect persisted.")
+            # An update writes new files. The extension reads them on the next connection.
+            manifest_file = fixture / "manifest.json"
+            manifest_file.write_text(
+                manifest_file.read_text().replace(manifest["version"], "99.0.0", 1)
+            )
+            press_url = "chrome-extension://" + eid + "/popup.html"
+            grant(desk)
+            press("pair")
+            for _ in range(40):
+                desk.wait_for_timeout(250)
+                try:
+                    fresh = ctx.new_page()
+                    fresh.goto(press_url)
+                    version = fresh.evaluate("chrome.runtime.getManifest().version")
+                    fresh.close()
+                except Exception as err:
+                    print("DBG", str(err)[:200]); continue
+                if version == "99.0.0":
+                    break
+            assert version == "99.0.0", version
+            desk.wait_for_selector("html[data-jobhack-fill='99.0.0']", timeout=15000)
+            print("Updated extension files were picked up without any manual step.")
         finally:
             app.terminate()
             app.wait(timeout=10)

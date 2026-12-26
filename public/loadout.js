@@ -50,7 +50,7 @@ function quickDeck() {
 }
 function deckTools() {
   return `<div class="deckExtras">${btn("lab-kit", L("Equipment", "Equipamento") + " · " + state.kit.filter((i) => i.on).length, "star", "gearJump")}
- ${btn("assistant", L("Form assistant", "Assistente de formulários"), "bolt", "kitAssist")}</div>`;
+ ${btn("assistant", L("Browser extension", "Extensão do navegador"), "bolt", "kitAssist")}</div>`;
 }
 document.addEventListener("change", (e) => {
   if (e.target.id === "docChoice") equipCV(e.target.value).catch(fail);

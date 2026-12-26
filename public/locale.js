@@ -154,7 +154,7 @@ function quickPlan() {
   f.cadence.dispatchEvent(new Event("change", { bubbles: true }));
   f.send.checked = false;
   f.approved.checked = false;
-  f.optimizer.checked = true;
+  f.optimizer.value = "on";
   f.minimumBase.value = 30;
   f.goal.value = 50;
   f.strategy.value = "skills";

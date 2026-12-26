@@ -267,9 +267,7 @@ class OptimizerTests(TestCase):
         with self.s.connection() as db:
             self.s.save_jobs(db, [role])
         for mode in [
-            dict(skillsOnly=True),
-            dict(tailored=True),
-            dict(smart=True),
+            dict(optimizer=True, strategy="skills"),
             dict(optimizer=True, strategy="auto"),
             dict(optimizer=True, strategy="max"),
         ]:
@@ -283,8 +281,32 @@ class OptimizerTests(TestCase):
                 for term in ["Azure", "React", ".NET", "JavaScript"]:
                     self.assertIn(term, skills)
                     self.assertIn(term, output["reviewSkills"])
-        self.call("plan", DEFAULT_PLAN)
+        # The other choice: the original resume, with nothing added.
+        self.call("plan", DEFAULT_PLAN | dict(skillsOnly=True))
         self.assertEqual(self.call("preview", dict(id=role["id"]))["text"], MAIN)
+
+    def test_older_attachment_modes_return_to_the_original_with_sending_off(self):
+        for flag in ("skillsOnly", "tailored", "reorder", "smart"):
+            with self.subTest(flag=flag):
+                with self.s.connection() as db:
+                    self.s.put(
+                        db, "plan", DEFAULT_PLAN | {flag: True, "send": True, "cadence": "daily"}
+                    )
+                    self.s.put(db, "approvedKit", dict(text=MAIN))
+                    self.s.put(db, "attach_v2", False)
+                plan = Service(self.s.folder).state()["plan"]
+                self.assertFalse(plan["send"] or plan["smart"] or plan.get(flag))
+                self.assertEqual(plan["cadence"], "daily")
+                with self.s.connection() as db:
+                    self.assertFalse(self.s.get(db, "approvedKit"))
+        # A plan that already tailored each application keeps its authorization.
+        with self.s.connection() as db:
+            self.s.put(db, "plan", DEFAULT_PLAN | dict(sender="person@example.org"))
+            self.s.put(db, "secret", "mocked")
+        self.call("plan", self.plan)
+        with self.s.connection() as db:
+            self.s.put(db, "attach_v2", False)
+        self.assertTrue(Service(self.s.folder).state()["plan"]["send"])
 
     def test_existing_authorization_does_not_expand_on_upgrade(self):
         role = job("Analyst", "Excel, SQL, .NET, Azure, React", 55)

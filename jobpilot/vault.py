@@ -229,6 +229,13 @@ def validate(state):
             or not all(re.fullmatch("[a-z]+:[012]", m) for m in parts)
         ):
             raise ValueError()
+    if isinstance(kv.get("workbench"), list):
+        # Backups from earlier versions can carry the retired freelance board.
+        kv["workbench"] = [
+            x
+            for x in kv["workbench"]
+            if not isinstance(x, dict) or x.get("kind") != "gig"
+        ]
     for card in kv.get("workbench", []):
         if not isinstance(card, dict) or not re.fullmatch("[0-9a-f]{32}", card["id"]):
             raise ValueError()

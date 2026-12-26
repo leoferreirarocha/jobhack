@@ -40,10 +40,10 @@ from . import (
 )
 from .ranking_cache import Requirements
 from .discovery import evidence
-from .onepage import tailor, TOO_LONG, MISSING, audit, document
+from .onepage import TOO_LONG, MISSING, audit, document
 from .catalog import CATALOG, STARTER, GAME_BOARDS
 from .games import game_search
-from .documents import MAX_TEXT, draft, export_pdf
+from .documents import MAX_TEXT, export_pdf
 from .matching import analyze, find, terms
 from .sources import DEFAULT_BOARDS, listing, read_board
 
@@ -80,8 +80,6 @@ DEFAULT_PLAN = dict(
     host="smtp.gmail.com",
     name="",
     send=False,
-    reorder=False,
-    tailored=False,
     smart=False,
     language="en",
 )
@@ -142,6 +140,30 @@ class Service:
                     (DEFAULT_BOARDS | STARTER).items(),
                 )
                 self.put(db, "ready", True)
+            if not self.get(db, "attach_v2"):
+                self.two_attachments(db)
+                self.put(db, "attach_v2", True)
+
+    def two_attachments(self, db):
+        """Plans attach the original resume or one tailored to each job. The older
+        modes return to the original, with sending off until it is authorized again."""
+        plan = self.get(db, "plan")
+        if not plan:
+            return
+        old = [k for k in ("skillsOnly", "tailored", "reorder", "smart") if plan.get(k)]
+        plan = {
+            k: v for k, v in plan.items() if k not in ("skillsOnly", "tailored", "reorder")
+        }
+        if old and not plan.get("optimizer"):
+            plan |= dict(send=False, smart=False, approvedIds=[])
+            self.put(db, "approvedKit", {})
+            # A campaign that was attaching those PDFs waits for its owner.
+            for row in db.execute(
+                "SELECT id,options FROM apply_campaign WHERE status='running'"
+            ).fetchall():
+                if json.loads(row["options"]).get("document") != "base":
+                    apply.queue.control(db, row["id"], "pause")
+        self.put(db, "plan", plan)
 
     @contextmanager
     def connection(self):
@@ -155,26 +177,6 @@ class Service:
 
     def put(self, db, key, value):
         db.execute("INSERT OR REPLACE INTO kv VALUES(?,?)", (key, encode(value)))
-
-    def attachment(self, resume, job, plan, extra=()):
-        if plan.get("tailored"):
-            lang = plan.get("language", "en")
-            out = tailor(
-                resume,
-                job["title"],
-                [(k, 1) for k in job["common"]],
-                lang,
-                plan.get("style"),
-            )
-            return skill_tail.finalize(out, job, [], extra, lang, original=resume)
-        if plan.get("reorder"):
-            resume = draft(resume, job["title"], job["common"], reorder_only=True)
-        packet = dict(text=resume, autoSkills=[])
-        if plan.get("skillsOnly", not plan.get("send") and not plan.get("reorder")):
-            return skill_tail.finalize(
-                packet, job, [], extra, plan.get("language", "en")
-            )
-        return packet
 
     @staticmethod
     def index_report(db, ident, data):
@@ -781,11 +783,10 @@ class Service:
                             languages.approved(job, plan, spec)[0]["language"],
                         ),
                     )
-                match = find([job], {"extra": extra}, resume)["items"][0]
-                packet = self.attachment(resume, job | match, plan, terms(extra))
-                _, packet["pageCount"] = document(packet["text"], plan.get("style"))
                 return {
-                    **packet,
+                    "text": resume,
+                    "autoSkills": [],
+                    "pageCount": document(resume, plan.get("style"))[1],
                     "style": plan.get("style"),
                     "message": delivery.message_for(
                         job, plan["name"], plan.get("language", "pt")
@@ -1134,17 +1135,12 @@ class Service:
                     plan["sender"],
                 ) and not data.get("password"):
                     self.put(db, "secret", "")
-                plan["smart"] = data.get("smart") is True
-                plan["skillsOnly"] = data.get("skillsOnly") is True
+                plan["smart"] = False
                 plan["allowPostingSkills"] = data.get("allowPostingSkills") is True
                 approved = {}
                 if data.get("optimizer") is True:
                     approved = optimizer.snapshot(self, db, data, plan)
                     plan["useLanguages"] = bool(data.get("useLanguages"))
-                if plan["smart"]:
-                    plan["tailored"] = True
-                    if not approved:
-                        approved = workkit.material(self, db)
                     if not approved["text"].strip():
                         raise ValueError("Add a resume first.")
                     plan["sourceVersion"] = approved["version"]
@@ -1171,7 +1167,7 @@ class Service:
                         raise ValueError(
                             "Confira nome, e-mail, senha de aplicativo, servidor e domínios."
                         )
-                    if not plan.get("tailored"):
+                    if not plan["smart"]:
                         export_pdf(self.get(db, "resume", ""), plan.get("style"))
                     if not data.get("approved"):
                         raise ValueError("Confirme a autorização de envio.")
@@ -1450,10 +1446,7 @@ class Service:
                             job, plan, approved, terms(profile.get("extra", ""))
                         )
                         if not failure:
-                            if job["score"] is None or (
-                                not plan.get("optimizer")
-                                and job["score"] < int(profile.get("minMatch") or 0)
-                            ):
+                            if job["score"] is None:
                                 failure = "Cobertura abaixo do mínimo ou indisponível"
                             elif prepared.get("pendingSkills"):
                                 failure = "Review unconfirmed skills"
@@ -1471,17 +1464,6 @@ class Service:
                 ):
                     failure = "Portal ou instruções manuais"
                 reason = failure or delivery.gate(job, plan)
-                if not reason and not approved and resume:
-                    try:
-                        basic = self.attachment(
-                            resume, job, plan, terms(profile.get("extra", ""))
-                        )
-                        if skill_tail.pending(
-                            basic, {"text": resume}, terms(profile.get("extra", "")), plan,
-                        ):
-                            reason = "Review unconfirmed skills"
-                    except ValueError:
-                        reason = "Review the tailored PDF before sending."
                 if previous:
                     reason = (
                         previous[0]
@@ -1536,19 +1518,13 @@ class Service:
                     try:
                         if approved and not prepared:
                             raise ValueError("Missing document review.")
-                        packet = prepared or self.attachment(
-                            resume, job, plan, terms(profile.get("extra", ""))
-                        )
+                        packet = prepared or dict(text=resume, autoSkills=[])
                         attachment = packet["text"]
-                        if skill_tail.pending(
-                            packet, approved or {"text": resume}, terms(profile.get("extra", "")), plan,
-                        ):
-                            raise ValueError("Review unconfirmed skills")
-                        if (
-                            plan.get("reorder")
-                            or plan.get("tailored")
-                            or plan.get("skillsOnly")
-                        ):
+                        if approved:
+                            if skill_tail.pending(
+                                packet, approved, terms(profile.get("extra", "")), plan
+                            ):
+                                raise ValueError("Review unconfirmed skills")
                             pdf = export_pdf(attachment, plan.get("style"))
                         else:
                             pdf = pdf or export_pdf(resume, plan.get("style"))

@@ -43,12 +43,26 @@ chrome.runtime.onConnectExternal.addListener((port) => {
         instance: packet.instance,
       };
       desks.set(port, { link, key: packet.key, pending });
+      port.postMessage({ version: chrome.runtime.getManifest().version });
       notifyPanels();
+      refresh();
       return;
     }
     pending.get(packet?.requestId)?.(packet.answer);
   });
 });
+
+// An update of JobHack replaces the files of this folder. The browser reads them
+// again only after a reload, so a newer manifest on disk asks for one.
+async function refresh() {
+  try {
+    const file = await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" });
+    if ((await file.json()).version !== chrome.runtime.getManifest().version)
+      chrome.runtime.reload();
+  } catch {
+    /* The files are being replaced. The next connection checks again. */
+  }
+}
 
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (sender.id !== chrome.runtime.id || msg?.type !== "fill-request") return;
@@ -74,8 +88,6 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       "attach",
       "page",
       "pilot",
-      "assistant",
-      "card",
       "clip",
       "download",
       "score",

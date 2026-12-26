@@ -149,7 +149,7 @@ def draft_changes(original, rendered, before, after):
 
 
 def generate(
-    source, target, market, lang, style, extra=(), *, focused=False, legacy=False
+    source, target, market, lang, style, extra=(), *, focused=False
 ):
     market = list(market)[:80]
     expanded = requirements.expand(market)
@@ -170,7 +170,7 @@ def generate(
         recovered=source.get("recovered", False),
         checks=source.get("checks", []),
     )
-    if "pool" in source and not legacy:
+    if "pool" in source:
         additions = knowledge.select(
             source["pool"], source["version"], full, market, extra
         )
@@ -200,14 +200,9 @@ def generate(
             ]
         )
     )
-    if legacy:
-        before = measure(evidence(source["text"], extra), market)
-        after = measure(evidence(result["text"], extra, target), market)
     result["analysis"] = dict(
         trace=trace,
-        edits=None
-        if legacy
-        else draft_changes(source["text"], result["text"], before, after),
+        edits=draft_changes(source["text"], result["text"], before, after),
         initial=before.get("parts"),
         focused=focused,
         before=before["score"],
@@ -219,22 +214,6 @@ def generate(
         extra=extra,
     )
     return result
-
-
-def prepare(job, plan, source, extra):
-    weights = classic_priorities(job, extra)
-    lang = plan.get("language", "en")
-    draft = generate(
-        source, job["title"], weights, lang, plan.get("style"), extra, legacy=True
-    )
-    data = draft["analysis"]["after"]
-    hits = [r["skill"] for r in data["reasons"] if r["evidence"]]
-    return draft, job | dict(
-        focused=True,
-        score=data["score"],
-        common=hits,
-        proofCount=sum(r["proof"] for r in data["reasons"]),
-    )
 
 
 def brief(draft):

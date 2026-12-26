@@ -67,7 +67,6 @@ class RevisionTests(TestCase):
                     sender="demo@example.org",
                     name="Sample",
                     threshold=1,
-                    tailored=True,
                     language="en",
                 ),
             )

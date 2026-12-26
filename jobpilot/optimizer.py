@@ -104,7 +104,6 @@ def snapshot(service, db, data, plan):
 
     plan.update(
         smart=True,
-        tailored=True,
         optimizer=True,
         approvedIds=sorted(set(ids)),
         minimumBase=percent(data.get("minimumBase", 25)),
@@ -344,23 +343,6 @@ def manual(
 
 
 def prepare(job, plan, source, extra, *, preview=False):
-    if not plan.get("optimizer"):
-        draft, final = fit.prepare(job, plan, source, extra)
-        skill_tail.finalize(
-            draft, job, source.get("expertise", []), extra, plan.get("language", "en"), original=source["text"]
-        )
-        draft["pendingSkills"] = skill_tail.pending(draft, source, extra, plan)
-        after = draft["analysis"]["after"]
-        final.update(
-            score=after["score"],
-            common=[r["skill"] for r in after["reasons"] if r["evidence"]],
-            proofCount=sum(r["proof"] for r in after["reasons"]),
-        )
-        return (
-            draft,
-            final,
-            ("Review unconfirmed skills" if draft.get("pendingSkills") else ""),
-        )
     from . import languages
 
     plan, source = languages.approved(job, plan, source)

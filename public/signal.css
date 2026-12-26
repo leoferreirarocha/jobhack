@@ -100,13 +100,16 @@
 .optimizerPlan {
   border-color: color-mix(in srgb, var(--pink) 34%, var(--line));
 }
-.optimizerPlan > .check {
-  font-size: 17px;
+.attachChoice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 6px 18px;
+}
+.attachChoice .check {
   font-weight: 700;
 }
-.optimizerPlan:not(:has([name="optimizer"]:checked)) .planPool,
-.optimizerPlan:has([name="optimizer"]:checked) ~ .legacyPilot,
-.optimizerPlan:has([name="optimizer"]:checked)
+.optimizerPlan:not(:has([name="optimizer"][value="on"]:checked)) .planPool,
+.optimizerPlan:has([name="optimizer"][value="on"]:checked)
   ~ .grid
   label:has([name="threshold"]) {
   display: none;

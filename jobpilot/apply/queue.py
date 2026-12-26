@@ -50,7 +50,7 @@ FLOOR = (15, 8, 2)
 BREAKER = 3
 DEFAULTS = dict(
     minScore=0, limit=0, daily=0, emails=False, portals=True, platforms=[],
-    speed="balanced", interval=[90, 40, 15], document="auto", letters=False,
+    speed="balanced", interval=[90, 40, 15], document="adapted", letters=False,
     visible=True, assist=10, attempts=3, pilot=0, screenshots=False,
     follow=False,
 )
@@ -71,7 +71,7 @@ def options(data):
         out["filters"] = data["filters"]
     if out["speed"] not in (*SPEEDS, "custom"):
         raise ValueError("Choose a speed.")
-    if out["document"] not in ("auto", "plan", "base"):
+    if out["document"] not in ("adapted", "base"):
         raise ValueError("Choose the resume to attach.")
     if out["speed"] == "custom":
         values = [int(v) for v in list(out["interval"])[:3]]

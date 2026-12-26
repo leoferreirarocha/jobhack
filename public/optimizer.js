@@ -149,11 +149,13 @@ async function optAction(key, id) {
     return;
   }
 }
-function optimizerPlan(p) {
+// Two ways to attach a resume: the original, or one tailored to each job.
+function attachmentPlan(p) {
   const docs = cards.filter((c) => c.num && c.compatible);
   return `<section class="optimizerPlan stack">
- ${check("optimizer", L("Optimize each application", "Otimizar cada candidatura"), p.optimizer)}
- <small>${L("This mode replaces the search score minimum and the other attachment options below. Role, location, pay and delivery rules remain in force.", "Este modo substitui o mínimo de afinidade da busca e as opções de anexo abaixo. Cargo, local, remuneração e regras de envio continuam valendo.")}</small>
+ <fieldset class="attachChoice"><legend>${L("Resume to attach", "Currículo a anexar")}</legend>
+ <label class="check"><input type="radio" name="optimizer" value="" ${p.optimizer ? "" : "checked"}><span>${L("My original resume", "Meu currículo original")}</span></label>
+ <label class="check"><input type="radio" name="optimizer" value="on" ${p.optimizer ? "checked" : ""}><span>${L("Tailored to each job", "Adaptado a cada vaga")}</span></label></fieldset>
  <div class="planPool stack">
  <small>${L("Tailored PDFs combine requested skills in one list. Review the preview before enabling delivery.", "Os PDFs adaptados reúnem as habilidades pedidas em uma lista única. Confira a prévia antes de ativar os envios.")}</small>
  <small>${L("Profile skills included on save", "Competências do perfil incluídas ao salvar")} · ${esc(state.expertise.join(", ") || "—")}</small>
@@ -170,7 +172,7 @@ function optimizerPlan(p) {
 }
 function syncOptimizerFields(form) {
   if (!form) return;
-  const active = form.elements.optimizer.checked;
+  const active = form.elements.optimizer.value === "on";
   for (const el of form.querySelectorAll(".planPool input,.planPool select"))
     el.disabled = !active;
   form.elements.threshold.disabled = active;
@@ -215,7 +217,7 @@ document.addEventListener("change", (e) => {
   if (e.target.name === "optimizer") syncOptimizerFields(e.target.form);
 });
 function pilotInputs(form, data) {
-  data.optimizer = form.has("optimizer");
+  data.optimizer = form.get("optimizer") === "on";
   data.approvedIds = form.getAll("approvedSource").map(Number);
   data.useLanguages = form.has("useLanguages");
   if (data.useLanguages)

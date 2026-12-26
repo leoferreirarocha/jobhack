@@ -621,12 +621,9 @@ function auto() {
  ${check("send", t("Enable automatic applications by email"), p.send)}
  ${check("allowPostingSkills", L("Allow email delivery with skills added from the listing only", "Permitir envio por e-mail com habilidades vindas apenas do anúncio"), p.allowPostingSkills === true)}
  <small>${L("Drafts include all detected skills. Leave this off to hold delivery for review when a skill is missing from your saved profile.", "Rascunhos incluem todas as habilidades detectadas. Desmarcado, o envio aguarda revisão quando uma habilidade não consta no perfil autorizado.")}</small>
- ${optimizerPlan(p)}<div class="legacyPilot stack">${pilotOption(p)}
- ${check("skillsOnly", L("Add the posting’s skills to the original PDF", "Incluir as habilidades da vaga no currículo original"), p.skillsOnly ?? (!p.send && !p.reorder && !p.tailored && !p.smart))}
- ${check("tailored", L("Tailor a PDF for each application", "Personalizar o PDF para cada vaga"), p.tailored)} ${check("reorder", t("Reorder original bullet points within each role"), p.reorder)}
- <small>${t("Simulate your plan and open a preview before enabling. Tailoring takes priority over simple reordering.")}</small>
+ ${attachmentPlan(p)}
  <small>${t("Requires explicit application instructions, an allowed domain and at least two matching terms. Forms, custom instructions and ambiguous contacts need review. Community listings can be posted by third parties.")}</small>
- </div><div class="grid">${input(L("Minimum score (%)", "Nota mínima (%)"), "threshold", p.threshold, "", "number", 'min="1" max="100" required')}${input(t("Daily application limit"), "cap", p.cap, "", "number", 'min="1" max="500" required')}</div>
+ <div class="grid">${input(L("Minimum score (%)", "Nota mínima (%)"), "threshold", p.threshold, "", "number", 'min="1" max="100" required')}${input(t("Daily application limit"), "cap", p.cap, "", "number", 'min="1" max="500" required')}</div>
  ${input(t("Allowed recipient domains, separated by commas"), "domains", p.domains, t("company.com, example.org"))}
  <div class="grid">${input(t("Signature name"), "name", p.name)}${input(t("Your email"), "sender", p.sender, "", "email")}${input(t("SMTP server with TLS · port 465"), "host", p.host)}
  ${input(t("App password"), "password", "", state.hasSecret ? t("Credential saved in Windows") : t("SMTP app password"), "password", 'autocomplete="new-password"')}</div>
@@ -774,6 +771,9 @@ async function handle(action, id) {
       return notebook();
     case "assistant":
       return assistantPanel();
+    case "copyFolder":
+      await navigator.clipboard.writeText($("#fillFolder").textContent);
+      return toast(L("Copied", "Copiado"));
     case "boss":
       return levelsPanel(activeJob);
     case "levels":
@@ -1249,11 +1249,7 @@ document.addEventListener("submit", async (e) => {
       case "plan":
         data.send = f.has("send");
         pilotInputs(f, data);
-        data.smart = f.has("smart");
-        data.tailored = f.has("tailored");
-        data.skillsOnly = f.has("skillsOnly");
         data.allowPostingSkills = f.has("allowPostingSkills");
-        data.reorder = f.has("reorder");
         data.approved = f.has("approved");
         await api("plan", data);
         await load();

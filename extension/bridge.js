@@ -4,11 +4,8 @@ const linkLabels = {
     "Open JobHack. In its local tab press Alt+Shift+K and choose Connect tab once. This browser will reconnect after restarts.",
     "Abra o JobHack. Na aba local, pressione Alt+Shift+K e escolha Conectar aba uma vez. Este navegador voltará a se conectar após reinícios.",
   ),
-  toolsLabel: L("Contact tools", "Ferramentas de contato"),
   home: L("Open JobHack", "Abrir JobHack"),
   pilot: L("Autopilot", "Piloto automático"),
-  assistant: L("Contact card", "Cartão de contato"),
-  card: L("Read card", "Ler cartão"),
   capture: L("Import full job", "Importar vaga completa"),
   clip: L("Clip selected listing", "Levar seleção ao JobHack"),
   selectionHint: L(
@@ -236,22 +233,6 @@ async function routeToDesk(action) {
     const { id, instance } = JSON.parse(localStorage.desk);
     const result = await sendToDesk(request.action, request, instance);
     if (!result || result.disconnected || result.error) return reconnect();
-    if (result.missing)
-      return notice(
-        L(
-          "Open and review Contact card in JobHack first.",
-          "Abra e revise o cartão de contato no JobHack primeiro.",
-        ),
-      );
-    if (result.fields) {
-      importValues(result.fields);
-      return notice(
-        L(
-          "Card read. Review My answers before saving.",
-          "Cartão lido. Revise Minhas respostas antes de salvar.",
-        ),
-      );
-    }
     if (!result.ok)
       return notice(
         L(
@@ -265,7 +246,7 @@ async function routeToDesk(action) {
     reconnect();
   }
 }
-for (const key of ["home", "pilot", "assistant", "card", "clip", "capture"])
+for (const key of ["home", "pilot", "clip", "capture"])
   $(key).onclick = () => routeToDesk(key);
 
 $("home").onclick = openDesktop;

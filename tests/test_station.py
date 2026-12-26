@@ -136,12 +136,13 @@ class Station(TestCase):
             self.s.put(db, "plan", DEFAULT_PLAN | dict(sender="person@example.org"))
         plan = DEFAULT_PLAN | dict(
             send=True,
-            smart=True,
+            optimizer=True,
+            minimumBase=0,
+            goal=1,
             allowPostingSkills=True,
             domains="example.org",
             name="Example",
             sender="person@example.org",
-            threshold=75,
         )
         with self.assertRaises(ValueError):
             self.call("plan", plan)
@@ -181,7 +182,7 @@ class Station(TestCase):
             "resume",
             dict(text="Example\ncontact@example.org\nSkills\nPython, SQL, Ruby"),
         )
-        self.call("plan", dict(smart=True))
+        self.call("plan", dict(optimizer=True, minimumBase=0, goal=1))
         row = self.s.cycle("queue")["rows"][0]
         self.assertEqual(row["analysis"]["proof"], 0)
         self.assertFalse(row["ticket"])

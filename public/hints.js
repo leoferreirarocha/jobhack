@@ -65,8 +65,8 @@ const guideCopy = () => ({
     "Cada personagem mantém sua busca, equipamentos e habilidades.",
   ),
   "tool-hub": L(
-    "Manage projects, recruiter contacts, freelance leads and challenges.",
-    "Organize projetos, contatos, trabalhos freelance e desafios.",
+    "Manage projects, recruiter contacts and challenges.",
+    "Organize projetos, contatos e desafios.",
   ),
   "tool-person": L(
     "Review contact history and upcoming follow-ups.",
@@ -81,8 +81,8 @@ const guideCopy = () => ({
     "Explore vagas e estúdios de jogos usando os filtros desta carreira.",
   ),
   assistant: L(
-    "Review a card to transfer to the optional browser extension.",
-    "Revise um cartão de dados para a extensão opcional do navegador.",
+    "Add the extension that fills forms with your profile.",
+    "Adicione a extensão que preenche formulários com seu perfil.",
   ),
   fitCV: L(
     "Choose one listing or the most frequent skills across a search.",

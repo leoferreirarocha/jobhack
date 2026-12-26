@@ -2,7 +2,6 @@
 const toolNames = () => ({
   project: L("Portfolio", "Portfólio"),
   person: L("Recruiter contacts", "Contatos de recrutamento"),
-  gig: L("Freelance exchange", "Mural freelance"),
   quiz: L("Challenge editor", "Editor de desafios"),
   alerts: L("Listing alerts", "Alertas de vagas"),
   world: L("Remote from Brazil", "Remoto do Brasil"),
@@ -42,7 +41,7 @@ function toolHub() {
   modal(
     L("Workbench", "Ferramentas"),
     `<div class="stack">${pathSummary()}
- <div class="pathGrid">${["project", "person", "alerts", "world", "gig", "drills", "quiz", ...(gameCareer() ? ["studios"] : [])].map((k, i) => `<button class="pathTile" data-action="tool-${k}"><span class="markNo">0${i + 1}</span>${names[k]}</button>`).join("")}</div>
+ <div class="pathGrid">${["project", "person", "alerts", "world", "drills", "quiz", ...(gameCareer() ? ["studios"] : [])].map((k, i) => `<button class="pathTile" data-action="tool-${k}"><span class="markNo">0${i + 1}</span>${names[k]}</button>`).join("")}</div>
  <small>${L("Tools use this PC. For portfolio ranking or AI coaching open a job. You control every export.", "As ferramentas usam este PC. Abra uma vaga para comparar projetos ou usar a IA. Você controla as exportações.")}</small></div>`,
   );
 }
@@ -141,28 +140,19 @@ const toolCards = (kind) =>
     .filter((x) => x.kind === kind && (kind !== "quiz" || x.hero === heroKey()))
     .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
 function toolCollection(kind) {
-  const items = toolCards(kind),
-    shared = kind === "gig" || kind === "quiz";
+  const items = toolCards(kind);
   modal(
     toolNames()[kind],
-    `<div class="stack"><div class="actions">${toolHome()}${btn("tool-edit", L("Add", "Adicionar"), "plus", "primary", kind)}${kind === "gig" ? btn("tool-market", L("Search connected sources", "Buscar nas fontes"), "search") : ""}${kind === "quiz" && items.length >= 3 ? btn("tool-drill", L("Play", "Jogar"), "trophy", "", "quiz") : ""}</div>
+    `<div class="stack"><div class="actions">${toolHome()}${btn("tool-edit", L("Add", "Adicionar"), "plus", "primary", kind)}${kind === "quiz" && items.length >= 3 ? btn("tool-drill", L("Play", "Jogar"), "trophy", "", "quiz") : ""}</div>
  ${kind === "person" ? contactOverview(items) : ""}
  ${kind === "quiz" ? info(L("Add three questions for a duel with this career. The second prompt tests the same answer in a different situation.", "Adicione três perguntas para duelar nesta carreira. A segunda pergunta testa a mesma resposta em outra situação.")) : ""}
- ${
-   shared
-     ? `<details class="medalBook"><summary>${L("Share a local pack", "Compartilhar pacote local")}</summary>
- <small>${L("Export includes all displayed entries and any text or links you added. Check them before sharing. Import only trusted files. No public upload.", "A exportação inclui todos os registros exibidos e seus textos e links. Confira antes de compartilhar. Importe apenas arquivos confiáveis. Não há publicação pública.")}</small>
- <div class="actions">${items.length ? btn("tool-export", L("Export JSON", "Exportar JSON"), "download", "", kind) : ""}</div>
- <label>${L("Import JSON", "Importar JSON")}<input id="packFile" type="file" accept=".json"></label>${btn("tool-import", L("Import", "Importar"), "upload", "", kind)}</details>`
-     : ""
- }
  ${
    items
      .map(
        (
          x,
        ) => `<div class="record"><div><b>${esc(x.name)}</b><small>${esc([x.company, x.address, x.tags].filter(Boolean).join(" · "))}</small>
- ${x.due ? badge(x.due + (x.due <= state.progress.day ? (kind === "gig" ? L(" · check deadline", " · conferir prazo") : L(" · follow up", " · retomar")) : ""), x.due <= state.progress.day ? "warm" : "") : ""}
+ ${x.due ? badge(x.due + (x.due <= state.progress.day ? L(" · follow up", " · retomar") : ""), x.due <= state.progress.day ? "warm" : "") : ""}
  <p>${esc(x.text)}</p>${x.url ? link(x.url, L("Visit link", "Abrir link")) : ""}</div>${kind === "person" ? btn("quest-log", L("Timeline", "Histórico"), "calendar-days", "", x.id) : ""}${btn("tool-edit", L("Edit", "Editar"), "", "", "" + kind + ":" + x.id)}</div>`,
      )
      .join("") || empty(L("Nothing saved yet", "Nada salvo ainda"))
@@ -198,7 +188,6 @@ function editCard(id) {
   };
   const keys = {
     quiz: ["name", "variant", "answer", "b", "c"],
-    gig: ["name", "company", "url", "due"],
     project: ["name", "tags", "url"],
     person: ["name", "company", "address", "url", "due"],
   }[kind];
@@ -219,23 +208,24 @@ async function commitTool(payload) {
   if ($(".pathDock")) $(".pathDock").outerHTML = careerDock();
   refreshBell();
 }
-async function findScope(kind, limit = 50) {
-  const world = kind === "world";
+async function findScope(limit = 50) {
   const profile = {
     ...state.profile,
     signals: true,
-    ...(world ? { place: "", modes: [], strict: false } : {}),
+    place: "",
+    modes: [],
+    strict: false,
   };
   const resp = await api("search", { profile, version: equipped });
   const rows = resp.items
     .filter(
       (x) =>
-        !x.stale && (world ? ["br", "wide"].includes(x.scope) : x.freelance),
+        !x.stale && ["br", "wide"].includes(x.scope),
     )
     .sort((a, b) => Number(b.scope === "br") - Number(a.scope === "br"));
   modal(
-    world ? toolNames().world : toolNames().gig,
-    `<div class="stack">${toolHome()}${info(world ? L("Cached remote roles across locations. Brazil mentioned first, then regional and global signals. Check country and work authorization in the original.", "Vagas remotas já consultadas, sem filtro de local. Brasil citado primeiro, depois sinais regionais ou globais. Confira país e autorização no anúncio.") : L("Freelance and contractor terms in your filtered jobs. Verify the arrangement.", "Termos de trabalho independente nas vagas filtradas. Confira o contrato."))}
+    toolNames().world,
+    `<div class="stack">${toolHome()}${info(L("Cached remote roles across locations. Brazil mentioned first, then regional and global signals. Check country and work authorization in the original.", "Vagas remotas já consultadas, sem filtro de local. Brasil citado primeiro, depois sinais regionais ou globais. Confira país e autorização no anúncio."))}
  ${
    rows
      .slice(0, limit)
@@ -251,7 +241,7 @@ async function findScope(kind, limit = 50) {
      ),
    )
  }
- ${limit < rows.length ? btn("tool-" + kind, L("More", "Mais"), "plus", "", limit + 50) : ""}</div>`,
+ ${limit < rows.length ? btn("tool-world", L("More", "Mais"), "plus", "", limit + 50) : ""}</div>`,
   );
 }
 function indieRadar() {
@@ -297,7 +287,7 @@ async function coachPanel() {
     : info(L("No local model found.", "Nenhum modelo local encontrado."));
 }
 async function toolAction(cmd, id = "") {
-  if (["person", "project", "quiz", "gig"].includes(cmd))
+  if (["person", "project", "quiz"].includes(cmd))
     return toolCollection(cmd);
   const [kind, key] = id.split(":");
   switch (cmd) {
@@ -311,8 +301,7 @@ async function toolAction(cmd, id = "") {
       await commitTool({ op: "read", n: state.alerts[0]?.n || 0 });
       return alertPanel();
     case "world":
-    case "market":
-      return findScope(cmd, Number(id) || 50);
+      return findScope(Number(id) || 50);
     case "edit":
       return editCard(id);
     case "save":
@@ -342,35 +331,6 @@ async function toolAction(cmd, id = "") {
       );
     case "drill":
       return drillSession(id);
-    case "export":
-      return download(
-        new Blob(
-          [
-            JSON.stringify(
-              toolCards(id).map(({ hero, id, ...rest }) => rest),
-              null,
-              2,
-            ),
-          ],
-          { type: "application/json" },
-        ),
-        "JobHack-" + id + ".json",
-      );
-    case "import": {
-      const file = $("#packFile").files[0];
-      if (!file || file.size > 800000)
-        throw Error(
-          L(
-            "Select a JSON file under 800 KB.",
-            "Selecione um JSON com menos de 800 KB.",
-          ),
-        );
-      const cards = JSON.parse(await file.text());
-      if (!Array.isArray(cards) || cards.some((x) => x?.kind !== id))
-        throw Error(L("Wrong pack type.", "Tipo de pacote incorreto."));
-      await commitTool({ op: "import", cards });
-      return toolCollection(id);
-    }
     case "coach":
       return coachPanel();
     case "feedback": {

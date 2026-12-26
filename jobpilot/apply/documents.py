@@ -1,4 +1,4 @@
-"""The exact PDF of an application: chosen by the saved plan, checked and recorded."""
+"""The exact PDF of an application: the original resume or one tailored to the page, checked and recorded."""
 
 import hashlib
 import re
@@ -7,7 +7,8 @@ from io import BytesIO
 
 from pypdf import PdfReader
 
-from .. import archive, languages, optimizer, skill_tail
+from .. import archive, knowledge, languages, optimizer, skill_tail
+from ..documents import draft as reorder
 from ..matching import find, fold, skills, terms
 from ..onepage import compact, export_pdf, lines_of
 from . import options, store, tenure
@@ -82,43 +83,67 @@ def prepare(service, db, job, task, opts, name):
     if not resume.strip():
         raise Unavailable("document-missing")
     mode = opts["document"]
-    if mode == "plan" and not (approved or plan.get("tailored") or plan.get("reorder") or plan.get("skillsOnly")):
+    ready = approved and plan.get("optimizer")
+    # Campaigns created before the two choices follow the plan they were given.
+    if mode == "plan" and not ready:
         raise Unavailable("document-plan")
-    tailored = mode != "base" and (approved or plan.get("tailored") or plan.get("reorder") or plan.get("skillsOnly"))
-    if not tailored:
-        style = plan.get("style")
-        text = resume
-        code = languages.posting(job)
-        number = languages.bases(service, db).get(code) if code else 0
-        if number:
-            # A resume the candidate designated for the language of the posting.
-            text = archive.original(archive.lookup(db, number))
-            pdf = archive.lookup(db, number, True)
-            if archive.lookup(db, number)["body"] == text:
-                info = verify(pdf, text, name, job)
-                return packet(number, text, pdf, info, name, job)
-        number, pdf = base_version(db, text, style, store.now())
-        info = verify(pdf, text, name, job)
-        return packet(number, text, pdf, info, name, job)
-    if approved:
-        draft, final, reason = optimizer.prepare(job, plan, approved, extra)
-        if reason:
-            raise Unavailable("document-skills" if "skills" in reason else "document-score")
-        source = approved
-    else:
-        found = find([job], {"extra": ", ".join(extra)}, resume)["items"]
-        final = job | (found[0] if found else dict(common=[], score=None))
-        draft = service.attachment(resume, final, plan, extra)
-        source = {"text": resume}
-    if draft.get("pendingSkills") or skill_tail.pending(draft, source, extra, plan):
-        # Skills taken from the posting were not approved: never attach them.
+    if mode == "base" or mode == "auto" and not ready:
+        number, text, pdf = original(service, db, job, resume, plan.get("style"))
+        return packet(number, text, pdf, verify(pdf, text, name, job), name, job)
+    if ready:
+        try:
+            draft, final, reason = optimizer.prepare(job, plan, approved, extra)
+        except ValueError:
+            reason = "document"
+        if not reason and not skill_tail.pending(draft, approved, extra, plan):
+            style = languages.approved(job, plan, approved)[0].get("style")
+            return crafted(db, job, draft, style, name, final.get("score"))
+        if mode != "adapted":
+            raise Unavailable("document-skills" if "skills" in reason or not reason else "document-score")
+    draft = confirmed(service, db, job, resume, extra, plan.get("allowPostingSkills") is True)
+    return crafted(db, job, draft, plan.get("style"), name)
+
+
+def original(service, db, job, resume, style):
+    """The saved resume, or the one designated for the language of the posting."""
+    code = languages.posting(job)
+    number = languages.bases(service, db).get(code) if code else 0
+    if number:
+        row = archive.lookup(db, number)
+        text = archive.original(row)
+        if row["body"] == text:
+            return number, text, archive.lookup(db, number, True)
+        resume = text
+    number, pdf = base_version(db, resume, style, store.now())
+    return number, resume, pdf
+
+
+def confirmed(service, db, job, resume, extra, posting=False):
+    """Relevant achievements first and the requested skills the candidate declared.
+    Skills that exist only in the posting stay out unless this was authorized."""
+    code = languages.posting(job)
+    number = languages.bases(service, db).get(code) if code else 0
+    text = archive.original(archive.lookup(db, number)) if number else resume
+    expertise = knowledge.profile(service, db)
+    found = find([job], {"extra": ", ".join(extra)}, text)["items"]
+    ordered = reorder(text, job["title"], found[0]["common"] if found else [], reorder_only=True)
+    language = service.get(db, "language", "en")
+    draft = skill_tail.finalize(dict(text=ordered, autoSkills=[]), job, expertise, extra, language, original=text)
+    if not posting:
+        draft["text"] = skill_tail.evidence_text(draft["text"], draft["autoSkills"])
+        draft["autoSkills"] = []
+    # Whatever is still unknown came from neither the resume nor an authorization.
+    if skill_tail.pending(draft, dict(text=text, expertise=expertise), extra, dict(allowPostingSkills=posting)):
         raise Unavailable("document-skills")
+    return draft
+
+
+def crafted(db, job, draft, style, name, score=None):
     text = draft["text"]
-    style = languages.approved(job, plan, approved or {})[0].get("style") if approved else plan.get("style")
     pdf = export_pdf(text, style)
     info = verify(pdf, text, name, job)
     number = archive.record(db, job, text, style, pdf, store.now(), "crafted", draft.get("autoSkills"))
-    return packet(number, text, pdf, info, name, job, final.get("score"))
+    return packet(number, text, pdf, info, name, job, score)
 
 
 def packet(number, text, pdf, info, name, job, score=None):

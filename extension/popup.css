@@ -24,9 +24,7 @@ header b img {
 header b {
   font: italic 900 21px system-ui;
 }
-i,
-summary,
-#site {
+i {
   color: #ff74bc;
 }
 h2 {
@@ -37,24 +35,17 @@ p {
   color: #c3bcd6;
   margin: 6px 0 12px;
 }
-details,
 section {
   background: #211c31;
   border-radius: 10px;
   margin: 12px 0;
   padding: 12px;
 }
-summary {
-  font-weight: 650;
-  cursor: pointer;
-}
 label {
   display: block;
   margin: 9px auto;
   font-size: 13px;
 }
-input:not([type="checkbox"]),
-textarea,
 button {
   font: inherit;
   border: 1px solid #51465d;
@@ -62,12 +53,6 @@ button {
   border-radius: 6px;
   color: inherit;
   padding: 9px;
-}
-input:not([type="checkbox"]),
-textarea {
-  display: block;
-  width: 100%;
-  margin: 4px 0;
 }
 input[type="checkbox"] {
   accent-color: #ff4b9d;
@@ -89,18 +74,6 @@ button:hover {
   margin-top: 10px;
   color: #71efce;
 }
-#rows label {
-  overflow-wrap: anywhere;
-}
-#rows span {
-  display: block;
-  margin-left: 24px;
-  color: #d5c9ec;
-}
-#privacy {
-  font-size: 12px;
-  margin-top: 12px;
-}
 #language {
   padding: 4px 11px;
 }
@@ -112,17 +85,8 @@ button:hover {
 #capture {
   margin: 12px 0 6px;
 }
-#capture:hover,
-#fill:hover {
+#capture:hover {
   background: #ff88c8;
-}
-#scan {
-  background: #202035;
-  color: #a8ffdf;
-  border: 1px solid #44756c;
-}
-#scan:hover {
-  background: #30364a;
 }
 .routes {
   border-top: 1px solid #55415d;
@@ -161,10 +125,6 @@ button:hover {
 #shortcuts button {
   font-size: 13px;
 }
-#preview:not([hidden]) {
-  border: 1px solid #4e796b;
-}
-
 body.side {
   width: 100%;
   max-width: 720px;
@@ -207,20 +167,6 @@ body.side #notice:not(:empty) {
 #shortcuts .routes:last-child button:first-child + button {
   grid-column: 1/-1;
 }
-#rows .question {
-  border-top: 1px solid #54405c;
-  padding-bottom: 12px;
-}
-.question select {
-  width: 100%;
-  font: inherit;
-  padding: 8px;
-}
-.question button {
-  font-size: 12px;
-  margin-top: 4px;
-  color: #ff96cb;
-}
 button:disabled {
   opacity: 0.65;
   cursor: wait;
@@ -237,13 +183,8 @@ button:disabled {
   }
 }
 
-#match:has(+ [hidden]),
-.moreTools {
+#match:has(+ [hidden]) {
   grid-column: 1/-1;
-}
-.moreTools button {
-  margin: 6px 0;
-  width: 100%;
 }
 .suggest {
   outline: 2px solid #ff88c0;

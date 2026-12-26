@@ -235,7 +235,6 @@ dialog:has(.atlasView) {
   box-shadow: inset 0 0 15px #ff55aa24;
 }
 .gearRecord,
-.pilotOption,
 .pilotHud {
   padding: 16px;
   border: 1px solid var(--line);
@@ -253,16 +252,6 @@ dialog:has(.atlasView) {
 .gearRecord b {
   display: block;
   margin-top: 3px;
-}
-.pilotOption:has(:checked) {
-  border-color: var(--pink);
-}
-.pilotOption p {
-  font-size: 14px;
-  margin: 10px 0;
-}
-.pilotOption .chips {
-  margin-bottom: 6px;
 }
 .radarBar {
   display: flex;

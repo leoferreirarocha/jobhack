@@ -43,18 +43,7 @@ function connectFillLink() {
         );
       });
     }
-    if (action === "card") {
-      const form = document.querySelector("dialog[open] #transferFields");
-      if (!form) return { missing: true };
-      return {
-        fields: Object.fromEntries(
-          [...form.querySelectorAll("input,textarea")]
-            .filter((el) => el.value.trim())
-            .map((el) => [el.name, el.value.trim()]),
-        ),
-      };
-    }
-    if (!["clip", "pilot", "assistant"].includes(action))
+    if (!["clip", "pilot"].includes(action))
       return { error: true };
     const event = new CustomEvent("jobhack-desk", {
       cancelable: true,
@@ -85,8 +74,12 @@ function connectFillLink() {
       retry = setTimeout(() => start().catch(() => {}), delay);
       delay = Math.min(delay * 2, 30000);
     });
-    channel.onMessage.addListener(async ({ requestId, action, payload }) => {
+    channel.onMessage.addListener(async ({ requestId, action, payload, version }) => {
       delay = 750;
+      if (version) {
+        document.documentElement.dataset.jobhackFill = version;
+        return;
+      }
       let answer;
       try {
         answer = await handle(action, payload, binding);

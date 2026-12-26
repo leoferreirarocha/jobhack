@@ -1,11 +1,4 @@
 // Dispatch preview and private batch drafting. Sending remains in dispatch.js.
-function pilotOption(p) {
-  return `<div class="pilotOption">
- ${check("smart", L("Use the final PDF and its evidence for screening", "Avaliar o PDF final pelas evidências"), p.smart)}
- <p>${L("Saving this mode freezes a copy of your equipped resume and items. It generates a new PDF for every eligible email application and checks its weighted score, two shared terms and one supporting example before delivery.", "Salvar este modo fixa uma cópia do currículo e dos itens equipados. Cada candidatura elegível por e-mail recebe um PDF próprio. Antes do envio, a rotina verifica a nota ponderada, dois termos em comum e uma evidência com contexto.")}</p>
- <div class="chips">${badge(L("Current selection", "Seleção atual") + " · " + (equipped ? "#" + equipped : L("Base", "Base")) + " + " + state.kit.filter((x) => x.on).length)}${removeDoc(equipped)}${p.smart ? badge(L("Saved", "Salvo") + " · " + (p.sourceVersion ? "#" + p.sourceVersion : "Base") + " + " + p.itemCount, "good") + removeDoc(p.sourceVersion ?? 0) : ""}</div>
- <small>${L("This mode takes priority over the options below. It applies to email delivery.", "Esse modo prevalece sobre as opções abaixo. Vale para o envio por e-mail.")}</small></div>`;
-}
 async function smartPreview(id) {
   const j = await api("job", { id });
   if (j.partialIndex) await api("posting", { id });

@@ -15,7 +15,6 @@ if (location.search === "?side") {
     "Em uma nova página, pressione Alt+Shift+K para usar o Fill nesta aba.",
   );
   chrome.tabs.onActivated.addListener(() => {
-    $("preview").hidden = true;
     clearListing();
     notice("");
     syncDesktop();
@@ -294,13 +293,10 @@ function clearListing() {
   $("tailor").textContent = extButtons.tailor;
   $("insights").replaceChildren();
   $("tailor").hidden = true;
-  $("preview").hidden = true;
-  $("rows").replaceChildren();
-  snapshot = undefined;
 }
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (
-    (id === lastRead?.id || id === snapshot?.id) &&
+    id === lastRead?.id &&
     (change.url || change.status === "loading")
   )
     clearListing();

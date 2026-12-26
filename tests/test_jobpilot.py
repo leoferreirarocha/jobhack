@@ -155,10 +155,8 @@ Cargo A
 Cargo B
 - Python"""
         self.s.action("resume", {"text": cv})
-        self.s.action("plan", PLAN | {"reorder": True})
-        preview = self.s.action("preview", {"id": job()["id"]})
         self.assertEqual(
-            preview["text"],
+            draft(cv, job()["title"], ["Python", "SQL"], reorder_only=True),
             """Pessoa Exemplo
 Cargo A
 - SQL e Python
@@ -167,6 +165,9 @@ Cargo A
 Cargo B
 - Python""",
         )
+        # The routine attaches the original unless tailoring is chosen.
+        self.s.action("plan", PLAN)
+        self.assertEqual(self.s.action("preview", {"id": job()["id"]})["text"], cv)
         self.assertEqual(self.s.state()["resume"], cv)
         self.assertNotIn("password", self.s.state()["plan"])
 
