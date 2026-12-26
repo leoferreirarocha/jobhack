@@ -71,6 +71,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (
     ![
       "answers",
+      "attach",
       "page",
       "pilot",
       "assistant",

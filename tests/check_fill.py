@@ -55,7 +55,7 @@ with TemporaryDirectory() as temp, sync_playwright() as p:
         eid = next(
             e["id"]
             for e in browser.send("Extensions.getExtensions")["extensions"]
-            if e["name"] == "JobHack Fill Preview"
+            if e["name"] == "JobHack Fill"
         )
         print("Temporary extension installed", flush=True)
         tabs = browser.send("Target.getTargets", {"filter": [{"type": "tab"}]})[
@@ -269,7 +269,8 @@ with s.connection() as db:
             panel.wait_for_selector("#notice:has-text('Finish editing')")
             desk.click('dialog [data-action="close"]')
             press("pilot")
-            desk.wait_for_selector("#plan", timeout=5000)
+            desk.wait_for_selector("#automation", timeout=5000)
+            desk.click("#routines > summary")
             desk.fill("#plan [name=threshold]", "73")
             press("pilot")
             desk.wait_for_timeout(400)

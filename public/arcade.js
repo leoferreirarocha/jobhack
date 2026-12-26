@@ -189,8 +189,8 @@ function refreshHud() {
     : L("Enable sound", "Ativar som");
   $("#audio").setAttribute("aria-label", $("#audio").title);
   $("#localData").textContent = L(
-    "Local storage · JobHack 0.21.2 preview",
-    "Dados locais · JobHack 0.21.2 preview",
+    "Local storage · JobHack 0.22.0",
+    "Dados locais · JobHack 0.22.0",
   );
   if ($(".pathDock") && result) $(".pathDock").outerHTML = careerDock();
   if ($(".routeStrip") && state.settings.game)

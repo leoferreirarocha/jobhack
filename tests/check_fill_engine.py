@@ -33,7 +33,7 @@ FORM = """<html lang="en"><title>Unity Developer</title><h1>Unity Developer</h1>
 <fieldset><legend>Do you have experience with Unity? *</legend><label><input type="radio" name="u" value="1">Yes</label><label><input type="radio" name="u" value="0">No</label></fieldset>
 <label>What is your gender?<select id="gender"><option value="">Select</option><option>Woman</option><option>Man</option></select></label>
 <label>What is your favorite engine shortcut? *<input id="odd" required></label>
-<input type="file" id="cv"><button>Submit</button></form></html>"""
+<div><p>Attach your resume or CV *</p><button type="button">Choose</button><input type="file" id="cv" accept=".pdf,.docx" hidden></div><button>Submit</button></form></html>"""
 
 with TemporaryDirectory(ignore_cleanup_errors=True) as temp, sync_playwright() as p:
     service = Service(Path(temp) / "data")
@@ -59,7 +59,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temp, sync_playwright() a
         ctx.route("https://**/*", lambda r: r.fulfill(content_type="text/html", body=FORM))
         page.goto(URL)
         browser = ctx.browser.new_browser_cdp_session()
-        eid = next(e["id"] for e in browser.send("Extensions.getExtensions")["extensions"] if e["name"] == "JobHack Fill Preview")
+        eid = next(e["id"] for e in browser.send("Extensions.getExtensions")["extensions"] if e["name"] == "JobHack Fill")
         desk = ctx.new_page()
         desk.goto(f"http://localhost:{server.server_port}/#{app.TOKEN}")
         desk.wait_for_selector("html[data-jobhack-desk]", timeout=12000)
@@ -88,13 +88,20 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temp, sync_playwright() a
         panel.wait_for_selector(".engineRow")
         rows = panel.locator(".engineRow").all_inner_texts()
         print(rows)
-        assert len(rows) == 6 and not any("typed@example.org" in r for r in rows)
+        assert len(rows) == 7 and any("Attach my resume" in r for r in rows) and not any("typed@example.org" in r for r in rows)
         assert page.input_value("#first") == "", "nothing is written before the click"
         gender = next(r for r in rows if "gender" in r)
         assert "Woman" not in gender and "Man" not in gender
+        if os.environ.get("JOBHACK_SHOTS"):
+            panel.set_viewport_size(dict(width=400, height=900))
+            panel.screenshot(path=Path(os.environ["JOBHACK_SHOTS"]) / "fill.png", full_page=True)
         press("engineFill")
         panel.wait_for_selector("#notice:has-text('Filled')")
         print(panel.inner_text("#notice"))
+        assert "Resume: " in panel.inner_text("#notice") and "Filled 5 / 5" in panel.inner_text("#notice")
+        name, head = page.evaluate("""async () => { const f = document.querySelector('#cv').files[0]; return [f.name, (await f.text()).slice(0, 4)] }""")
+        print(name)
+        assert name.endswith(".pdf") and head == "%PDF"
         assert page.input_value("#first") == "Ana"
         assert float(page.input_value("#years")) >= 1
         assert page.input_value("#range") in ("b", "c")

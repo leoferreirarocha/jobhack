@@ -310,3 +310,30 @@
     transition: none;
   }
 }
+.routines {
+  border-bottom: 1px solid var(--line);
+}
+.routines > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.routines > summary::before {
+  content: "▸";
+  color: var(--pink);
+}
+.routines[open] > summary::before {
+  content: "▾";
+}
+.routines > summary h2 {
+  margin: 0;
+}
+.routines > summary > span:last-child {
+  flex-basis: 100%;
+  font-weight: 400;
+  color: var(--sub);
+}
+.routines > form {
+  margin-top: 18px;
+}

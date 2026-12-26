@@ -248,6 +248,38 @@ class Flows(unittest.TestCase):
             read_board("workable:sample", "Example")[0]["location"], "Recife, Brazil"
         )
 
+    def test_first_run_starts_from_a_copy_of_the_previous_edition(self):
+        import json
+        from pathlib import Path
+
+        import app
+
+        with self.s.connection() as db:
+            self.s.put(db, "plan", self.s.get(db, "plan", {}) | dict(send=True, cadence="daily"))
+        old, new = self.s.folder, self.s.folder / "next"
+        before = (old / "jobpilot.sqlite3").read_bytes()
+        self.assertTrue(app.inherit(new, old))
+        state = Service(new).action("state", {})
+        self.assertEqual(state["resume"], RESUME)
+        self.assertEqual((state["plan"]["send"], state["plan"]["cadence"]), (False, "off"))
+        # The previous edition keeps working and later runs never overwrite the new data.
+        self.assertEqual((old / "jobpilot.sqlite3").read_bytes(), before)
+        self.assertFalse(app.inherit(new, old))
+        broken = Path(self.s.folder) / "broken"
+        broken.mkdir()
+        (broken / "jobpilot.sqlite3").write_text(json.dumps("not a database"))
+        self.assertFalse(app.inherit(broken / "next", broken))
+        self.assertEqual(list((broken / "next").iterdir()), [])
+
+    def test_resume_can_be_saved_while_sources_refresh(self):
+        with self.s.exclusive(reading=True):
+            self.s.action("resume", {"text": RESUME + "\nGodot"})
+            with self.assertRaises(ValueError):
+                self.s.action("board", dict(slug="x", provider="lever", name="x"))
+        with self.s.exclusive(), self.assertRaises(ValueError):
+            self.s.action("resume", {"text": RESUME})
+        self.assertIn("Godot", self.s.action("state", {})["resume"])
+
 
 if __name__ == "__main__":
     unittest.main()

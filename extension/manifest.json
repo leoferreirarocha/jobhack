@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "JobHack Fill Preview",
+  "name": "JobHack Fill",
   "description": "Import job listings and fill application forms with answers from your local JobHack profile. You submit the application.",
-  "version": "0.21.2",
+  "version": "0.22.0",
   "externally_connectable": { "matches": ["http://localhost/*", "http://127.0.0.1/*"] },
   "permissions": ["activeTab", "scripting", "sidePanel"],
   "optional_host_permissions": ["https://*/*"],
@@ -16,7 +16,7 @@
   "side_panel": { "default_path": "popup.html?side" },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "JobHack Fill · Preview 0.21.2",
+    "default_title": "JobHack Fill 0.22.0",
     "default_icon": {
       "16": "icons/icon-16.png",
       "20": "icons/icon-20.png",

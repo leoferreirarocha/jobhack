@@ -51,6 +51,8 @@ NOTES = {
     "field-invalid": ("The page does not accept a field.", "A página não aceita um dos campos."),
     "not-kept": ("The page changed a filled field.", "A página alterou um campo preenchido."),
     "contradiction": ("Two answers do not agree.", "Duas respostas não combinam."),
+    "resume-mismatch": ("An answer does not match the attached resume.", "Uma resposta não combina com o currículo anexado."),
+    "watching": ("Up to date. New jobs join the queue when they appear.", "Tudo em dia. Vagas novas entram na fila quando aparecerem."),
     "pilot-approval": ("Ready. Review it and authorize the submission.", "Pronta. Revise e autorize o envio."),
     "unconfirmed": ("Sent, but the portal did not confirm it. Check before trying again.", "Enviada, mas o portal não confirmou. Verifique antes de tentar de novo."),
     "challenge-after-submit": ("The portal asked for a check after the submission.", "O portal pediu uma verificação depois do envio."),
@@ -163,7 +165,7 @@ def release(db, review):
 
 def reopen(db):
     """The profile or the rules changed: give the waiting applications another turn."""
-    reasons = ("profile-missing", "duration-missing", "absent", "salary-missing", "salary-currency", "statement-missing", "review-category", "consent-required", "no-material", "document-missing", "not-authorized", "document-name", "format")
+    reasons = ("profile-missing", "duration-missing", "absent", "salary-missing", "salary-currency", "statement-missing", "review-category", "consent-required", "no-material", "document-missing", "not-authorized", "document-name", "format", "resume-mismatch")
     marks = ",".join("?" * len(reasons))
     rows = db.execute(f"SELECT id FROM apply_task WHERE state='review' AND submitted_at='' AND reason IN ({marks})", reasons).fetchall()
     for row in rows:
@@ -182,6 +184,26 @@ def approve(service, db, task):
     queue.move(db, task, "waiting", "resolved", next_at=0, attempts=0)
 
 
+def stop_following(db, ident):
+    """Finish what is in the queue without looking for more jobs."""
+    row = queue.campaign(db, ident)
+    if not row or row["status"] not in ("running", "paused"):
+        raise ValueError("This action is not available now.")
+    db.execute(
+        "UPDATE apply_campaign SET options=?,reason=CASE WHEN reason='watching' THEN '' ELSE reason END WHERE id=?",
+        (store.dump(row["options"] | dict(follow=False)), ident),
+    )
+
+
+def accept(db, task):
+    """The candidate checked the differences and keeps these answers and this file."""
+    row = queue.load(db, task)
+    if row["state"] != "review" or row["reason"] != "resume-mismatch" or not row["checkpoint"].get("clash"):
+        raise ValueError("This application is not waiting for this check.")
+    queue.checkpoint(db, task, accepted=documents.signature(row["checkpoint"]["clash"]))
+    queue.move(db, task, "waiting", "resolved", next_at=0, attempts=0)
+
+
 def open_task(service, db, task):
     """Reopen the page for the person. The task continues by itself afterwards."""
     row = queue.load(db, task)
@@ -194,9 +216,9 @@ def open_task(service, db, task):
 # ----------------------------------------------------------------- campaigns
 
 
-def candidates(service, db, ids=None):
+def candidates(service, db, ids=None, filters=None):
     """Jobs of the current search, best matches first, or an explicit selection."""
-    filters = service.get(db, "profile", {})
+    filters = filters or service.get(db, "profile", {})
     if ids is not None:
         if not isinstance(ids, list) or not 0 < len(ids) <= 20000:
             raise ValueError("Select the jobs.")
@@ -214,7 +236,7 @@ def candidates(service, db, ids=None):
 
 
 def selected(service, db, opts, ids=None):
-    for job in candidates(service, db, ids):
+    for job in candidates(service, db, ids, opts.get("filters")):
         if opts["minScore"] and (job["score"] is None or job["score"] < opts["minScore"]):
             continue
         email = opts["emails"] and job["recipient"]
@@ -273,6 +295,12 @@ def begin(service, db, data):
     if not ready["authorized"]:
         raise ValueError("Authorize the answer rules first.")
     opts = settings(data)
+    opts.pop("filters", None)
+    if data.get("ids") is not None:
+        opts["follow"] = False  # A list chosen by hand has no filters to follow.
+    if opts["follow"]:
+        # Later searches on the screen must not change what was authorized here.
+        opts["filters"] = service.get(db, "profile", {})
     if opts["emails"] and not ready["email"]:
         raise ValueError("Set up the email account and the authorized domains first.")
     if queue.running(db):
@@ -297,6 +325,10 @@ def overview(service, db, ident=0):
     if out["campaign"]:
         camp = out["campaign"]
         camp["note"] = note(camp["reason"])
+        camp["options"].pop("filters", None)
+        last = service.get(db, "applyFollow", {})
+        if camp["options"].get("follow") and camp["status"] in ("running", "paused"):
+            camp["follow"] = {k: last.get(k) for k in ("next", "at", "added")} if last.get("campaign") == camp["id"] else dict(next=0, at="", added=0)
         for item in camp["recent"]:
             item["text"] = note(item["note"])
         for item in camp["paused"]:
@@ -314,6 +346,7 @@ def details(db, task):
     row = queue.load(db, task)
     out["note"] = note(out["reason"])
     out["submitted"] = bool(row["submitted_at"])
+    out["clash"] = row["checkpoint"].get("clash", []) if out["reason"] == "resume-mismatch" else []
     out["portalMessage"] = row["checkpoint"].get("message", "")
     out["confirmationText"] = list(report.CONFIRMATION.get(out["confirmation"], ("", "")))
     for event in out["events"]:
@@ -377,19 +410,63 @@ def answers_for(service, db, data):
     out = []
     for f, q in zip(clean, questions):
         if f["type"] == "file":
-            out.append(explain(None, q) | dict(status="file"))
+            out.append(explain(None, q) | dict(status="file", document=document_kind(service, db, str(data.get("url") or "")) if q.intent == "resume" else None))
         else:
             out.append(explain(engine_.answer(q, f["required"]), q))
     return dict(answers=out, platform=platform, job=job["id"], authorized=bool(engine_.rules.get("authorized")))
 
 
-def page(service, db, url, sent=False):
-    """State of an address open in the person's browser, for JobHack Fill."""
+def queued(db, url):
     found = adapters.identify(url)
     job = dict(url=url, id="")
     row = db.execute(
         "SELECT id FROM apply_task WHERE identity IN (?,?) ORDER BY id DESC LIMIT 1", (queue.identity(job, found), queue.identity(job)),
     ).fetchone()
+    return found, row
+
+
+def document_kind(service, db, url):
+    """Which resume JobHack Fill would attach, before it is prepared."""
+    _, row = queued(db, url)
+    if row and queue.load(db, row[0])["version"]:
+        return ["The one prepared for this job", "O preparado para esta vaga"]
+    plan = service.get(db, "plan", {}) or {}
+    if plan.get("smart") or plan.get("tailored") or plan.get("reorder") or plan.get("skillsOnly"):
+        return ["Tailored by your saved plan", "Adaptado conforme sua rotina salva"]
+    return ["Your saved resume, unchanged", "Seu currículo salvo, sem alterações"]
+
+
+def document(service, db, data):
+    """The resume for the form open in the person's browser: the one of the queue when
+    there is one, else prepared under the same saved plan as a campaign."""
+    from .. import companion
+
+    url = str(data.get("url") or "")
+    _, row = queued(db, url)
+    task = queue.load(db, row[0]) if row else None
+    source = db.execute("SELECT body FROM jobs WHERE id=?", (task["job"],)).fetchone() if task else None
+    opts = queue.options(dict(document="auto"))
+    if source:
+        job, opts = json.loads(source[0]), queue.campaign(db, task["campaign"])["options"]
+    elif str(data.get("text") or "").strip() and str(data.get("company") or "").strip():
+        job = companion.from_page({k: str(data.get(k) or "")[:50000] for k in ("url", "title", "company", "text", "location")}, store.now)
+    else:
+        # A form without its description: nothing to tailor for.
+        job, opts = dict(id="", title=str(data.get("title") or "")[:260], company="", text="", url=url), opts | dict(document="base")
+    facts = profile.load(db)
+    name = facts.name() or (service.get(db, "plan", {}) or {}).get("name", "")
+    try:
+        found = documents.prepare(service, db, job, task or dict(version=0, digest=""), opts, name)
+    except documents.Unavailable as err:
+        return dict(note=note(str(err)))
+    if task and not task["submitted_at"] and task["state"] not in queue.ACTIVE:
+        db.execute("UPDATE apply_task SET version=?,document=?,digest=? WHERE id=?", (found["version"], found["name"], found["digest"], task["id"]))
+    return dict(name=found["name"], version=found["version"], size=found["size"], data=base64.b64encode(found["pdf"]).decode("ascii"))
+
+
+def page(service, db, url, sent=False):
+    """State of an address open in the person's browser, for JobHack Fill."""
+    found, row = queued(db, url)
     out = dict(platform=found["platform"], name=adapters.get(found["platform"]).name, task=None)
     if not row:
         return out
@@ -474,6 +551,8 @@ def action(service, cmd, data):
             out = answers_for(service, db, data)
         elif cmd == "applyPage":
             out = page(service, db, str(data.get("url") or "")[:2000], data.get("sent") is True)
+        elif cmd == "applyDocument":
+            out = document(service, db, data)
         elif cmd == "applyPreview":
             out = preview(service, db, data)
         elif cmd == "applyStart":
@@ -513,6 +592,12 @@ def action(service, cmd, data):
             out = {}
         elif cmd == "applyApprove":
             approve(service, db, int(data["task"]))
+            wake, out = True, {}
+        elif cmd == "applyAccept":
+            accept(db, int(data["task"]))
+            wake, out = True, {}
+        elif cmd == "applyFollow":
+            stop_following(db, int(data["id"]))
             wake, out = True, {}
         elif cmd == "applyReconcile":
             row = queue.reconcile(db, int(data["task"]), data.get("result"))

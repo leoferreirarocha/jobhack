@@ -64,6 +64,8 @@ function etaText(eta) {
       "Nothing left to run without you.",
       "Nada mais avança sem a sua ação.",
     );
+  if (eta.state === "watching")
+    return L("Everything found so far is done.", "Tudo o que foi encontrado até agora está concluído.");
   if (eta.state === "done") return "";
   const low = span(eta.low),
     high = span(eta.high);
@@ -75,6 +77,15 @@ function etaText(eta) {
         eta.samples +
         L(" attempts", " tentativas");
   return L("Time left: ", "Tempo restante: ") + range + " · " + basis;
+}
+function followText(f) {
+  const time = (value) =>
+    new Date(value).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    L("Looking for new jobs every 6 hours", "Buscando vagas novas a cada 6 horas") +
+    (f.at ? " · " + L("last ", "última ") + time(f.at) + ", " + amount(f.added) + L(" added so far", " incluídas até agora") : "") +
+    (f.next ? " · " + L("next ", "próxima ") + time(f.next * 1000) : "")
+  );
 }
 function centerShell() {
   return `<section class="panel stack automation" id="automation" aria-label="Automation Center"><div class="heading"><h2>AUTOMATION CENTER</h2><span id="acBadge"></span></div><div id="acBody" class="stack">${icon("loader-circle")}</div></section>`;
@@ -163,6 +174,8 @@ function centerControls(c) {
       out.push(btn("ac-requeue", L("Try again", "Tentar de novo") + " · " + amount(retry), "rotate-ccw", "", id));
   }
   out.push(btn("ac-export", L("Report", "Relatório"), "download", "", id));
+  if (c.follow)
+    out.push(btn("ac-unfollow", L("Stop looking for new jobs", "Parar de buscar vagas novas"), "search", "", id));
   if (["running", "paused"].includes(c.status))
     out.push(btn("ac-cancel", L("Cancel campaign", "Cancelar campanha"), "x", "danger", id));
   return out.join("");
@@ -206,6 +219,7 @@ function centerDraw() {
       .filter(Boolean)
       .map(info)
       .join("") +
+      (c.follow ? `<small>${esc(followText(c.follow))}</small>` : "") +
       (d.assist.url || d.assist.task
         ? `<div class="info">${L("The browser is open for you. JobHack continues when you finish.", "O navegador está aberto para você. O JobHack continua quando terminar.")} ${btn("ac-close", L("I am done", "Concluí"), "check")}</div>`
         : ""),
@@ -259,17 +273,17 @@ function campaignForm(d) {
   const r = d.ready,
     speed = "balanced";
   return `<form id="campaign" class="stack"><p>${L("Runs applications for the jobs of your current search, one at a time, in a browser window of its own. Sign in to each portal once.", "Executa candidaturas para as vagas da sua busca atual, uma por vez, numa janela própria do navegador. Entre em cada portal uma única vez.")}</p>
- <ul class="acReady">${readyRow(r.resume, L("Main resume saved", "Currículo principal salvo"), "nav", "cv", L("Add", "Adicionar"))}${readyRow(r.contact, L("Name and email in the application profile", "Nome e e-mail no perfil de candidatura"), "nav", "setup", L("Complete", "Preencher"))}${readyRow(r.authorized, L("Answer rules authorized", "Regras de resposta autorizadas"), "nav", "setup", L("Review and authorize", "Revisar e autorizar"))}${readyRow(r.legal >= 4, L("Work authorization, visa and consents", "Autorização de trabalho, visto e consentimentos"), "ap-tab", "legal", L("Complete", "Preencher"))}${readyRow(r.salary, L("Compensation", "Remuneração"), "ap-tab", "salary", L("Complete", "Preencher"))}</ul>
+ ${r.resume && r.contact && r.authorized ? "" : `<b>${L("Before the first campaign", "Antes da primeira campanha")}</b>`}<ul class="acReady">${readyRow(r.resume, L("Main resume saved", "Currículo principal salvo"), "nav", "cv", L("Add", "Adicionar"))}${readyRow(r.contact, L("Name and email in the application profile", "Nome e e-mail no perfil de candidatura"), "nav", "setup", L("Complete", "Preencher"))}${readyRow(r.authorized, L("Answer rules authorized", "Regras de resposta autorizadas"), "ap-tab", "rules", L("Review and authorize", "Revisar e autorizar"))}</ul>${r.legal >= 4 && r.salary ? "" : `<b>${L("Recommended: without these, forms that ask for them wait for you", "Recomendado: sem estes dados, os formulários que perguntarem por eles esperam por você")}</b>`}<ul class="acReady">${readyRow(r.legal >= 4, L("Work authorization, visa and consents", "Autorização de trabalho, visto e consentimentos"), "ap-tab", "legal", L("Complete", "Preencher"))}${readyRow(r.salary, L("Compensation", "Remuneração"), "ap-tab", "salary", L("Complete", "Preencher"))}</ul>
  <p id="acCount" role="status" class="acCount"></p>
  <fieldset><legend>${L("Channels", "Canais")}</legend>${check("portals", L("Application portals", "Portais de candidatura"), true)}${check("emails", L("Email, only when the posting asks for resumes there", "E-mail, só quando a vaga pede currículo por lá"), false)}</fieldset>
- <fieldset><legend>${L("Platforms", "Plataformas")}</legend><small>${L("None selected: all of them.", "Nenhuma selecionada: todas.")}</small><div>${[...Object.keys(centerPlatforms), "generic"].map((k) => check("platforms", platformName(k), false, k)).join("")}</div></fieldset>
  <div class="grid"><label>${L("Speed", "Velocidade")}<select name="speed">${Object.entries(centerSpeeds).map(([k, v]) => `<option value="${k}" ${k === speed ? "selected" : ""}>${esc(two(v))}${d.speeds[k] ? " · " + d.speeds[k][0] + " s " + L("per site", "por site") : ""}</option>`).join("")}</select></label>
- <label>${L("Resume to attach", "Currículo a anexar")}<select name="document"><option value="auto">${L("Follow my Autopilot plan", "Seguir meu plano do Autopilot")}</option><option value="plan">${L("Only tailored resumes", "Só currículos adaptados")}</option><option value="base">${L("My resume, unchanged", "Meu currículo, sem alterações")}</option></select></label>
+ <label>${L("Resume to attach", "Currículo a anexar")}<select name="document"><option value="auto">${L("Follow my saved plan", "Seguir minha rotina salva")}</option><option value="plan">${L("Only tailored resumes", "Só currículos adaptados")}</option><option value="base">${L("My resume, unchanged", "Meu currículo, sem alterações")}</option></select></label>
  ${input(L("Minimum match (%)", "Compatibilidade mínima (%)"), "minScore", 0, "", "number", 'min="0" max="100"')}
  ${input(L("Maximum applications (0 = all)", "Máximo de candidaturas (0 = todas)"), "limit", 0, "", "number", 'min="0" max="100000"')}</div>
  <div class="grid" id="acCustom" hidden>${input(L("Seconds between applications on the same site", "Segundos entre candidaturas no mesmo site"), "gapSite", 90, "", "number", `min="${d.floor[0]}" max="86400"`)}${input(L("On the same platform", "Na mesma plataforma"), "gapPlatform", 40, "", "number", `min="${d.floor[1]}" max="86400"`)}${input(L("Between any two", "Entre quaisquer duas"), "gapAny", 15, "", "number", `min="${d.floor[2]}" max="86400"`)}</div>
- <details><summary>${L("More options", "Mais opções")}</summary><div class="stack"><div class="grid">${input(L("Applications per day (0 = no limit)", "Candidaturas por dia (0 = sem limite)"), "daily", 0, "", "number", 'min="0" max="5000"')}${input(L("Attempts per job", "Tentativas por vaga"), "attempts", 3, "", "number", 'min="1" max="8"')}${input(L("Campaign name", "Nome da campanha"), "name")}</div>
+ <details><summary>${L("More options", "Mais opções")}</summary><div class="stack"><fieldset><legend>${L("Platforms", "Plataformas")}</legend><small>${L("None selected: all of them.", "Nenhuma selecionada: todas.")}</small><div>${[...Object.keys(centerPlatforms), "generic"].map((k) => check("platforms", platformName(k), false, k)).join("")}</div></fieldset><div class="grid">${input(L("Applications per day (0 = no limit)", "Candidaturas por dia (0 = sem limite)"), "daily", 0, "", "number", 'min="0" max="5000"')}${input(L("Attempts per job", "Tentativas por vaga"), "attempts", 3, "", "number", 'min="1" max="8"')}${input(L("Campaign name", "Nome da campanha"), "name")}</div>
  ${check("letters", L("Send cover letters when the form has a field for them", "Enviar carta de apresentação quando o formulário tiver o campo"), false)}${check("screenshots", L("Keep a masked screenshot of each confirmation", "Guardar uma captura mascarada de cada confirmação"), false)}${check("visible", L("Show the browser while it works", "Mostrar o navegador durante a execução"), true)}</div></details>
+ ${check("follow", L("Keep looking: every 6 hours, search again and apply to new jobs that match the filters you have now", "Continuar procurando: a cada 6 horas, buscar de novo e enviar candidaturas às vagas novas que combinem com os filtros de agora"), false)}
  ${check("pilot", L("Pilot: up to 5 real applications, and I authorize each one before it is sent", "Piloto: até 5 candidaturas reais, e eu autorizo cada uma antes do envio"), !d.campaigns.length)}
  ${check("confirm", L("I authorize JobHack to submit these applications with my profile and my answer rules.", "Autorizo o JobHack a enviar estas candidaturas com meu perfil e minhas regras de resposta."), false)}
  <div class="actions"><button class="primary">${icon("send")}${L("Start", "Iniciar")}</button>${btn("ac-signin", L("Sign in to a portal", "Entrar num portal"), "external-link")}${d.campaign ? btn("ac-back", L("Back", "Voltar"), "arrow-left") : ""}</div></form>`;
@@ -281,6 +295,7 @@ function campaignOptions(form) {
     portals: f.has("portals"),
     emails: f.has("emails"),
     platforms: f.getAll("platforms"),
+    follow: f.has("follow") && !f.has("pilot"),
     speed: f.get("speed"),
     interval: [n("gapSite"), n("gapPlatform"), n("gapAny")],
     document: f.get("document"),
@@ -300,6 +315,9 @@ async function campaignCount() {
     slot = $("#acCount");
   if (!form) return;
   $("#acCustom").hidden = form.elements.speed.value !== "custom";
+  // The pilot has a fixed size, so it never looks for more jobs.
+  form.elements.follow.disabled = form.elements.pilot.checked;
+  if (form.elements.pilot.checked) form.elements.follow.checked = false;
   const turn = ++countRun;
   slot.textContent = L("Counting jobs…", "Contando vagas…");
   try {
@@ -394,10 +412,13 @@ async function taskPanel(id) {
       btn("ac-applied", L("The portal shows it was received", "O portal mostra que foi recebida"), "check", "primary", r.id),
       btn("ac-missing", L("Nothing was received, try again", "Nada foi recebido, tentar de novo"), "rotate-ccw", "", r.id),
     );
+  if (r.clash.length)
+    acts.unshift(btn("ac-accept", L("My answers are right, continue", "Minhas respostas estão certas, continuar"), "check", "primary", r.id));
   modal(
     r.title,
     `<div class="stack receipt"><div class="heading"><b>${esc(r.company)}</b>${badge(stateName(r.state), stateTone(r.state))}</div>
  ${r.reason ? info(two(r.note) + (r.portalMessage ? " “" + r.portalMessage + "”" : "")) : ""}
+ ${r.clash.length ? `<ul class="acAnswers">${r.clash.map((x) => `<li class="assumption"><b>${esc(x.question)}</b><p>${L("Form: ", "Formulário: ")}${esc(x.answer)}</p><p>${L("Attached resume: ", "Currículo anexado: ")}${esc(x.resume)}</p></li>`).join("")}</ul><small>${L("If the answer or the resume is wrong, correct it in Profile or Resume and put the job back in the queue.", "Se a resposta ou o currículo estiver errado, corrija em Perfil ou Currículo e devolva a vaga à fila.")}</small>` : ""}
  <div class="actions">${acts.join("")}${r.url ? link(r.url, L("Open posting", "Abrir vaga")) : ""}</div>
  <dl class="facts">${line("ID", "#" + r.id)}${line(L("Platform", "Plataforma"), platformName(r.platform))}${line(L("Date", "Data"), stamp(r.date))}${line(L("Channel", "Canal"), { portal: L("Browser", "Navegador"), email: "E-mail", api: L("Official API", "API oficial") }[r.channel])}${line(L("Resume", "Currículo"), r.resume ? "#" + r.resume + " · " + r.document : "")}${line("SHA-256", r.digest)}${line(L("Confirmation", "Confirmação"), two(r.confirmationText))}${line(L("Message", "Mensagem"), r.message)}${line(L("Reference", "Referência"), r.reference)}${line(L("Attempts", "Tentativas"), String(r.attempts || ""))}</dl>
  ${r.resume ? `<div class="actions">${btn("originalFile", "PDF #" + r.resume, "download", "", r.resume)}</div>` : ""}
@@ -504,6 +525,14 @@ async function centerAction(action, id) {
       await api("applyApprove", { task: Number(id) });
       dialog.close();
       toast(L("Authorized. It will be sent now.", "Autorizada. Será enviada agora."));
+      return centerPoll();
+    case "accept":
+      await api("applyAccept", { task: Number(id) });
+      dialog.close();
+      return centerPoll();
+    case "unfollow":
+      await api("applyFollow", { id: Number(id) });
+      toast(L("The campaign will end with the jobs it already has.", "A campanha termina com as vagas que já tem."));
       return centerPoll();
     case "open":
       await api("applyOpen", { task: Number(id) });

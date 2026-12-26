@@ -8,9 +8,10 @@ from io import BytesIO
 from pypdf import PdfReader
 
 from .. import archive, languages, optimizer, skill_tail
-from ..matching import find, fold, terms
+from ..matching import find, fold, skills, terms
 from ..onepage import compact, export_pdf, lines_of
-from . import store
+from . import options, store, tenure
+from .questions import yes_no
 
 BASE = "apply:base"
 
@@ -187,15 +188,96 @@ def read(service, db, kind):
 
 
 
-def conflicts(text, answers):
-    """Contact details answered in the form that contradict the attached resume."""
+@lru_cache(32)
+def outline(text):
+    """What the attached file states, read again from its own words."""
+    from .profile import extract, interval
+
+    found = extract(text, "document")
+    work = [i for r in found.get("experiences", ()) if (i := interval(r))]
+    every = work + [i for k in ("projects", "education") for r in found.get(k, ()) if (i := interval(r))]
+    return dict(
+        work=tenure.union(work) / 12 if work else None,
+        first=(max(b for _, b in every) - min(a for a, _ in every)) / 12 if every else None,
+        level=found.get("educationLevel", ""), education=found.get("education", []),
+        experiences=found.get("experiences", []), skills=skills(fold(text)),
+        languages={r["name"]: r["level"] for r in found.get("languages", ()) if r["level"]},
+    )
+
+
+def rank(kind, text, value=""):
+    """Position of an answer on a scale, or None when its wording is not on it."""
+    order = options.ORDER[kind]
+    if value in order:
+        return order.index(value)
+    return next((i for i, k in enumerate(order) if options.match(k, text)), None)
+
+
+GENERIC = {fold(w) for w in "university universidade college faculdade instituto institute school escola centro bacharelado bacharel bachelor degree curso course studio studios estudio company empresa ltda inc group grupo developer desenvolvedor desenvolvedora analyst analista senior junior pleno the and with para dos das".split()}
+
+
+def shares(text, names):
+    """The answer names one of these, or there is nothing to compare."""
+    if any(fold(n) in fold(text) or fold(text) in fold(n) for n in names if n):
+        return True
+    words = set(re.findall(r"\w{3,}", fold(text))) - GENERIC
+    names = [n for n in (set(re.findall(r"\w{3,}", fold(n))) - GENERIC for n in names if n) if n]
+    return not words or not names or any(words & n for n in names)
+
+
+def conflicts(text, rows):
+    """Answers that state something the attached resume contradicts. An omission is not
+    a contradiction, and rules the candidate authorized are labelled, not blocked."""
     out = []
     emails = {e.lower() for e in re.findall(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", text)}
     numbers = [re.sub(r"\D", "", n) for n in re.findall(r"\+?\d[\d ().-]{7,}\d", "\n".join(lines_of(text)[:12]))]
-    for intent, value in answers:
-        if intent == "email" and emails and value.lower() not in emails:
-            out.append("email")
-        elif intent == "phone" and numbers and len(re.sub(r"\D", "", value)) >= 8:
+    seen = outline(text)
+
+    def clash(q, found, stated):
+        out.append(dict(intent=q.intent, question=q.text[:300], answer=str(found.text)[:200], resume=str(stated)[:200]))
+
+    for q, found in rows:
+        value = str(found.text)
+        years = float(found.value) / (12 if q.unit == "months" else 1) if q.kind == "number" and re.fullmatch(r"\d+(?:\.\d+)?", str(found.value)) else None
+        if q.intent == "email" and emails and value.lower() not in emails:
+            clash(q, found, ", ".join(sorted(emails)))
+        elif q.intent == "phone" and numbers and len(re.sub(r"\D", "", value)) >= 8:
             if not any(n[-8:] == re.sub(r"\D", "", value)[-8:] for n in numbers if len(n) >= 8):
-                out.append("phone")
+                clash(q, found, numbers[0])
+        elif found.nature == "assumption" or found.rule in ("fallback-listed", "absent-zero"):
+            continue
+        elif q.intent == "totalYears" and years is not None and seen["work"] is not None:
+            if abs(years - seen["work"]) > 1:
+                clash(q, found, f"{seen['work']:.1f}")
+        elif q.intent == "skillYears" and years is not None and seen["first"] is not None and years > seen["first"] + 1:
+            clash(q, found, f"{seen['first']:.1f}")
+        elif q.intent == "skillHas" and q.scope != "professional" and len(q.subjects) == 1 and q.subjects[0] in seen["skills"]:
+            if found.value is False or yes_no(value) == "no":
+                clash(q, found, q.subjects[0])
+        elif q.intent in ("educationLevel", "degree") and seen["level"]:
+            stated, claimed = rank("education", "", seen["level"]), rank("education", value, str(found.value))
+            if stated is not None and claimed is not None and claimed > stated:
+                clash(q, found, next((r["course"] for r in seen["education"] if r["degree"]), seen["level"]))
+        elif q.intent == "graduationDate":
+            ends = {r["end"][:4] for r in seen["education"] if r.get("end")}
+            year = re.search(r"(?:19|20)\d\d", str(found.value) + " " + value)
+            if ends and year and year[0] not in ends:
+                clash(q, found, ", ".join(sorted(ends)))
+        elif q.intent in ("institution", "course"):
+            names = [r[q.intent] for r in seen["education"]]
+            if not shares(value, names):
+                clash(q, found, ", ".join(n for n in names if n))
+        elif q.intent in ("currentCompany", "currentRole"):
+            names = [r["company" if q.intent == "currentCompany" else "title"] for r in seen["experiences"]]
+            if not shares(value, names):
+                clash(q, found, ", ".join(n for n in names if n))
+        elif q.intent == "languageLevel" and len(q.subjects) == 1 and q.subjects[0] in seen["languages"]:
+            stated, claimed = rank("level", "", seen["languages"][q.subjects[0]]), rank("level", value, str(found.value))
+            if claimed is not None and claimed > stated:
+                clash(q, found, seen["languages"][q.subjects[0]])
     return out
+
+
+def signature(rows):
+    """The candidate accepts exactly these differences, not later ones."""
+    return hashlib.sha256(store.dump([[r["intent"], r["question"], r["answer"], r["resume"]] for r in rows]).encode()).hexdigest()

@@ -5,7 +5,7 @@ import re
 import sqlite3
 import unittest
 
-from jobpilot.apply import bank, families, policy, profile, salary, store, tenure
+from jobpilot.apply import bank, documents, families, policy, profile, salary, store, tenure
 from jobpilot.apply.answers import Answer, Pending, Responder, Skip, contradictions
 from jobpilot.apply.questions import interpret, similarity
 
@@ -464,6 +464,31 @@ class BankAndPolicy(Engine):
         self.assertEqual(self.value(engine, "Do you have at least 9 years of experience with Unity?", "radio", YN), "No")
         other = self.responder(job(company="Other"), rules=scoped)
         self.assertIsInstance(self.ask(other, "Why do you want to work with us?", "textarea"), Answer)
+
+    def test_form_against_the_attached_resume(self):
+        def clash(label, value, kind="text", nature="fact", rule="profile", **raw):
+            question = interpret(dict(label=label, type=kind, **raw), lang="en")
+            found = Answer(value, str(value), rule, question.category, question.intent, nature=nature)
+            return [r["intent"] for r in documents.conflicts(RESUME, [(question, found)])]
+
+        self.assertEqual(clash("Email", "other@example.org"), ["email"])
+        self.assertEqual(clash("Email", "ana@example.org"), [])
+        self.assertEqual(clash("How many years of professional experience do you have?", 12, "number"), ["totalYears"])
+        self.assertEqual(clash("How many years of professional experience do you have?", 5, "number"), [])
+        self.assertEqual(clash("How many years of experience do you have with Unity?", 20, "number"), ["skillYears"])
+        # The authorized minimum is labelled in the receipt instead of being blocked.
+        self.assertEqual(clash("How many years of experience do you have with Unity?", 20, "number", "assumption", "minimum-policy"), [])
+        # A skill the resume does not mention is an omission, not a contradiction.
+        self.assertEqual(clash("How many years of experience do you have with Figma?", 2, "number"), [])
+        levels = ["High school", "Bachelor's degree", "Master's degree", "PhD"]
+        self.assertEqual(clash("Highest level of education", "Master's degree", "select", options=levels), ["educationLevel"])
+        self.assertEqual(clash("Highest level of education", "Bachelor's degree", "select", options=levels), [])
+        self.assertEqual(clash("Which university did you attend?", "Other University"), ["institution"])
+        self.assertEqual(clash("Which university did you attend?", "Example University"), [])
+        self.assertEqual(clash("Current company", "Sample Studio"), [])
+        self.assertEqual(clash("Current company", "Big Corp"), ["currentCompany"])
+        self.assertEqual(clash("What is your English level?", "Native", "select", options=["Basic", "Fluent", "Native"]), ["languageLevel"])
+        self.assertEqual(clash("What is your English level?", "Fluent", "select", options=["Basic", "Fluent", "Native"]), [])
 
     def test_later_profile_change_reaches_the_next_application(self):
         self.fill(city="Campinas")

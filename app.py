@@ -190,6 +190,37 @@ class Page(BaseHTTPRequestHandler):
             )
 
 
+def inherit(folder, old):
+    """First run after the previous edition: start from a copy of its data. The old
+    folder is only read. Sending and schedules stay off until they are saved again."""
+    import sqlite3
+    from contextlib import closing
+
+    source, target = old / "jobpilot.sqlite3", folder / "jobpilot.sqlite3"
+    if target.exists() or not source.is_file():
+        return False
+    folder.mkdir(parents=True, exist_ok=True)
+    copy = folder / "inherit.tmp"
+    copy.unlink(missing_ok=True)
+    try:
+        with (
+            closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as a,
+            closing(sqlite3.connect(copy)) as b,
+        ):
+            a.backup(b)
+            row = b.execute("SELECT value FROM kv WHERE k='plan'").fetchone()
+            if row:
+                plan = json.loads(row[0]) | dict(send=False, cadence="off")
+                b.execute("UPDATE kv SET value=? WHERE k='plan'", (json.dumps(plan, ensure_ascii=False),))
+                b.commit()
+    except (sqlite3.Error, OSError, ValueError):
+        # Never stop the app because of the older data. It can still be imported by backup.
+        copy.unlink(missing_ok=True)
+        return False
+    os.replace(copy, target)
+    return True
+
+
 def main():
     folder = (
         Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JobHackPreview021"
@@ -218,6 +249,8 @@ def main():
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("image/svg+xml", ".svg")
     mimetypes.add_type("font/woff2", ".woff2")
+    if not preview_test:
+        inherit(folder, folder.with_name("JobPilotLocal"))
     service = Service(folder)
     if sys.argv[1:] == ["--cycle"]:
         try:

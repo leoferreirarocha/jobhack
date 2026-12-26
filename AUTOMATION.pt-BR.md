@@ -1,4 +1,4 @@
-# Motor de candidaturas · 0.21.2 preview
+# Motor de candidaturas do JobHack
 
 Avaliação técnica do código anterior, decisões tomadas, uso, limites e o que ainda não foi verificado.
 
@@ -7,6 +7,7 @@ Avaliação técnica do código anterior, decisões tomadas, uso, limites e o qu
 | Item | Situação |
 | --- | --- |
 | Formulários do Greenhouse, Lever, Ashby, Workable, Gupy e um site próprio | Testados com páginas fictícias locais. **Nenhum portal real foi acessado.** |
+| Anexo do currículo pela extensão | Testado no Chromium com formulário fictício |
 | Campanha de 4.200 vagas, com queda no meio | Testada com portal simulado: nenhuma candidatura repetida |
 | Windows: executável, DPAPI, Task Scheduler, início com o Windows | Código escrito, **não executado no Windows** |
 | APIs oficiais (Greenhouse, Ashby, Workable) | Testadas com servidor simulado. Exigem chave emitida pela empresa |
@@ -93,6 +94,14 @@ A opção **Declara que as informações de cada candidatura são verdadeiras** 
 
 No Equilibrado, 4.200 vagas distribuídas em cinco plataformas levam no mínimo cerca de 18 horas só de intervalos, e mais quando uma plataforma concentra as vagas. O tempo real depende dos portais. Um aviso de excesso (HTTP 429) pausa só aquele site, pelo tempo que ele pedir.
 
+### Vagas novas
+
+**Continuar procurando** faz a campanha buscar de novo a cada 6 horas. Entram na fila só as vagas que combinam com os filtros do momento em que você autorizou, até o máximo de candidaturas definido. Mudar a busca na tela não muda a campanha. Quando não há mais nada a enviar, ela fica aberta e mostra a hora da próxima busca. **Parar de buscar vagas novas** encerra esse acompanhamento. A opção não vale para o piloto nem para uma lista escolhida à mão.
+
+### Resposta diferente do currículo
+
+Antes do envio, o motor compara as respostas com o texto do PDF que será anexado: e-mail, telefone, empresa e cargo atuais, formação, curso, instituição, conclusão, idiomas e tempo de experiência. Se algo não combinar, a vaga para e mostra os dois lados. Você confirma as respostas ou corrige o perfil ou o currículo e devolve a vaga à fila. Uma competência que só não aparece no PDF não conta como diferença. O tempo mínimo declarado por uma regra que você autorizou também não, porque já vem marcado no comprovante.
+
 ### Execução longa
 
 - A campanha continua com a janela do JobHack fechada, enquanto o computador estiver ligado e a sessão do Windows aberta.
@@ -104,6 +113,7 @@ No Equilibrado, 4.200 vagas distribuídas em cinco plataformas levam no mínimo 
 A extensão continua sem botão de envio e sem acesso permanente a sites. Novidades:
 
 - **Responder com meu perfil do JobHack** envia as perguntas do formulário aberto ao aplicativo local e mostra cada resposta com a origem. Respostas protegidas ou que não vêm do seu histórico ficam desmarcadas.
+- **Anexar meu currículo (PDF)** usa o arquivo preparado para a vaga, se ela estiver na fila. Se não estiver, prepara um pela sua rotina salva. O site pode receber o arquivo assim que ele é anexado. Outros arquivos, como fotos e certificados, continuam com você.
 - O painel mostra a plataforma e a situação da vaga na fila. **Eu enviei esta candidatura** registra um envio feito por você.
 - **Sempre ler este site** pede a permissão de um único site e pode ser desfeito no mesmo botão.
 

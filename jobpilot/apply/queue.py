@@ -52,6 +52,7 @@ DEFAULTS = dict(
     minScore=0, limit=0, daily=0, emails=False, portals=True, platforms=[],
     speed="balanced", interval=[90, 40, 15], document="auto", letters=False,
     visible=True, assist=10, attempts=3, pilot=0, screenshots=False,
+    follow=False,
 )
 
 
@@ -62,8 +63,12 @@ def options(data):
         if not 0 <= out[key] <= top:
             raise ValueError("Check the campaign limits.")
     out["attempts"] = max(1, out["attempts"])
-    for key in ("emails", "portals", "letters", "visible", "screenshots"):
+    for key in ("emails", "portals", "letters", "visible", "screenshots", "follow"):
         out[key] = out[key] is True
+    # The pilot has a fixed size. Filters are the ones authorized at the start.
+    out["follow"] = out["follow"] and not out["pilot"]
+    if isinstance(data.get("filters"), dict):
+        out["filters"] = data["filters"]
     if out["speed"] not in (*SPEEDS, "custom"):
         raise ValueError("Choose a speed.")
     if out["document"] not in ("auto", "plan", "base"):
@@ -130,6 +135,23 @@ def create(db, name, opts, rows, identify):
         "INSERT INTO apply_campaign(name,status,options,created) VALUES(?,?,?,?)",
         (name[:80] or "Campaign", "draft", store.dump(opts), store.now()),
     ).lastrowid
+    if not insert(db, ident, opts, rows, identify):
+        raise ValueError("No jobs match the campaign settings.")
+    return ident
+
+
+def extend(db, row, rows, identify):
+    """New jobs for a running campaign. Known ones are ignored, the total limit is kept."""
+    have = db.execute("SELECT count(*) FROM apply_task WHERE campaign=?", (row["id"],)).fetchone()[0]
+    limit = row["options"]["limit"]
+    if limit and have >= limit:
+        return 0
+    known = {r[0] for r in db.execute("SELECT job FROM apply_task WHERE campaign=?", (row["id"],))}
+    fresh = (job for job in rows if job["id"] not in known)
+    return insert(db, row["id"], row["options"] | dict(limit=limit and limit - have), fresh, identify)
+
+
+def insert(db, ident, opts, rows, identify):
     batch, total = [], 0
 
     def flush():
@@ -159,9 +181,7 @@ def create(db, name, opts, rows, identify):
         if opts["limit"] and total >= opts["limit"]:
             break
     flush()
-    if not total:
-        raise ValueError("No jobs match the campaign settings.")
-    return ident
+    return total
 
 
 def campaign(db, ident=0):
@@ -545,6 +565,8 @@ def estimate(db, row, states, moment):
     waiting = sum(n for n, _ in left.values())
     if row["status"] == "paused":
         return dict(state="paused")
+    if not waiting and not pending and row["options"].get("follow") and not any(states.get(s) for s in HELP):
+        return dict(state="watching")
     if not waiting and not pending:
         return dict(state="help" if any(states.get(s) for s in HELP) else "done")
     seen = {}
@@ -606,10 +628,13 @@ def requeue(db, ident, *, task=0, states=("review", "auth", "blocked", "failed",
         raise ValueError("Submitted applications are never repeated.")
     marks = ",".join("?" * len(states))
     rows = db.execute(
-        f"SELECT id FROM apply_task WHERE campaign=? AND (?=0 OR id=?) AND state IN ({marks}) AND submitted_at=''",
+        f"SELECT id,reason FROM apply_task WHERE campaign=? AND (?=0 OR id=?) AND state IN ({marks}) AND submitted_at=''",
         (ident, task, task, *states),
     ).fetchall()
     for row in rows:
+        if row["reason"] == "resume-mismatch":
+            # The resume may have been corrected: prepare the document again.
+            db.execute("UPDATE apply_task SET version=0,document='',digest='' WHERE id=?", (row["id"],))
         move(db, row["id"], "waiting", "requeued", attempts=0, next_at=0, finished="")
     return len(rows)
 

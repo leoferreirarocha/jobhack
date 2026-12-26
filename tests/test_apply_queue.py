@@ -1,8 +1,10 @@
 """Persistent queue, reports, email channel and commands, at the size of real use.
 Portals and mail servers are simulated; nothing leaves this computer."""
 
+import base64
 import csv
 import gc
+import hashlib
 import io
 import json
 import smtplib
@@ -14,7 +16,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from jobpilot import delivery, launcher, vault
-from jobpilot.apply import adapters, bank, browser, center, engine, policy, profile, queue, report, store
+from jobpilot.apply import adapters, bank, browser, center, documents, engine, policy, profile, queue, report, store
 from jobpilot.matching import analyze
 from jobpilot.service import Service
 from jobpilot.sources import listing
@@ -243,6 +245,92 @@ class Commands(Base):
         with self.assertRaises(ValueError):
             self.act("applyControl", id=ident, action="resume")
         self.assertEqual(len(self.worker.sent), 1)
+
+    def test_campaign_keeps_looking_with_the_authorized_filters(self):
+        self.jobs(3)
+        with self.service.connection() as db:
+            self.service.put(db, "profile", self.service.get(db, "profile", {}) | dict(roles="Unity Developer"))
+        opts = dict(speed="custom", interval=[0, 0, 0], document="base", follow=True, limit=6)
+        ident = self.act("applyStart", options=opts, confirm=True)["id"]
+        self.worker.serve(once=True)
+        state = self.act("applyCenter")["campaign"]
+        # Everything is done, but the campaign stays open.
+        self.assertEqual((state["status"], state["reason"], state["done"], state["eta"]["state"]), ("running", "watching", 3, "watching"))
+        self.assertNotIn("filters", state["options"])
+        with self.service.connection() as db:
+            # A later search on the screen must not change what was authorized.
+            self.service.put(db, "profile", self.service.get(db, "profile", {}) | dict(roles="Nurse"))
+            self.service.save_jobs(db, [posting(n) for n in range(10, 12)] + [analyze(listing("greenhouse:org", "Clinic", "Nurse", "Brazil", "Hospital care", "https://boards.greenhouse.io/clinic/jobs/77", ""))])
+        self.worker.once = False
+        calls = []
+        self.service.refresh = lambda: calls.append(1) or []
+        self.assertEqual(self.worker.follow(), 0, "not due yet")
+        self.assertEqual(calls, [])
+        with self.service.connection() as db:
+            self.service.put(db, "applyFollow", self.service.get(db, "applyFollow") | dict(next=0))
+        self.assertEqual((self.worker.follow(), calls), (2, [1]))
+        self.assertEqual(self.worker.follow(), 0)
+        self.worker.serve(once=True)
+        state = self.act("applyCenter")["campaign"]
+        self.assertEqual((state["done"], state["follow"]["added"]), (5, 2))
+        self.assertEqual(len(self.worker.sent), 5)
+        # The total authorized at the start is never exceeded.
+        with self.service.connection() as db:
+            self.service.save_jobs(db, [posting(n) for n in range(20, 25)])
+        self.assertEqual(self.worker.follow(due=True), 1)
+        self.worker.serve(once=True)
+        self.act("applyFollow", id=ident)
+        self.worker.serve(once=True)
+        state = self.act("applyCenter")["campaign"]
+        self.assertEqual((state["status"], state["total"]), ("finished", 6))
+
+    def test_failed_refresh_is_tried_again_soon(self):
+        self.jobs(1)
+        self.act("applyStart", options=dict(speed="custom", interval=[0, 0, 0], document="base", follow=True), confirm=True)
+        self.worker.serve(once=True)
+        self.service.refresh = lambda: ["Board · Sem conexão"] * 500
+        self.assertEqual(self.worker.follow(due=True), 0)
+        with self.service.connection() as db:
+            self.assertLess(self.service.get(db, "applyFollow")["next"], time.time() + 700)
+
+    def test_pilot_and_chosen_lists_do_not_follow(self):
+        ids = self.jobs(2)
+        opts = dict(speed="custom", interval=[0, 0, 0], document="base", follow=True)
+        self.assertFalse(queue.options(opts | dict(pilot=5))["follow"])
+        self.act("applyStart", options=opts, ids=ids, confirm=True)
+        self.assertNotIn("follow", self.act("applyCenter")["campaign"])
+
+    def test_answer_against_the_resume_waits_for_the_person(self):
+        ids = self.jobs(1)
+        with self.service.connection() as db:
+            profile.save(db, dict(currentCompany=dict(value="Another Employer")))
+        self.worker.form = QUESTIONS[:1] + [dict(label="Current company", type="text")]
+        self.act("applyStart", options=dict(speed="custom", interval=[0, 0, 0], document="base"), ids=ids, confirm=True)
+        self.worker.serve(once=True)
+        task = self.act("applyTask", id=1)
+        self.assertEqual((task["state"], task["reason"], self.worker.sent), ("review", "resume-mismatch", []))
+        self.assertEqual((task["clash"][0]["answer"], "Sample Studio" in task["clash"][0]["resume"]), ("Another Employer", True))
+        self.act("applyAccept", task=1)
+        self.worker.serve(once=True)
+        self.assertEqual((self.act("applyTask", id=1)["state"], len(self.worker.sent)), ("confirmed", 1))
+
+    def test_resume_for_the_form_open_in_the_browser(self):
+        self.jobs(1)
+        url = posting(0)["url"]
+        asked = [dict(label="Resume/CV", type="file"), dict(label="Photo", type="file")]
+        found = self.act("applyAsk", url=url, fields=asked)["answers"]
+        self.assertEqual((found[0]["status"], bool(found[0]["document"]), found[1]["document"]), ("file", True, None))
+        first = self.act("applyDocument", url=url)
+        self.assertTrue(base64.b64decode(first["data"]).startswith(b"%PDF"))
+        # A job of the queue gets the exact version of its receipt.
+        self.act("applyStart", options=dict(speed="custom", interval=[0, 0, 0], document="base"), confirm=True)
+        self.worker.serve(once=True)
+        task = self.act("applyTask", id=1)
+        again = self.act("applyDocument", url=url)
+        self.assertEqual((again["version"], hashlib.sha256(base64.b64decode(again["data"])).hexdigest()), (task["resume"], task["digest"]))
+        with self.service.connection() as db:
+            self.service.put(db, "resume", "")
+        self.assertIn("note", self.act("applyDocument", url="https://careers.example.org/other"))
 
     def test_receipt_hides_protected_answers_in_exports(self):
         ids = self.jobs(1)

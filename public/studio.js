@@ -31,7 +31,7 @@ async function switchLanguage() {
 function resumePanel() {
   return `<section class="studio panel"><div><span class="eyebrow">${L("RESUME STUDIO", "ESTÚDIO DE CURRÍCULO")} · A4</span><h2>${L("One page, tailored to your next role", "Uma página para o seu próximo cargo")}</h2>
   <p>${L("Choose a posting or use the most frequent requirements in your search. Review the edits before exporting.", "Escolha uma vaga ou use os requisitos mais frequentes da busca. Revise as alterações antes de exportar.")}</p>
-  <div class="actions">${state.resume ? btn("fitCV", L("Create a version", "Criar versão"), "sparkles", "primary") : info(L("Start by saving your resume below.", "Comece salvando o currículo abaixo."))}${btn("manual", t("Paste listing"), "plus")}${btn("lab-kit", L("Equipment", "Equipamento"), "star")}${btn("opt-open", L("Optimizer", "Otimizador"), "sparkles")}</div></div>
+  <div class="actions">${state.resume ? btn("fitCV", L("Create a version", "Criar versão"), "sparkles", "primary") : info(L("Start by saving your resume above.", "Comece salvando o currículo acima."))}${btn("manual", t("Paste listing"), "plus")}${btn("lab-kit", L("Equipment", "Equipamento"), "star")}${btn("opt-open", L("Optimizer", "Otimizador"), "sparkles")}</div></div>
   <div aria-hidden="true" class="paper"><b></b><i></i><i></i><b></b><i></i><i></i><i></i><b></b><i></i><i></i></div></section>`;
 }
 function resumeOptions() {

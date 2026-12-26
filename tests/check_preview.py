@@ -108,6 +108,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         p.locator(".inlineReview > summary").first.click()
         p.wait_for_selector(".inlineReview details summary")
         p.click("#nav [data-id=auto]")
+        p.click("#routines > summary")
         p.wait_for_selector("#queueCounts .chips")
         p.click("[data-action=pilot-start]")
         assert p.is_visible("#planChanges")

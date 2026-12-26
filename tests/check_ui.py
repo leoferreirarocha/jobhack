@@ -537,6 +537,7 @@ with s.connection() as db:
         page.wait_for_selector("[data-mail]")
         print(page.locator("#prospects").inner_text()[:180])
         nav("auto")
+        click("#routines > summary")
         assert page.locator("#plan [name=skillsOnly]").is_checked()
         page.check("#plan [name=optimizer]")
         assert page.locator("#plan [name=strategy]").input_value() == "skills"

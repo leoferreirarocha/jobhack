@@ -149,6 +149,7 @@ function pilotStart(p) {
 function quickPlan() {
   const form = $("#plan"),
     f = form.elements;
+  $("#routines").open = true;
   f.cadence.value = "daily";
   f.cadence.dispatchEvent(new Event("change", { bubbles: true }));
   f.send.checked = false;

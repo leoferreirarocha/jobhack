@@ -102,6 +102,7 @@ class Service:
         from .pages import Pages
 
         self.pages = Pages()
+        self.reading = False
         self.requirements = Requirements()
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -682,6 +683,8 @@ class Service:
             return self.cycle(cmd)
         if cmd == "reset":
             apply.center.reset(self)
+        if cmd == "resume" and self.reading:
+            return self.change(cmd, data)
         if cmd in ("plan", "catalog", "board", "remove", "reset", "resume"):
             with self.exclusive():
                 return self.change(cmd, data)
@@ -986,7 +989,7 @@ class Service:
         return {}
 
     @contextmanager
-    def exclusive(self):
+    def exclusive(self, reading=False):
         if not LOCK.acquire(blocking=False):
             raise ValueError(
                 "Já existe uma operação em andamento. Aguarde a conclusão."
@@ -999,8 +1002,11 @@ class Service:
                     raise ValueError(
                         "Outra instância está atualizando as vagas."
                     ) from None
+                # A search only writes listings: the resume can change meanwhile.
+                self.reading = reading
                 yield
         finally:
+            self.reading = False
             LOCK.release()
 
     def change(self, cmd, data):
@@ -1341,7 +1347,7 @@ class Service:
                     )
 
     def cycle(self, mode, tickets=None):
-        with self.exclusive():
+        with self.exclusive(mode == "sync"):
             with self.connection() as db:
                 plan = self.get(db, "plan", DEFAULT_PLAN)
                 if mode == "scheduled" and plan["cadence"] == "off":

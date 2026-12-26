@@ -197,7 +197,7 @@ function setupField(f) {
     L(f.hint[0], f.hint[1]),
     row.origin && row.state === "known" ? two(origins[row.origin]) || "" : "",
   ].filter(Boolean);
-  return `<div class="setupField ${["na", "unknown"].includes(row.state) ? "off" : ""}"><label>${esc(label)}${field}</label><select name="s:${f.key}" aria-label="${esc(label + " · " + L("status", "situação"))}"><option value="known">${L("Informed", "Informado")}</option><option value="unknown" ${row.state === "unknown" ? "selected" : ""}>${L("Not known", "Não sei")}</option><option value="na" ${row.state === "na" ? "selected" : ""}>${L("Not applicable", "Não se aplica")}</option></select>${notes.length ? `<small>${esc(notes.join(" · "))}</small>` : ""}</div>`;
+  return `<div class="setupField ${["na", "unknown"].includes(row.state) ? "off" : ""}"><label>${esc(label)}${field}</label><select name="s:${f.key}" aria-label="${esc(label + " · " + L("status", "situação"))}"><option value="known">${value === undefined || value === null || value === "" || value?.length === 0 ? L("Blank", "Em branco") : L("Informed", "Informado")}</option><option value="unknown" ${row.state === "unknown" ? "selected" : ""}>${L("Not known", "Não sei")}</option><option value="na" ${row.state === "na" ? "selected" : ""}>${L("Not applicable", "Não se aplica")}</option></select>${notes.length ? `<small>${esc(notes.join(" · "))}</small>` : ""}</div>`;
 }
 const listChoices = (key, name) => {
   const d = SETUP.data;

@@ -16,6 +16,7 @@ from .answers import Responder
 from .attempt import Attempt, Paused, packet_digest
 
 IDLE = 240
+FOLLOW = 6 * 3600  # Seconds between searches for new jobs in a campaign that keeps looking.
 OFFLINE = 60
 TRANSIENT = (browser.Temporary, browser.Layout, browser.Refused)
 
@@ -82,9 +83,14 @@ class Hooks:
 
     def before(self, rows, files):
         """Last checks before anything leaves the computer."""
-        clash = documents.conflicts(self.document["text"], [(q.intent, a.text) for q, a, _ in rows])
+        clash = documents.conflicts(self.document["text"], [(q, a) for q, a, _ in rows])
         if clash:
-            raise browser.Review("contradiction", message=", ".join(clash))
+            with self.service.connection() as db:
+                accepted = queue.load(db, self.task["id"])["checkpoint"].get("accepted")
+                if accepted != documents.signature(clash):
+                    queue.checkpoint(db, self.task["id"], clash=clash)
+            if accepted != documents.signature(clash):
+                raise browser.Review("resume-mismatch")
         if any(f["kind"] == "resume" and f["digest"] != self.document["digest"] for f in files):
             raise browser.Review("document-invalid")
         if self.opts["pilot"]:
@@ -134,6 +140,7 @@ class Runner:
         self.message = ""
         self.active = 0.0
         self.offline = 0
+        self.once = False
 
     # ------------------------------------------------------------- lifecycle
 
@@ -179,6 +186,10 @@ class Runner:
 
     def loop(self, once, patience):
         quiet = time.monotonic()
+        self.once = once
+        if once:
+            # Task Scheduler refreshed the sources just before this run.
+            self.follow(refresh=False, due=True)
         while not self.halt.is_set():
             try:
                 result = self.assist() or self.step()
@@ -233,6 +244,13 @@ class Runner:
             if not policy.load(self.service, db).get("authorized"):
                 queue.control(db, row["id"], "pause", "not-authorized")
                 return None
+        if opts["follow"] and not self.once:
+            self.follow()
+        with self.service.connection() as db:
+            row = queue.running(db)
+            if not row:
+                return None
+            opts = row["options"]
             states = dict(db.execute("SELECT state,count(*) FROM apply_task WHERE campaign=? GROUP BY state", (row["id"],)))
             ready = sum(states.get(s, 0) for s in queue.READY)
             if states.get("found") and ready < 100:
@@ -241,6 +259,12 @@ class Runner:
             if not ready:
                 if states.get("found"):
                     return 0
+                if opts["follow"]:
+                    # Everything known is handled. The campaign stays open for new jobs.
+                    wanted = "help" if any(states.get(s) for s in queue.HELP) else "watching"
+                    if row["reason"] != wanted:
+                        db.execute("UPDATE apply_campaign SET reason=? WHERE id=?", (wanted, row["id"]))
+                    return None if self.once else max(1, self.next_search(row["id"], db) - time.time())
                 if not any(states.get(s) for s in queue.HELP):
                     db.execute("UPDATE apply_campaign SET status='finished',reason='',finished=? WHERE id=?", (store.now(), row["id"]))
                 elif row["reason"] != "help":
@@ -266,6 +290,49 @@ class Runner:
             queue.put_domain(db, queue.domain(db, "all") | dict(last=time.time()))
         self.process(task, row)
         return self.offline
+
+    def next_search(self, ident, db):
+        last = self.service.get(db, "applyFollow", {})
+        return last["next"] if last.get("campaign") == ident else 0
+
+    def follow(self, refresh=True, due=False):
+        """Add new jobs that match the filters authorized when the campaign started."""
+        with self.service.connection() as db:
+            row = queue.running(db)
+            if not row or not row["options"]["follow"]:
+                return 0
+            last = self.service.get(db, "applyFollow", {})
+            if last.get("campaign") != row["id"]:
+                # The first list was built from a search made just before the start.
+                last = dict(campaign=row["id"], next=time.time() + FOLLOW, at="", added=0)
+                self.service.put(db, "applyFollow", last)
+            if not due and time.time() < last["next"]:
+                return 0
+        errors = False
+        if refresh:
+            try:
+                with self.service.exclusive(reading=True):
+                    self.active = time.monotonic() + 900
+                    failed = self.service.refresh()
+                    with self.service.connection() as db:
+                        errors = bool(failed) and len(failed) >= db.execute("SELECT count(*) FROM boards").fetchone()[0]
+            except ValueError:
+                errors = True  # Another refresh is running: its result is read next time.
+            self.active = time.monotonic()
+        from .center import selected
+
+        with self.service.connection() as db:
+            # The person may have stopped the campaign during the refresh.
+            row = queue.running(db)
+            if not row or row["id"] != last["campaign"]:
+                return 0
+            added = 0 if errors else queue.extend(db, row, selected(self.service, db, row["options"]), adapters.identify)
+            last = dict(
+                campaign=row["id"], at=last["at"] if errors else store.now(), added=last["added"] + added,
+                next=time.time() + (600 if errors else FOLLOW),
+            )
+            self.service.put(db, "applyFollow", last)
+        return added
 
     def assist(self):
         """A person asked to open one task, or a portal, to sign in or solve a check."""

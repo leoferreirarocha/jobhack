@@ -71,11 +71,32 @@ function engineForm(expected = null, picks = null) {
     el.form?.querySelector("input[type=password]") ||
     !types.includes(el.type) ||
     !seen(el);
+  // Its own label, else the shortest text around the control.
+  const fileLabel = (el) => {
+    const text = caption(el) || clean(el.getAttribute("aria-label")) || named(el.getAttribute("aria-labelledby"));
+    const wanted = /resum|curr[ií]c|\bcv\b|cover|carta|portf|certif|attach|anex/i;
+    if (wanted.test(text)) return text.slice(0, 200);
+    for (let node = el.parentElement, i = 0; node && i < 4; node = node.parentElement, i++) {
+      const near = clean(node.innerText);
+      if (near.length > 200) break;
+      if (wanted.test(near)) return near;
+    }
+    return text || clean(el.name || el.id);
+  };
   const fields = [],
     groups = new Map();
   let other = 0;
   for (const el of document.querySelectorAll("input,textarea,select")) {
-    if (el.type === "file" && el.checkVisibility()) other++;
+    if (el.type === "file") {
+      // Portals usually hide the control behind their own button.
+      const box = el.closest("label,fieldset,section,form,div");
+      if (el.disabled || !(el.checkVisibility() || box?.checkVisibility())) continue;
+      const text = fileLabel(el);
+      const pdf = !el.accept || /pdf|\*\/\*/i.test(el.accept);
+      if (text && pdf) fields.push({ el, text });
+      else other++;
+      continue;
+    }
     if (skip(el)) continue;
     if (el.getAttribute("role") === "combobox" || el.getAttribute("aria-haspopup") === "listbox") {
       other++;
@@ -91,7 +112,9 @@ function engineForm(expected = null, picks = null) {
       }
     } else fields.push({ el });
   }
-  const read = fields.map(({ el, list }) => {
+  const read = fields.map(({ el, list, text }) => {
+    if (el?.type === "file")
+      return { type: "file", label: text, name: el.name || el.id, options: [], required: must(el), filled: el.files.length > 0 };
     if (list) {
       const single = list.length === 1 && list[0].type === "checkbox";
       return {
@@ -135,6 +158,17 @@ function engineForm(expected = null, picks = null) {
     const field = fields[pick.i],
       now = read[pick.i];
     if (!field || now.label !== pick.label || now.filled) continue;
+    if (now.type === "file") {
+      const bytes = Uint8Array.from(atob(pick.value.data), (c) => c.charCodeAt(0));
+      const box = new DataTransfer();
+      box.items.add(new File([bytes], pick.value.name, { type: "application/pdf" }));
+      field.el.files = box.files;
+      // Read before the events: some portals upload at once and clear the control.
+      count += field.el.files[0]?.size === bytes.length;
+      field.el.dispatchEvent(new Event("input", { bubbles: true }));
+      field.el.dispatchEvent(new Event("change", { bubbles: true }));
+      continue;
+    }
     const wanted = Array.isArray(pick.value) ? pick.value : [pick.value];
     if (field.list) {
       if (now.type === "checkbox") {
@@ -199,12 +233,20 @@ const shown = (value) =>
         ? value.join(", ")
         : String(value ?? "");
 function engineRow(field, answer) {
-  const row = document.createElement(answer.status === "answer" ? "label" : "div"),
+  const row = document.createElement(answer.document || answer.status === "answer" ? "label" : "div"),
     title = document.createTextNode(field.label.slice(0, 300)),
     text = document.createElement("span"),
     source = document.createElement("small");
   row.className = "engineRow";
-  if (answer.status === "answer") {
+  if (answer.document) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = true;
+    row.append(box);
+    text.textContent = L("Attach my resume (PDF)", "Anexar meu currículo (PDF)");
+    source.textContent = pt ? answer.document[1] : answer.document[0];
+    engineShot.items.push({ box, i: field.i, label: field.label, file: true });
+  } else if (answer.status === "answer") {
     const box = document.createElement("input");
     box.type = "checkbox";
     // A statement about you that is not in your history is never checked beforehand.
@@ -222,7 +264,7 @@ function engineRow(field, answer) {
     source.textContent = pt ? answer.source[1] : answer.source[0];
     engineShot.items.push({ box, i: field.i, label: field.label, value });
   } else {
-    text.textContent = answer.status === "skip" ? L("Optional, left blank", "Opcional, em branco") : L("Answer it yourself", "Responda você");
+    text.textContent = answer.status === "file" ? L("Attach this file yourself", "Anexe este arquivo você") : answer.status === "skip" ? L("Optional, left blank", "Opcional, em branco") : L("Answer it yourself", "Responda você");
     source.textContent = (pt ? answer.note?.[1] : answer.note?.[0]) || "";
   }
   row.append(title, text, source);
@@ -244,16 +286,19 @@ $("engine").onclick = async () => {
       /* A form page without the description still has questions to answer. */
     }
     notice(L("Asking JobHack…", "Consultando o JobHack…"));
-    const result = await askDesk("answers", {
+    const posting = {
       url: page.url,
-      lang: page.lang,
       title: job.title,
       company: job.company,
       text: job.text,
       location: job.location,
+    };
+    const result = await askDesk("answers", {
+      ...posting,
+      lang: page.lang,
       fields: open.slice(0, 150),
     });
-    engineShot = { id: tab.id, url: page.url, items: [] };
+    engineShot = { id: tab.id, url: page.url, items: [], posting };
     result.answers.forEach((answer, i) => engineRow(open[i], answer));
     $("engineFill").hidden = !engineShot.items.length;
     notice(
@@ -277,15 +322,27 @@ $("engineFill").onclick = async () => {
   const picks = engineShot.items.filter((x) => x.box.checked).map(({ box, ...x }) => x);
   if (!picks.length)
     return notice(L("Select at least one field.", "Selecione pelo menos um campo."));
-  const { id, url } = engineShot;
+  const { id, url, posting } = engineShot;
   clearEngine();
   try {
+    let extra = "";
+    if (picks.some((x) => x.file)) {
+      notice(L("Preparing the resume…", "Preparando o currículo…"));
+      const file = await askDesk("attach", posting).catch(() => ({}));
+      for (const pick of picks.filter((x) => x.file)) {
+        if (file.data) pick.value = { name: file.name, data: file.data };
+        else picks.splice(picks.indexOf(pick), 1);
+      }
+      extra = file.data
+        ? " " + L("Resume: ", "Currículo: ") + file.name + "."
+        : " " + L("Resume not attached. ", "Currículo não anexado. ") + (file.note ? (pt ? file.note[1] : file.note[0]) : "");
+    }
     if ((await activeTab()).id !== id) throw Error();
     const result = await onTab(id, engineForm, url, picks);
     if (result.error) throw Error();
     notice(
       L("Filled ", "Preenchidos ") + result.count + " / " + picks.length +
-        L(". Review the page. Nothing submitted.", ". Confira a página. Nada enviado."),
+        L(". Review the page. Nothing submitted.", ". Confira a página. Nada enviado.") + extra,
     );
   } catch {
     failed();

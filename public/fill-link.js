@@ -19,6 +19,8 @@ function connectFillLink() {
     }
     // Questions of the open form, or the queue state of its address.
     if (action === "answers") return api("applyAsk", payload || {});
+    // The PDF for that form. Attaching is a separate click in the extension.
+    if (action === "attach") return api("applyDocument", payload || {});
     if (action === "page")
       return api("applyPage", { url: payload?.url, sent: payload?.sent === true });
     if (action === "score" || action === "download") {

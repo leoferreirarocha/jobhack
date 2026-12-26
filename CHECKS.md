@@ -1,4 +1,4 @@
-# 0.21.2 preview checks
+# Checks
 
 Run these checks from the repository root with the Python dependencies, Playwright and a Chromium test browser. Tests use synthetic identities. No test submits an application. For browser scripts using a different interpreter set `JOBHACK_PYTHON` to the Python executable that has the application dependencies.
 

@@ -123,6 +123,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         )
         action("close")
         nav("auto")
+        p.click("#routines > summary")
         action("pilot-start")
         assert p.input_value("#cadence") == "daily"
         assert not p.is_checked("#plan input[name=send]")

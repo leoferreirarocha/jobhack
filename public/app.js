@@ -230,7 +230,7 @@ async function sync(mode = "sync") {
 function render() {
   const selected = navigation().find((n) => n[0] === view);
   $("#title").textContent = selected[2];
-  document.title = "JobHack 0.21 · Preview • " + selected[2];
+  document.title = "JobHack • " + selected[2];
   navBar();
   $(".subhead").append($("#syncLine"));
   content.innerHTML = {
@@ -476,13 +476,16 @@ function track() {
   return `<div class="trackStats">${atlasLink()}${outcomesButton()}</div><div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
 }
 function cv() {
-  return `<div class="stack formpage">${resumePanel()}${baseLanguages()}${collectionSummary()}${factsButton()}<div class="heading documentHead"><h2>${L("My documents", "Meus documentos")}</h2>${btn("versions", L("Resume history", "Histórico de currículos"), "book-open")}</div>${resumeStyle()}<section class="panel stack formpage"><h2>${t("Base resume")}</h2>${mainLanguage()}${input(L("Name on exported filenames (optional)", "Nome nos arquivos exportados (opcional)"), "displayName", state.displayName || "", "", "text", 'maxlength="80"')}
+  const base = `<section class="panel stack formpage"><h2>${t("Base resume")}</h2>${mainLanguage()}${input(L("Name on exported filenames (optional)", "Nome nos arquivos exportados (opcional)"), "displayName", state.displayName || "", "", "text", 'maxlength="80"')}
  <div class="file"><label>${t("Import PDF, DOCX or TXT · up to 6 MB")}<input id="file" type="file" accept=".pdf,.docx,.txt"></label></div>
  ${splitEditor(`<label>${t("Check the extracted text or paste your resume here")}<textarea id="cvText" maxlength="60000" rows="17" placeholder="${t("Name, contact, experience, projects, education and skills…")}">${esc(state.resume)}</textarea></label>`, "cvText")}
  <small>${t("Text stays on this PC. Check the order, name and contact details. Saving turns off automatic applications until you authorize them again.")}</small>
  ${auditPanel("cvText")}
  <div class="heading">${btn("saveCV", t("Save resume"), "check", "primary")}${btn("previewCV", t("Download PDF"), "download")}${state.resume ? btn("clearCV", t("Remove"), "trash-2", "danger") : ""}</div>
- ${state.resume ? '<div class="chips">' + result.mine.map((t) => badge(t, "good")).join("") + "</div>" : ""}</section></div>`;
+ ${state.resume ? '<div class="chips">' + result.mine.map((t) => badge(t, "good")).join("") + "</div>" : ""}</section>`,
+    tools = `${resumePanel()}${baseLanguages()}${collectionSummary()}${factsButton()}<div class="heading documentHead"><h2>${L("My documents", "Meus documentos")}</h2>${btn("versions", L("Resume history", "Histórico de currículos"), "book-open")}</div>${resumeStyle()}`;
+  // The first thing a new person needs here is the place to add the resume.
+  return `<div class="stack formpage">${state.resume ? tools + base : base + tools}</div>`;
 }
 function market() {
   const gaps = result.market.filter(([t]) => !result.mine.includes(t));
@@ -571,7 +574,8 @@ function auto() {
     ]
       .filter(Boolean)
       .join(" · ");
-  return `<div class="stack formpage">${centerShell()}<form class="stack" id="plan" autocomplete="off">
+  const active = p.cadence !== "off" || p.send;
+  return `<div class="stack formpage">${centerShell()}<details class="panel routines" id="routines" ${active || $("#routines")?.open ? "open" : ""}><summary><h2>${L("Schedule and email", "Agenda e envio por e-mail")}</h2>${badge(active ? L("On", "Ativa") : L("Optional", "Opcional"), active ? "good" : "")}<span>${L("Search at a set time with Windows and send resumes by email to addresses you allow.", "Buscar em horários definidos pelo Windows e enviar currículos por e-mail aos domínios que você autorizar.")}</span></summary><form class="stack" id="plan" autocomplete="off">
  ${pilotStart(p)}${dispatchCard()}
  <div class="panel stack"><div class="heading"><h2>${t("Recurring search")}</h2>${badge(p.cadence === "off" ? t("Schedule off") : t("Schedule on"), p.cadence === "off" ? "" : "good")}</div>
  <div>${t("Saved plan filters")}<p>${esc(summary(saved))}</p>${JSON.stringify(f) !== JSON.stringify(saved) ? info(t("Saving will replace the previous filters with these. ") + summary(f)) : ""}</div>
@@ -628,7 +632,7 @@ function auto() {
  ${input(t("App password"), "password", "", state.hasSecret ? t("Credential saved in Windows") : t("SMTP app password"), "password", 'autocomplete="new-password"')}</div>
  <small>${t("Windows protects the password for your account. Applications include a PDF and your signature. You can save email settings for outreach with automatic applications turned off.")}</small>
  ${check("approved", t("I authorize applications under these rules when I run the plan or on the saved schedule."))}
- <div class="actions"><button class="primary">${t("Save plan")}</button>${btn("simulate", t("Simulate saved plan"), "telescope")}${btn("run", t("Run saved plan"), "send")}</div></section></form></div>`;
+ <div class="actions"><button class="primary">${t("Save plan")}</button>${btn("simulate", t("Simulate saved plan"), "telescope")}${btn("run", t("Run saved plan"), "send")}</div></section></form></details></div>`;
 }
 function reports() {
   return `<div class="stack formpage">${
@@ -1274,7 +1278,8 @@ async function start() {
   connectAssistant();
   restoreImportQueue();
   setInterval(() => api("ping").catch(() => {}), 60000);
-  if (state.boards.length && !state.reports.length) await sync();
+  // Another window or the schedule may be searching already: the app opens anyway.
+  if (state.boards.length && !state.reports.length) await sync().catch(fail);
 }
 start().catch((err) => {
   content.innerHTML = empty(t("Could not open JobHack"), err.message);
