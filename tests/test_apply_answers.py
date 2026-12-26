@@ -446,6 +446,16 @@ class BankAndPolicy(Engine):
         other = self.responder(job(company="Other"))
         self.assertIsNone(bank.find(self.db, question, other.context(question)))
 
+    def test_time_choices_are_not_a_scale(self):
+        self.fill()
+        engine = self.responder()
+        ranges = ["0-1 years", "2-4 years", "5+ years"]
+        for label in ("Experience with C#", "Do you have experience with C#?", "Unity"):
+            self.assertEqual(self.value(engine, label, "select", ranges), "2-4 years", label)
+        self.assertEqual(self.value(engine, "Do you have experience with Kubernetes?", "select", ranges), "0-1 years")
+        self.assertEqual(self.value(engine, "Experience with C#", "select", ["None", "Less than a year", "More than 5 years"]), "Less than a year")
+        self.assertEqual(self.value(engine, "Rate your C# from 1 to 5", "select", ["1", "2", "3", "4", "5"]), "4")
+
     def test_scoped_rules(self):
         self.fill()
         scoped = rules(rules=[dict(scope=dict(company="Acme Games", category="C"), effect=dict(action="review")), dict(scope=dict(family="game_dev"), effect=dict(minimum="evidence"))])

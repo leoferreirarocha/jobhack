@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+from functools import lru_cache
 from io import BytesIO
 
 from pypdf import PdfReader
@@ -18,18 +19,23 @@ class Unavailable(ValueError):
     """The document cannot be attached without the candidate."""
 
 
+@lru_cache(64)
+def read_pages(pdf):
+    """(pages, compact text). The same resume is attached to many applications."""
+    reader = PdfReader(BytesIO(pdf))
+    return len(reader.pages), compact("".join(p.extract_text() for p in reader.pages))
+
+
 def verify(pdf, text, name, job, *, skills=()):
     """Integrity, reading order, pages and identity of the final file."""
     if not pdf.startswith(b"%PDF"):
         raise Unavailable("document-invalid")
     try:
-        reader = PdfReader(BytesIO(pdf))
-        pages = len(reader.pages)
-        extracted = "".join(p.extract_text() for p in reader.pages)
+        pages, extracted = read_pages(pdf)
     except Exception:
         raise Unavailable("document-invalid") from None
     # The whole approved text, in order, and nothing else.
-    if compact(extracted) != compact("".join(lines_of(text))):
+    if extracted != compact("".join(lines_of(text))):
         raise Unavailable("document-text")
     if not 1 <= pages <= 6:
         raise Unavailable("document-pages")

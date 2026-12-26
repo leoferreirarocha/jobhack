@@ -45,10 +45,21 @@ def match(value, text):
     return bool(rule and re.search(r"(?<!\w)(?:" + rule + r")(?!\w)", fold(text)))
 
 
+TIME = re.compile(r"\b(?:years?|yrs?|anos?|months?|mes(?:es)?)\b")
+
+
+def durations(options):
+    """Choices that measure time, such as "0-1 years" or "Mais de 5 anos"."""
+    rows = [options[i] for i in real(options)]
+    timed = sum(bool(TIME.search(fold(o))) for o in rows)
+    return timed > 0 and all(bounds(o) for o in rows)
+
+
 def bounds(text):
     """Numeric interval described by an option: "1-2 years", "5+", "less than 1"."""
     text = fold(text).replace("–", "-")
     text = re.sub(r"(\d)[.,](?=\d{3}\b)", r"\1", text)
+    text = re.sub(r"\b(?:an?|one|uma?)(?= (?:years?|months?|ano|mes)\b)", "1", text)
     text = re.sub(r"(?:r\$|us\$|\$|€|£|brl|usd|eur)", " ", text)
     scale = 1 / 12 if re.search(r"\b(?:months?|mes(?:es)?)\b", text) and not re.search(r"\b(?:years?|anos?)\b", text) else 1
     big = r"(\d+(?:\.\d+)?)\s*(k\b)?"
@@ -147,6 +158,8 @@ def decline(options):
 
 def pick_level(number_value, options):
     """1-5 or 1-10 scales and named levels. number_value is 0..4."""
+    if durations(options):
+        return None
     rows = real(options)
     digits = [(i, int(m[0])) for i in rows if (m := re.match(r"\d{1,2}\b", options[i].strip()))]
     if len(digits) == len(rows) and len(rows) > 2:

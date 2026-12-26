@@ -420,7 +420,7 @@ def experience(base, norm, extra):
     if DESCRIBE.search(norm) and base.kind in ("text", "area") and not quantity:
         intent = "skillDescribe" if subjects else "relevantExperience"
         return make(base, intent, 0.85, **(about | dict(category="C")))
-    if not (quantity or amount is not None or EXPERIENCE.search(norm) or LEAD.search(norm) or TEAMS.search(norm)):
+    if not (quantity or amount is not None or EXPERIENCE.search(norm) or LEAD.search(norm) or TEAMS.search(norm) or subjects and LEVELQ.search(norm)):
         return None
     if LEAD.search(norm):
         intent = "leadershipYears" if quantity else "leadershipMinimum" if amount is not None else "leadershipHas"

@@ -17,6 +17,10 @@ function connectFillLink() {
       await api("fillLink", { forget: binding.key });
       return { ok: true };
     }
+    // Questions of the open form, or the queue state of its address.
+    if (action === "answers") return api("applyAsk", payload || {});
+    if (action === "page")
+      return api("applyPage", { url: payload?.url, sent: payload?.sent === true });
     if (action === "score" || action === "download") {
       return new Promise((resolve) => {
         const id = crypto.randomUUID(),

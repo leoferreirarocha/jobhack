@@ -20,6 +20,11 @@
       <div id="shortcuts" hidden>
         <div class="routes"><button class="primary" id="match"></button><button hidden id="tailor"></button></div>
         <div id="insights" role="status"></div>
+        <div class="routes"><button class="primary" id="engine"></button></div>
+        <p id="enginePage" role="status"></p>
+        <div id="engineRows"></div>
+        <button class="primary" id="engineFill" hidden></button>
+        <button id="engineSent" hidden></button>
         <button id="capture"></button>
         <button id="clip"></button>
         <small id="selectionHint"></small>
@@ -29,6 +34,7 @@
         </div>
       </div>
     </section>
+    <button id="siteAllow" hidden></button>
     <button id="scan" class="primary"></button>
     <section id="preview" hidden>
       <strong id="site"></strong>
@@ -54,5 +60,6 @@
     <script src="bridge.js"></script>
     <script src="companion.js"></script>
     <script src="memory.js"></script>
+    <script src="engine.js"></script>
   </body>
 </html>

@@ -383,6 +383,28 @@ def answers_for(service, db, data):
     return dict(answers=out, platform=platform, job=job["id"], authorized=bool(engine_.rules.get("authorized")))
 
 
+def page(service, db, url, sent=False):
+    """State of an address open in the person's browser, for JobHack Fill."""
+    found = adapters.identify(url)
+    job = dict(url=url, id="")
+    row = db.execute(
+        "SELECT id FROM apply_task WHERE identity IN (?,?) ORDER BY id DESC LIMIT 1", (queue.identity(job, found), queue.identity(job)),
+    ).fetchone()
+    out = dict(platform=found["platform"], name=adapters.get(found["platform"]).name, task=None)
+    if not row:
+        return out
+    task = queue.load(db, row[0])
+    open_ = task["state"] in ("found", "review", "auth", "blocked", "uncertain", "failed", *queue.READY)
+    if sent and open_:
+        # Sent by the person outside the runner: their word is the evidence.
+        queue.move(db, task["id"], "confirmed", "confirmed-by-user", submitted_at=task["submitted_at"] or store.now(),
+                   evidence=store.dump(task["evidence"] | dict(kind="user", at=store.now())))
+        task, open_ = queue.load(db, task["id"]), False
+        reconcile_history(service, db, task, "applied")
+    out["task"] = dict(id=task["id"], title=task["title"], company=task["company"], state=list(queue.STATES[task["state"]]), note=note(task["reason"]), open=open_)
+    return out
+
+
 def edit_bank(db, data):
     ident = int(data["id"])
     row = db.execute("SELECT * FROM apply_bank WHERE id=?", (ident,)).fetchone()
@@ -450,6 +472,8 @@ def action(service, cmd, data):
             out = api.configure(service, db, data.get("platform"), str(data.get("org") or ""), str(data.get("key") or ""))
         elif cmd == "applyAsk":
             out = answers_for(service, db, data)
+        elif cmd == "applyPage":
+            out = page(service, db, str(data.get("url") or "")[:2000], data.get("sent") is True)
         elif cmd == "applyPreview":
             out = preview(service, db, data)
         elif cmd == "applyStart":

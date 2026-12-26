@@ -594,6 +594,9 @@ class Responder:
         return self.shape(q, value, rule, dict(facts=facts, confidence=0.7 if rule == "minimum-policy" else 0.92))
 
     def on_skillHas(self, q, p):
+        if options.durations(q.options):
+            return self.on_skillYears(q, p)
+
         def judge(record):
             if not record.listed:
                 if not p["absentZero"]:
@@ -636,11 +639,10 @@ class Responder:
         level = (max if q.join == "any" else min)(levels)
         rule = "listed" if level else "absent-zero"
         if q.kind in ("choice", "yesno"):
+            if options.durations(q.options):
+                return self.on_skillYears(q, p)
             index = options.pick_level(level, q.options)
             if index is None:
-                numbers = [options.bounds(q.options[i]) for i in options.real(q.options)]
-                if numbers and all(numbers):
-                    return self.on_skillYears(q, p)
                 raise Refused("no-option")
             return Answer(q.options[index], q.options[index], rule, "B", q.intent, facts=facts, indexes=(index,))
         if q.kind == "number":

@@ -70,6 +70,8 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   }
   if (
     ![
+      "answers",
+      "page",
       "pilot",
       "assistant",
       "card",

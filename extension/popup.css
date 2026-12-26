@@ -257,3 +257,17 @@ button:disabled {
 #notice {
   overflow-wrap: anywhere;
 }
+.engineRow {
+  display: block;
+  padding: 8px 0;
+  border-top: 1px solid #ffffff1f;
+}
+.engineRow span,
+.engineRow small {
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+#enginePage:empty {
+  display: none;
+}

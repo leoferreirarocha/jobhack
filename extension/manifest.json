@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "JobHack Fill Preview",
-  "description": "Import job listings, open local Autopilot settings and review answers before filling forms. You submit the application.",
+  "description": "Import job listings and fill application forms with answers from your local JobHack profile. You submit the application.",
   "version": "0.21.1",
   "externally_connectable": { "matches": ["http://localhost/*", "http://127.0.0.1/*"] },
   "permissions": ["activeTab", "scripting", "sidePanel"],
+  "optional_host_permissions": ["https://*/*"],
   "background": { "service_worker": "worker.js" },
   "commands": {
     "open-jobhack-panel": {
