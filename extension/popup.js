@@ -10,6 +10,7 @@ const copy = {
     "Importe o anúncio ou preencha o formulário com seu perfil do JobHack. O envio é feito por você.",
   ),
 };
+$("edition").textContent = chrome.runtime.getManifest().version;
 Object.entries(copy).forEach(([k, v]) => ($(k).textContent = v));
 // Earlier versions kept answers here without encryption. The profile replaces them.
 localStorage.removeItem("answers");

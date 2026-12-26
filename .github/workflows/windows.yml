@@ -8,10 +8,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Signing turns on by itself once these exist in the repository settings.
+  SIGN: ${{ secrets.SIGNPATH_API_TOKEN != '' && startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,8 +30,83 @@ jobs:
       # Tests, then JobHack.exe and the extension.
       - run: ./build.ps1
         shell: pwsh
+
+      - if: env.SIGN == 'true'
+        id: app
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-unsigned
+          path: dist/JobHack.exe
+      - if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY }}
+          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist
+
+      - run: ./build.ps1 -InstallerOnly
+        shell: pwsh
+
+      - if: env.SIGN == 'true'
+        id: setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup-unsigned
+          path: dist/JobHack-Setup.exe
+      - if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY }}
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist
+
+      # The real thing on a clean Windows: locks, tasks, install, update and removal.
       - run: python tests/check_instance.py
+      - run: python tests/check_windows.py
+        env:
+          JOBHACK_CLEAN_WINDOWS: "1"
       - uses: actions/upload-artifact@v4
         with:
           name: JobHack
+          path: |
+            dist/JobHack-Setup.exe
+            dist/JobHack.exe
+            dist/extension
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: JobHack
           path: dist
+      - name: The tag, the app and the extension have the same version
+        run: |
+          python3 -c "from jobpilot.version import VERSION; import sys; sys.exit(VERSION != '${GITHUB_REF_NAME#v}')"
+      - name: Portable copy
+        run: cd dist && zip -qr JobHack-Windows-x64.zip JobHack.exe extension
+      # Proof of which commit and workflow produced these files.
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/JobHack-Setup.exe
+            dist/JobHack-Windows-x64.zip
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/JobHack-Setup.exe dist/JobHack-Windows-x64.zip --title "JobHack ${GITHUB_REF_NAME#v}" --generate-notes

@@ -701,6 +701,7 @@ async function handle(action, id) {
   if (action.startsWith("opt-")) return optAction(action.slice(4), id);
   if (action.startsWith("quest-")) return questAction(action.slice(6), id);
   if (action.startsWith("ac-")) return centerAction(action.slice(3), id);
+  if (action.startsWith("update-")) return updateAction(action.slice(7));
   if (action.startsWith("ap-")) return setupAction(action.slice(3), id);
   if (action.startsWith("vault-")) return vaultAction(action.slice(6), id);
   if (action.startsWith("lab-")) return labAction(action.slice(4), id || "");
@@ -1273,6 +1274,7 @@ async function start() {
   render();
   connectAssistant();
   restoreImportQueue();
+  startUpdates().catch(() => {});
   setInterval(() => api("ping").catch(() => {}), 60000);
   // Another window or the schedule may be searching already: the app opens anyway.
   if (state.boards.length && !state.reports.length) await sync().catch(fail);

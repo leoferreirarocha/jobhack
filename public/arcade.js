@@ -189,9 +189,9 @@ function refreshHud() {
     : L("Enable sound", "Ativar som");
   $("#audio").setAttribute("aria-label", $("#audio").title);
   $("#localData").textContent = L(
-    "Local storage · JobHack 0.22.0",
-    "Dados locais · JobHack 0.22.0",
-  );
+    "Local storage · JobHack ",
+    "Dados locais · JobHack ",
+  ) + state.app.version;
   if ($(".pathDock") && result) $(".pathDock").outerHTML = careerDock();
   if ($(".routeStrip") && state.settings.game)
     $(".routeStrip").outerHTML = journeyUI();
@@ -354,7 +354,7 @@ function settingsPanel() {
  ${check("shake", L("Impact and reward shake", "Tremor em impactos e recompensas"), o.shake)}
  <small>${L("Reduced motion on your device takes priority.", "A opção do sistema de reduzir movimentos tem prioridade.")}</small>
  <button class="primary">${L("Save preferences", "Salvar preferências")}</button>
- ${launcherControl()}${btn("language", L("Mudar para português", "Switch to English"), "globe")}${btn("nav", t("Privacy"), "shield-check", "", "privacy")}${btn("exit", L("Quit JobHack", "Encerrar JobHack"), "log-out")}</form>`,
+ ${updateControls()}${launcherControl()}${btn("language", L("Mudar para português", "Switch to English"), "globe")}${btn("nav", t("Privacy"), "shield-check", "", "privacy")}${btn("exit", L("Quit JobHack", "Encerrar JobHack"), "log-out")}</form>`,
   );
 }
 async function saveSettings(values) {

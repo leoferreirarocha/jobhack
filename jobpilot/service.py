@@ -21,6 +21,7 @@ from . import (
     paths,
     radar,
     toolkit,
+    updates,
     brazil,
     fit,
     workkit,
@@ -233,6 +234,7 @@ class Service:
                         "SELECT * FROM introductions ORDER BY at DESC LIMIT 100"
                     )
                 ],
+                app=updates.view(self, db),
                 launcher=launcher.status(),
                 practiceReviews=self.get(db, "practiceReviews", {}),
                 languageBases=languages.bases(self, db),

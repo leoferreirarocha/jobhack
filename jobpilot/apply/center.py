@@ -667,8 +667,8 @@ def reset(service):
         shutil.rmtree(service.folder / name, ignore_errors=True)
 
 
-def stop(service):
+def stop(service, timeout=15):
     """Leave the queue at its last checkpoint. The next start continues it."""
     worker = RUNNERS.pop(str(service.folder), None)
     if worker:
-        worker.stop()
+        worker.stop(timeout)

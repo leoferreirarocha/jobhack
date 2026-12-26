@@ -1,4 +1,4 @@
-param([string]$Python="python", [string]$Output="dist", [string]$Work="build")
+param([string]$Python="python", [string]$Output="dist", [string]$Work="build", [switch]$InstallerOnly)
 $ErrorActionPreference="Stop"
 Set-Location $PSScriptRoot
 
@@ -13,6 +13,26 @@ function Assert-JobHackReleaseTarget {
         }
     }
 }
+function New-JobHackInstaller {
+    $iscc = @(
+        (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source,
+        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+        "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if (-not $iscc -and $env:CI) {
+        choco install innosetup --no-progress -y | Out-Null
+        $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+    }
+    if (-not $iscc) {
+        Write-Host "Inno Setup 6 not found: the app is ready, without the installer."
+        return
+    }
+    $version = & $Python -c "from jobpilot.version import VERSION; print(VERSION)"
+    & $iscc /Qp "/DVersion=$version" "/DDist=$Output" installer.iss
+    if ($LASTEXITCODE -ne 0) { throw "Installer failed" }
+}
+if ($InstallerOnly) { New-JobHackInstaller; return }
 Assert-JobHackReleaseTarget
 & $Python -m unittest discover -s tests -q
 if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
@@ -29,3 +49,4 @@ New-Item -ItemType Directory -Path $iconFolder -Force | Out-Null
 Get-ChildItem -LiteralPath "extension/icons" -File -Filter "icon-*.png" |
     Copy-Item -Destination $iconFolder -Force
 Copy-Item -LiteralPath "extension/icons/source.svg" -Destination $iconFolder -Force
+if (-not $env:CI) { New-JobHackInstaller }

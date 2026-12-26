@@ -43,9 +43,16 @@ def configure(enable):
             reg.SetValueEx(root, "JobHackOwner", 0, reg.REG_SZ, OWNER)
             reg.SetValue(root, COMMAND[1:], reg.REG_SZ, command())
     elif current == "on":
-        for suffix in (COMMAND, r"\shell\open", r"\shell", ""):
-            reg.DeleteKey(reg.HKEY_CURRENT_USER, KEY + suffix)
+        unlink()
     return status()
+
+
+def unlink():
+    import winreg as reg
+
+    for suffix in (COMMAND, r"\shell\open", r"\shell", ""):
+        reg.DeleteKey(reg.HKEY_CURRENT_USER, KEY + suffix)
+
 
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "JobHackPreview021"
@@ -80,3 +87,46 @@ def startup(enable):
         elif current != "off":
             reg.DeleteValue(root, RUN_NAME)
     return startup_status()
+
+
+def relocate(service):
+    """The app runs from a new folder: tasks and entries that were on follow it."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return
+    from . import delivery
+
+    here = str(Path(sys.executable).resolve())
+    with service.connection() as db:
+        if service.get(db, "exe", "") == here:
+            return
+        plan = service.get(db, "plan", {})
+        summary = service.get(db, "daily", {})
+    try:
+        if status() == "update":
+            configure(True)
+        if startup_status() == "update":
+            startup(True)
+        if plan.get("cadence", "off") != "off":
+            delivery.schedule(plan)
+        if summary.get("on"):
+            delivery.daily(summary["time"])
+    except (OSError, ValueError, KeyError):
+        return  # Tried again on the next start.
+    with service.connection() as db:
+        service.put(db, "exe", here)
+
+
+def remove():
+    """Uninstall: leave no task or entry behind. The data folder is not touched."""
+    from . import delivery
+
+    for undo in (
+        lambda: startup(False),
+        lambda: status() in ("on", "update") and unlink(),
+        lambda: delivery.schedule(dict(cadence="off")),
+        lambda: delivery.daily(""),
+    ):
+        try:
+            undo()
+        except (OSError, ValueError):
+            pass

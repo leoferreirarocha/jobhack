@@ -45,7 +45,8 @@ def protect(value, decrypt=False):
         windll.kernel32.LocalFree(c_void_p(result.ptr))
 
 
-def schedule(plan):
+def windows_task(name, flag="", when=(), time=""):
+    """Create or replace one task of the current user. No cadence removes it."""
     if os.name != "nt":
         raise ValueError("O agendamento requer Windows.")
 
@@ -57,38 +58,39 @@ def schedule(plan):
             timeout=20,
         ).returncode
 
-    if plan["cadence"] == "off":
-        if invoke("/Query", "/TN", TASK) == 0 and invoke("/Delete", "/TN", TASK, "/F"):
+    if not when:
+        if invoke("/Query", "/TN", name) == 0 and invoke("/Delete", "/TN", name, "/F"):
             raise ValueError("O Windows recusou a remoção da tarefa.")
         return
-    time = plan["time"]
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", time):
         raise ValueError("Escolha o horário.")
+    exe = Path(sys.executable)
+    command = f'"{exe}" {flag}'
+    if not getattr(sys, "frozen", False):
+        command = f'"{exe.with_name("pythonw.exe")}" "{Path(__file__).resolve().parents[1] / "app.py"}" {flag}'
+    if invoke(
+        "/Create", "/TN", name, "/TR", command, "/SC", *when, "/ST", time, "/IT", "/F"
+    ):
+        raise ValueError(
+            "O Agendador do Windows recusou a tarefa. Confira as permissões, o caminho do app e o horário."
+        )
+
+
+def schedule(plan):
+    """The recurring search."""
+    if plan["cadence"] == "off":
+        return windows_task(TASK)
     cadence = {
         "daily": ["DAILY"],
         "weekly": ["WEEKLY", "/D", plan["day"]],
         "hours": ["HOURLY", "/MO", str(int(plan["interval"]))],
     }[plan["cadence"]]
-    exe = Path(sys.executable)
-    command = f'"{exe}" --cycle'
-    if not getattr(sys, "frozen", False):
-        command = f'"{exe.with_name("pythonw.exe")}" "{Path(__file__).resolve().parents[1] / "app.py"}" --cycle'
-    if invoke(
-        "/Create",
-        "/TN",
-        TASK,
-        "/TR",
-        command,
-        "/SC",
-        *cadence,
-        "/ST",
-        time,
-        "/IT",
-        "/F",
-    ):
-        raise ValueError(
-            "O Agendador do Windows recusou a tarefa. Confira as permissões, o caminho do app e o horário."
-        )
+    windows_task(TASK, "--cycle", cadence, plan["time"])
+
+
+def daily(time):
+    """The daily summary. An empty time removes it."""
+    windows_task(TASK + "-Daily", "--daily", ["DAILY"] if time else (), time)
 
 
 def recipient(job):

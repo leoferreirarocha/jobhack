@@ -4,6 +4,7 @@ import json
 import re
 from urllib.request import Request, urlopen
 from datetime import datetime, timezone, timedelta
+from .version import VERSION
 
 GROUPS = {
     "teaching": {
@@ -74,7 +75,7 @@ def page(slug, post=""):
         raise ValueError("Invalid career page.")
     url = f"https://{slug}.gupy.io/" + ("jobs/" + post if post else "")
     with urlopen(
-        Request(url, headers={"User-Agent": "JobHack/0.22.0"}), timeout=12
+        Request(url, headers={"User-Agent": "JobHack/" + VERSION}), timeout=12
     ) as response:
         raw = response.read(8_000_001)
     if len(raw) > 8_000_000:

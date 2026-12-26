@@ -12,7 +12,7 @@ from threading import Thread
 from urllib.parse import unquote, urlsplit
 
 from jobpilot.archive import preview, preview_pages
-from jobpilot import vault, launcher, fill_link
+from jobpilot import vault, launcher, fill_link, updates
 from jobpilot.apply import center
 from jobpilot.documents import MAX_FILE, export_pdf, extract
 from jobpilot.service import Service, encode
@@ -151,6 +151,10 @@ class Page(BaseHTTPRequestHandler):
             payload = json.loads(body)
             if cmd == "fillLink":
                 return self.respond(fill_link.link(self.server.service.folder, payload))
+            if cmd == "update":
+                return self.respond(
+                    updates.action(self.server.service, payload, self.server.replace)
+                )
             if cmd == "launcher":
                 return self.respond(
                     {"state": launcher.configure(payload["enable"] is True)}
@@ -231,6 +235,8 @@ def main():
         if launcher.configure(True) != "on":
             raise SystemExit(1)
         return
+    if sys.argv[1:] == ["--remove"]:
+        return launcher.remove()
     preview_test = "--test" in sys.argv and not getattr(sys, "frozen", False)
     desktop = not preview_test and sys.argv[1:] != ["--cycle"]
     if desktop and os.name == "nt":
@@ -241,11 +247,17 @@ def main():
         lock = (folder / "desktop.lock").open("a+b")
         lock.seek(0)
         wake = folder / "open.request"
-        try:
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-        except OSError:
-            wake.touch()
-            return
+        # After an update the previous copy may still be closing.
+        patience = time.monotonic() + (120 if sys.argv[1:] == ["--updated"] else 0)
+        while True:
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except OSError:
+                if time.monotonic() >= patience:
+                    wake.touch()
+                    return
+                time.sleep(0.5)
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("image/svg+xml", ".svg")
     mimetypes.add_type("font/woff2", ".woff2")
@@ -261,6 +273,7 @@ def main():
         return
     background = sys.argv[1:] == ["--background"]
     if not preview_test:
+        launcher.relocate(service)
         center.resume(service)
     with (
         running_bundle() as bundle_current,
@@ -268,6 +281,14 @@ def main():
     ):
         server.bundle_current = bundle_current
         server.service = service
+
+        def replace(start):
+            # The application in progress ends first: a submission is never cut in half.
+            center.stop(service, timeout=300)
+            start()
+            server.shutdown()
+
+        server.replace = replace
         server.last = time.monotonic()
         server.timeout = 5
         url = f"http://localhost:{server.server_port}/#{TOKEN}"

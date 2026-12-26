@@ -337,3 +337,22 @@
 .routines > form {
   margin-top: 18px;
 }
+.updateBar:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block: 14px 0;
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+}
+.updateBar .actions {
+  margin: 0;
+}
+.updateBar progress {
+  flex: 1 1 180px;
+  accent-color: var(--pink);
+}
+.closedApp {
+  padding-block: 18vh;
+}
