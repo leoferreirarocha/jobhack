@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><div id="root">Loading</div><script>/*FLAGS*/
+setTimeout(()=>{document.getElementById("root").innerHTML=`<h1>Unity Developer</h1><div class="ashby-application-form-container">
+<div class="ashby-application-form-field-entry"><label class="_required" for="_systemfield_name">Name *</label><input id="_systemfield_name" name="_systemfield_name" required></div>
+<div class="ashby-application-form-field-entry"><label for="_systemfield_email">Email *</label><input id="_systemfield_email" name="_systemfield_email" type="email" required></div>
+<div class="ashby-application-form-field-entry"><label for="_systemfield_resume">Resume *</label><input id="_systemfield_resume" type="file" style="display:none"><button type="button">Choose file</button><span id="up"></span></div>
+<div class="ashby-application-form-field-entry"><label for="loc">Location *</label><input id="loc" role="combobox" aria-autocomplete="list" aria-controls="locs" placeholder="Start typing..." aria-required="true"><div id="locs" role="listbox"></div></div>
+<div class="ashby-application-form-field-entry"><label>Will you now or in the future require visa sponsorship? *</label><div class="_yesno"><button type="button">Yes</button><button type="button">No</button></div></div>
+<div class="ashby-application-form-field-entry"><label for="sal">Expected monthly salary *</label><input id="sal" type="number" required></div>
+<button type="button" id="go">Submit Application</button></div>`;
+const q=s=>document.querySelector(s);let visa="";
+q("#_systemfield_resume").onchange=e=>{const n=e.target.files[0].name;q("#up").textContent="Uploading";q("#up").setAttribute("role","progressbar");setTimeout(()=>{q("#up").removeAttribute("role");q("#up").textContent=n},400)};
+document.querySelectorAll("._yesno button").forEach(b=>b.onclick=()=>{visa=b.textContent;document.querySelectorAll("._yesno button").forEach(x=>x.className=x===b?"_option _active":"_option")});
+q("#loc").oninput=e=>{const v=e.target.value.toLowerCase();setTimeout(()=>{q("#locs").innerHTML="";["São Paulo, São Paulo, Brazil","São Pedro, São Paulo, Brazil","Lisbon, Portugal"].filter(x=>v.length>2&&x.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().includes(v.normalize("NFD").replace(/[\u0300-\u036f]/g,""))).forEach(t=>{const o=document.createElement("div");o.setAttribute("role","option");o.textContent=t;o.onclick=()=>{q("#loc").value=t;q("#locs").innerHTML=""};q("#locs").append(o)})},150)};
+q("#go").onclick=async()=>{await fetch("/api/submit",{method:"POST",body:JSON.stringify({name:q("#_systemfield_name").value,visa,loc:q("#loc").value,sal:q("#sal").value})});q("#root").innerHTML='<div class="ashby-application-form-success-container"><h2>Success</h2><p>Your application was successfully submitted.</p></div>'}},250);
+</script></body></html>

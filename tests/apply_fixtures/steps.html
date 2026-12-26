@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><form id="f"></form><script>/*FLAGS*/
+const f=document.getElementById("f"),P=[`<label for="a">First name *</label><input id="a" name="a" required><label for="b">Last name *</label><input id="b" name="b" required><label for="e">Email *</label><input id="e" type="email" name="e" required>`,
+`<label for="r">Resume *</label><input id="r" type="file" name="r"><label for="p">Portfolio file</label><input id="p" type="file" name="p">`,
+`<fieldset><legend>Do you have experience with C#? *</legend><label><input type="radio" name="c" value="Yes" required>Yes</label><label><input type="radio" name="c" value="No">No</label></fieldset><div id="more"></div>`,`<h2>Review your application</h2>`];
+let i=Number(sessionStorage.step||0);
+const show=()=>{f.innerHTML=P[i]+(i<3?'<button type="button" id="n">Next</button>':'<button type="submit">Submit</button>');
+f.querySelectorAll("[type=file]").forEach(x=>x.onchange=()=>x.insertAdjacentHTML("afterend","<i>"+x.files[0].name+"</i>"));
+f.querySelectorAll("[name=c]").forEach(x=>x.onchange=()=>document.getElementById("more").innerHTML=x.value==="Yes"?'<label for="y">How many years of experience do you have with C#? *</label><input id="y" type="number" name="y" required>':"");
+if(i<3)document.getElementById("n").onclick=()=>{if(!f.reportValidity())return;i++;show()}};show();
+f.onsubmit=async e=>{e.preventDefault();await fetch("/done",{method:"POST",body:"x"});document.body.innerHTML="<p>Thank you for your application!</p>"};
+</script></body></html>

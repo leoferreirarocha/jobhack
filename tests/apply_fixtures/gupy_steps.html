@@ -1,0 +1,8 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"></head><body><main id="m"></main><script>/*FLAGS*/
+const m=document.getElementById("m"),data={};
+const steps=[`<h2>Dados pessoais</h2><label for="n">Nome completo *</label><input id="n" name="nome" value="Ana Souza Lima" required><label for="t">Celular *</label><input id="t" type="tel" name="celular" required>`,
+`<h2>Currículo</h2><label for="c">Currículo *</label><input type="file" id="c" name="curriculo"><span id="cn"></span>`,
+`<h2>Perguntas da empresa</h2><fieldset><legend>Você possui no mínimo 2 anos de experiência com Unity? *</legend><label><input type="radio" name="p1" value="s" required>Sim</label><label><input type="radio" name="p1" value="n">Não</label></fieldset><label for="s">Qual sua pretensão salarial mensal? *</label><input id="s" type="number" name="s" required><label for="w">Por que você quer trabalhar conosco? *</label><textarea id="w" name="w" required maxlength="500"></textarea>`];
+let i=0;const show=()=>{m.innerHTML=steps[i]+`<button id="next">${i<steps.length-1?"Salvar e continuar":"Finalizar candidatura"}</button>`;const f=document.getElementById("c");if(f)f.onchange=e=>document.getElementById("cn").textContent=e.target.files[0].name;
+document.getElementById("next").onclick=async()=>{m.querySelectorAll("input,textarea").forEach(x=>{if(x.type!=="radio"||x.checked)data[x.name]=x.type==="file"?x.files[0]?.name:x.value});if(i<steps.length-1){i++;await fetch("/api/steps",{method:"POST",body:JSON.stringify(data)});show()}else{await fetch("/api/finish",{method:"POST",body:JSON.stringify(data)});m.innerHTML="<h2>Candidatura enviada!</h2><p>Protocolo: BR-55821</p>"}}};show();
+</script></body></html>

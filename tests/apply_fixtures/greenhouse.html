@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Unity Developer at Acme Games</title><style>.menu{border:1px solid #888;position:absolute;background:#fff}.hp{position:absolute;left:-9999px}</style></head><body>
+<h1>Unity Developer</h1><p>Acme Games makes mobile games. At least 2 years of experience with Unity.</p>
+<div id="application"><form id="application_form" method="post" action="/acme/jobs/4001234">
+<div class="field"><label for="first_name">First Name <span>*</span></label><input id="first_name" name="job_application[first_name]" required></div>
+<div class="field"><label for="last_name">Last Name <span>*</span></label><input id="last_name" name="job_application[last_name]" required></div>
+<div class="field"><label for="email">Email <span>*</span></label><input id="email" name="job_application[email]" required></div>
+<div class="field"><label for="phone">Phone</label><input id="phone" name="job_application[phone]" type="tel"></div>
+<fieldset><legend>Resume/CV *</legend><input type="file" id="resume" name="resume" style="opacity:0" accept=".pdf,.doc,.docx,.txt,.rtf"><span id="fname"></span></fieldset>
+<fieldset><legend>Cover Letter</legend><input type="file" id="cover_letter" name="cover_letter" accept=".pdf"></fieldset>
+<div class="field"><label id="lbl_unity">How many years of experience do you have with Unity? *</label>
+ <div class="select__control"><span class="select__single-value"></span><input id="q_unity" role="combobox" aria-labelledby="lbl_unity" aria-required="true" aria-controls="list_unity" aria-autocomplete="list"></div>
+ <div id="list_unity" role="listbox" class="menu" hidden></div></div>
+<div class="field"><label for="auth">Are you legally authorized to work in Brazil? *</label><select id="auth" name="auth" required><option value="">Please select</option><option value="1">Yes</option><option value="0">No</option></select></div>
+<div class="field" id="cond" hidden><label for="which">Which authorization do you hold? *</label><input id="which" name="which"></div>
+<div class="field"><label for="li">LinkedIn Profile</label><input id="li" name="li"></div>
+<div class="hp"><label for="website_hp">Leave this field blank</label><input id="website_hp" name="website_hp"></div>
+<input type="submit" id="submit_app" value="Submit Application"></form></div>
+<div id="application_confirmation" hidden>Thank you for applying. Your application has been received. Confirmation number: GH-20931</div>
+<script>/*FLAGS*/
+const box=document.getElementById("q_unity"),list=document.getElementById("list_unity");let chosen="";
+["Less than 1 year","1-2 years","3-5 years","More than 5 years"].forEach(t=>{const o=document.createElement("div");o.setAttribute("role","option");o.textContent=t;o.onclick=()=>{chosen=t;box.parentElement.querySelector("span").textContent=t;list.hidden=true;};list.append(o)});
+box.onclick=()=>list.hidden=false;box.onkeydown=e=>{if(e.key==="Escape")list.hidden=true};
+document.getElementById("resume").onchange=e=>{document.getElementById("fname").textContent=e.target.files[0].name};
+document.getElementById("auth").onchange=e=>{if((window.FLAGS||{}).conditional){document.getElementById("cond").hidden=e.target.value!=="1";document.getElementById("which").required=e.target.value==="1"}};
+document.getElementById("application_form").onsubmit=async e=>{e.preventDefault();const d=new FormData(e.target);d.set("unity",chosen);
+ let r;try{r=await fetch(location.pathname,{method:"POST",body:d})}catch{return}
+ if(!r.ok||(window.FLAGS||{}).silent)return;e.target.hidden=true;document.getElementById("application_confirmation").hidden=false};
+</script></body></html>

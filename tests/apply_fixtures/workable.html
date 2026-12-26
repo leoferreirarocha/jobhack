@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><h1>Unity Developer</h1>
+<form data-ui="application-form"><div><label for="firstname">First name *</label><input id="firstname" name="firstname" required></div>
+<div><label for="lastname">Last name *</label><input id="lastname" name="lastname" required></div>
+<div><label for="wemail">Email *</label><input id="wemail" name="email" required></div>
+<div><label for="wphone">Phone *</label><input id="wphone" name="phone" type="tel" required></div>
+<div><span id="rl">Resume *</span><input type="file" data-ui="resume" aria-labelledby="rl" accept="application/pdf"><span id="done"></span></div>
+<div role="radiogroup" aria-labelledby="hyb" aria-required="true"><span id="hyb">Are you available for hybrid work? *</span><div role="radio" aria-checked="false" tabindex="0" id="hy">Yes</div><div role="radio" aria-checked="false" tabindex="0" id="hn">No</div></div>
+<div><label for="start">When can you start? *</label><input id="start" placeholder="MM/DD/YYYY" inputmode="numeric" required></div>
+<div><input type="checkbox" id="gdpr" required><label for="gdpr">I have read and accept the privacy policy *</label></div>
+<button type="submit">Submit application</button></form>
+<script>/*FLAGS*/
+document.querySelector("[data-ui=resume]").onchange=e=>{const n=e.target.files[0].name;e.target.value="";document.getElementById("done").textContent=n};
+document.querySelectorAll("[role=radio]").forEach(r=>r.onclick=()=>document.querySelectorAll("[role=radio]").forEach(x=>x.setAttribute("aria-checked",String(x===r))));
+document.querySelector("form").onsubmit=async e=>{e.preventDefault();await fetch("/api/apply",{method:"POST",body:JSON.stringify({start:document.getElementById("start").value,hybrid:document.getElementById("hy").getAttribute("aria-checked")})});document.body.innerHTML='<div data-ui="success-message"><h2>Thank you for your application</h2></div>'};
+</script></body></html>

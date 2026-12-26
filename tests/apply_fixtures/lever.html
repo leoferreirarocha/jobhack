@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><h2>Acme - Unity Developer</h2>
+<form id="application-form" class="application-form" method="post">
+<ul><li class="application-question"><label><div class="application-label">Resume/CV<span class="required">✱</span></div><input type="file" name="resume" id="resume-upload-input" style="opacity:0"><span class="filename"></span></label></li>
+<li class="application-question"><label><div class="application-label">Full name<span>✱</span></div><input name="name" required></label></li>
+<li class="application-question"><label><div class="application-label">Email<span>✱</span></div><input name="email" type="email" required></label></li>
+<li class="application-question"><label><div class="application-label">Phone</div><input name="phone"></label></li>
+<li class="application-question"><label><div class="application-label">Current company</div><input name="org"></label></li>
+<li class="application-question"><label><div class="application-label">LinkedIn URL</div><input name="urls[LinkedIn]"></label></li>
+<li class="application-question"><div class="application-label">Do you have at least two years of experience with C#?<span>✱</span></div><div class="application-field"><ul><li><label><input type="radio" name="cards[1][field0]" value="Yes" required><span>Yes</span></label></li><li><label><input type="radio" name="cards[1][field0]" value="No"><span>No</span></label></li></ul></div></li>
+<li class="application-question"><div class="application-label">Which engines have you used?</div><div><ul><li><label><input type="checkbox" name="cards[2][field0]" value="Unity"><span>Unity</span></label></li><li><label><input type="checkbox" name="cards[2][field0]" value="Unreal Engine"><span>Unreal Engine</span></label></li><li><label><input type="checkbox" name="cards[2][field0]" value="CryEngine"><span>CryEngine</span></label></li></ul></div></li>
+<li class="application-question"><label><div class="application-label">How can you contribute to our company?<span>✱</span></div><textarea name="cards[3][field0]" required maxlength="600"></textarea></label></li></ul>
+<button type="submit" id="btn-submit">Submit application</button></form>
+<script>/*FLAGS*/
+document.getElementById("resume-upload-input").onchange=e=>{document.querySelector(".filename").textContent=e.target.files[0].name;
+ // The portal reads the resume and overwrites the form a moment later.
+ setTimeout(()=>{document.querySelector("[name=name]").value="PARSED WRONG NAME"},300)};
+document.getElementById("application-form").onsubmit=async e=>{e.preventDefault();const r=await fetch(location.pathname,{method:"POST",body:new FormData(e.target)});if(r.ok)location.href=location.pathname.replace("/apply","/thanks")};
+</script></body></html>

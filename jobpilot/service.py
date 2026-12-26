@@ -35,6 +35,8 @@ from . import (
     companion,
     signals,
     launcher,
+    locks,
+    apply,
 )
 from .ranking_cache import Requirements
 from .discovery import evidence
@@ -125,6 +127,7 @@ class Service:
                 + paths.SCHEMA
                 + radar.SCHEMA
                 + outcomes.SCHEMA
+                + apply.store.SCHEMA
             )
             if not self.get(db, "outcomes_v1"):
                 outcomes.backfill(db)
@@ -980,17 +983,14 @@ class Service:
 
     @contextmanager
     def exclusive(self):
-        import msvcrt
-
         if not LOCK.acquire(blocking=False):
             raise ValueError(
                 "Já existe uma operação em andamento. Aguarde a conclusão."
             )
         try:
             with (self.folder / "cycle.lock").open("a+b") as fp:
-                fp.seek(0)
                 try:
-                    msvcrt.locking(fp.fileno(), msvcrt.LK_NBLCK, 1)
+                    locks.acquire(fp)
                 except OSError:
                     raise ValueError(
                         "Outra instância está atualizando as vagas."

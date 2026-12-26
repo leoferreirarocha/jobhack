@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><form id="f"><table>
+<tr><td>Full name *</td><td><input name="fullname" required></td></tr><tr><td>E-mail *</td><td><input name="mail" type="email" required></td></tr>
+<tr><td>City *</td><td><input name="city" required></td></tr><tr><td>Upload your CV (max 2 MB) *</td><td><input type="file" name="cv" required></td></tr></table>
+<p>Do you have experience with React?</p><label><input type="radio" name="react" value="y"> Yes</label><label><input type="radio" name="react" value="n"> No</label>
+<div id="extra"></div><button>Send application</button></form><p id="out" role="alert"></p>
+<script>/*FLAGS*/
+const F=window.FLAGS||{};if(F.unknown)document.getElementById("extra").innerHTML='<label for="vr">Do you own a virtual reality headset? *</label><select id="vr" name="vr" required><option value="">Select</option><option>Yes</option><option>No</option></select>';
+document.getElementById("f").onsubmit=async e=>{e.preventDefault();if(F.refuse){document.getElementById("out").textContent="Please complete the salary field";return}
+const r=await fetch("/form/submit",{method:"POST",body:new FormData(e.target)});if(r.ok)document.body.innerHTML="<h1>Your application has been submitted</h1><p>Reference number: EX-1009. Contact ana@example.org</p>";else document.getElementById("out").textContent="Something went wrong"};
+</script></body></html>
