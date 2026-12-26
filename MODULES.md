@@ -4,6 +4,7 @@
 
 | Change | Files and contracts |
 | --- | --- |
+| Application engine | `jobpilot/apply/` holds the profile, answer rules, queue, browser and portal adapters. Commands start with `apply` and live in `center.py`. Add a portal as a row in `adapters.py`, a question as a rule in `questions.py` plus an `on_*` method in `answers.py`. `public/center.js` and `public/setup.js` own the screens. `extension/engine.js` asks the paired desktop for answers and never submits. The contracts are listed in `AUTOMATION.pt-BR.md`. |
 | Link intake | `jobpilot/public_web.py` checks each HTTPS destination, pins the connection to a public address and bounds reads. `importer.py` produces jobs from public pages and feeds. `public/inbox.js` owns the progress cards outside the active editor. |
 | Companion | `jobpilot/companion.py` limits extension actions to local scoring, importing and drafting. `extension/companion.js` and `public/companion.js` use a one-shot reply ID. `extension/worker.js` opens the panel from a keyboard gesture. `jobpilot/launcher.py` owns the optional Windows protocol. |
 | Language and filenames | `jobpilot/languages.py` and `public/locale.js` map language codes to existing version IDs, with zero for the main resume. Language bases used in the optimizer must be authorized at plan save. |

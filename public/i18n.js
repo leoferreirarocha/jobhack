@@ -233,8 +233,8 @@ const ptLabels = {
   "Could not open JobHack": "Não foi possível abrir o aplicativo",
   "Requires explicit application instructions, an allowed domain and at least two matching terms. Forms, custom instructions and ambiguous contacts need review. Community listings can be posted by third parties.":
     "Somente quando houver instrução explícita de envio, domínio autorizado e cobertura suficiente (pelo menos dois termos em comum). Formulários, instruções especiais e contatos ambíguos vão para revisão. Anúncios de comunidades podem ser publicados por terceiros.",
-  "Search contacts public boards on Greenhouse, Lever, Ashby, Workable and GitHub. Resume processing is local. Email goes through your configured provider. Links open external sites.":
-    "A busca consulta Greenhouse, Lever, Ashby, Workable e comunidades de vagas do GitHub. O currículo é processado localmente. O envio por e-mail usa o servidor que você configurar. Abrir um link leva ao site do anúncio.",
+  "Search contacts public boards on Greenhouse, Lever, Ashby, Workable and GitHub. Resume processing is local. Email goes through your configured provider. Automation Center opens employer sites and submits only what you authorize. Links open external sites.":
+    "A busca consulta Greenhouse, Lever, Ashby, Workable e comunidades de vagas do GitHub. O currículo é processado localmente. O envio por e-mail usa o servidor que você configurar. O Automation Center abre os sites das empresas e envia só o que você autorizar. Abrir um link leva ao site do anúncio.",
   "Your resume, filters, activity and notes stay in a local database. Only the SMTP password gets additional Windows protection. Employers cannot browse profiles.":
     "Currículo, filtros, histórico e notas ficam no banco local do seu usuário. Só a senha SMTP recebe proteção adicional do Windows. O aplicativo não oferece acesso aos perfis para empresas.",
   "Public employer and community boards. A refresh replaces old jobs from sources that responded. Verify the poster before sharing personal data.":

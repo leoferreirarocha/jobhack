@@ -1,4 +1,4 @@
-# JobHack · 0.21.1 preview
+# JobHack · 0.21.2 preview
 
 **Job hunting that feels like a cheat code.**
 
@@ -8,14 +8,15 @@ Find jobs, tailor a resume for a role or a single posting, and review introducti
 
 ![JobHack search results for three fictional game design roles](preview.png)
 
-## Preview 0.21.1
+## Preview 0.21.2
 
 This is a parallel test branch. Keep your regular installation, profile and browser extension. Run the preview from its own folder. It has a different Windows task, shortcut and local data directory. It starts without email authorization. The public beta remains on the main branch.
 
 - Choose **Adjust skills** for a targeted list or **Reorganize resume** to revise the professional sections. Both modes append recognized requirements and preferences to Skills. Review the generated list for accuracy before sharing. Only confirm skills that belong in your profile.
 - Compare the source with the result and check the live PDF. Use browser Back to return to the job and resume unfinished edits in this tab. Save a version before closing the browser.
 - Search and Fill share one selection policy. **Best · any language** can favor a different language. **Best · listing language** limits the comparison to a matching language when recognized.
-- Application portals require a manual submission. Review the local queue, approved email destinations, saved sources and current schedule. Confirmations made later do not change the saved authorization.
+- **Automation Center** in Autopilot fills and submits forms on Greenhouse, Lever, Ashby, Workable, Gupy and ordinary employer sites, after you complete **Application Profile Setup** and authorize the answer rules. Start with the pilot, which asks before each submission. It has been tested on simulated portals only. Read the [guide and limits in Portuguese](AUTOMATION.pt-BR.md).
+- The email plan is separate. Review its approved destinations, saved sources and schedule. Confirmations made later do not change the saved authorization.
 - Use the optional workspace backup to include local job history, reports and outcomes. Test a restore in the separate preview before modifying any existing profile.
 
 See [verification and limitations](CHECKS.md) before using the preview. The screenshots below show earlier builds.
@@ -32,7 +33,7 @@ See [verification and limitations](CHECKS.md) before using the preview. The scre
 
 **Find a pattern.** Interview recommendations use roles recorded in your own interview history. Open **My jobs → Company map** to explore companies grouped by listing count and filter by location, work model or role. The diagram is a company network. Each monthly specialization can earn a profile frame after reaching the selected goal on at least two different days. **Preferences** offers lightweight, balanced and full-effects presets.
 
-## JobHack Fill 0.21.1 Preview
+## JobHack Fill 0.21.2 Preview
 
 ![JobHack Fill](extension/icons/icon-48.png) [Browser setup](#optional-browser-assistant)
 
@@ -281,7 +282,7 @@ Set job titles and a location, save your resume and configure **Autopilot**. Cho
 
 For a batch, enable and authorize the plan, use manual frequency if you want to choose each batch yourself, select addresses and confirm the recipient list. Before dispatch the app refreshes listings, checks eligibility again, skips changed selections and observes the daily cap. Scheduled delivery applies to all eligible matches under the saved rules. A one-time selection does not narrow the schedule.
 
-**Prepare a set of PDFs** creates up to five local drafts from your current equipment. It works with sending disabled. This is useful for preparing manual applications to portals.
+**Prepare a set of PDFs** creates local drafts for the listings you select, from your current equipment. It works with sending disabled. This is useful for preparing manual applications to portals.
 
 **Optimize each application** adds two separate checks. First, JobHack tests the main resume (or an explicitly authorized language base) against a minimum (initially 30% in the app). Eligible email listings above or at this minimum can use the selected versions and confirmed items. The winning PDF must reach the plan target (initially 50% in the app), have two distinct matches and include at least one contextual example. Below-target results stay in review. A search minimum does not override these two checks. Pay, location, source, delivery and contact rules still apply.
 
@@ -321,8 +322,8 @@ py -3.14 -m venv .venv
 
 The build creates `dist\JobHack.exe` and `dist\extension`. Tests use temporary profiles and simulated mail delivery.
 
-Optional browser test on Windows with Microsoft Edge installed. Install Playwright in the same development environment and run `python tests/check_ui.py` from the repository root. It uses a disposable database with fictional jobs, exercises both languages and checks the download flow. Use `python -m playwright install chromium` and `python tests/check_fill.py` for the extension fixture. Playwright is not required by the app.
+Optional browser test on Windows with Microsoft Edge installed. Run `python tests/check_ui.py` from the repository root. It uses a disposable database with fictional jobs, exercises both languages and checks the download flow. Use `python -m playwright install chromium` and `python tests/check_fill.py` for the extension fixture. Playwright is not required by the app.
 
 Run `node tests/questions.cjs` to check both language versions for answer-length bias. Run `node tests/fields.cjs` for the career packs. The application itself runs without Node.
 
-Read the [release checklist](CHECKS.md), [visual design and evidence](DESIGN.md), [solo development roadmap](ROADMAP.md), [product research](RESEARCH.md), [original research notes in Portuguese](RESEARCH.pt-BR.md) and [third-party notices](THIRD_PARTY_NOTICES.txt).
+Read the [automation guide](AUTOMATION.pt-BR.md), [release checklist](CHECKS.md), [visual design and evidence](DESIGN.md), [solo development roadmap](ROADMAP.md), [product research](RESEARCH.md), [original research notes in Portuguese](RESEARCH.pt-BR.md) and [third-party notices](THIRD_PARTY_NOTICES.txt).

@@ -1,3 +1,10 @@
+Playwright for Python 1.66.1
+Copyright (c) Microsoft Corporation
+Licensed under the Apache License, Version 2.0
+https://www.apache.org/licenses/LICENSE-2.0
+The bundled driver includes Node.js and its own notices.
+
+--------------------------------------------
 pypdf 7.4.0
 Copyright (c) 2006-2008, Mathieu Fenniak
 Some contributions copyright (c) 2007, Ashish Kulkarni <kulkarni.ashish@gmail.com>

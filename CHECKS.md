@@ -1,14 +1,21 @@
-# 0.21.1 preview checks
+# 0.21.2 preview checks
 
 Run these checks from the repository root with the Python dependencies, Playwright and a Chromium test browser. Tests use synthetic identities. No test submits an application. For browser scripts using a different interpreter set `JOBHACK_PYTHON` to the Python executable that has the application dependencies.
 
 - `python -m unittest discover -s tests -q` exercises the local engine, pilot, PDF, restore and service contracts.
+- `python -m unittest tests.test_apply_answers tests.test_apply_queue tests.test_apply_browser` covers the application engine: answers, a simulated campaign of 4,200 jobs with a crash in the middle, reports, email and forms on local copies of each portal. The browser module is skipped when no Chrome or Edge is available. Outside Windows set `JOBHACK_CHROMIUM` to a Chromium executable.
+- `python tests/check_center.py` drives Application Profile Setup and the Automation Center against the same local portals.
+- `python tests/check_fill_engine.py` checks JobHack Fill answering a form with the desktop engine.
 - `python tests/check_listings.py` runs the posting reader against intercepted offline documents. This covers the individual page, search panel, selected text, late content and structured markup.
 - `python tests/check_fill.py` checks a temporary unpacked extension with a disposable website. It includes an in-tab job change, the second download of an existing file, automatic reconnect after a tab and port change, explicit disconnect, five skills extracted from the downloaded PDF and an explicit prompt before replacing a changed posting.
 - `python tests/check_preview.py` exercises paging on 3,001 synthetic records, sorting, navigation, skill confirmation, PDF, career filters and the pilot summary. Timings are machine dependent.
 - `python tests/check_access.py` inspects two accessibility trees and keyboard focus across five viewport sizes. It checks that two identically titled jobs are distinguishable, focus returns to the exact opener and a stale desktop response produces a localized alert. For optional simulated speech, point `JOBHACK_VIRTUAL_READER` to the unmodified `package/lib/esm/index.browser.js` from the npm tarball for `@guidepup/virtual-screen-reader@0.33.0`. The test checks the file digest and serves it locally in the disposable page only. The application does not ship this dependency. Record human feedback separately.
 - `python tests/check_instance.py` exercises two Windows launches in a temporary profile. It intercepts the browser launch.
 - `python tests/check_ui.py` and `python tests/check_companion.py` cover the full desktop and mobile workflows.
+
+## Pilot with real portals
+
+No automated check contacts a real portal. Before releasing a change to an adapter, start a campaign with **Pilot** on. Review each prepared form, authorize up to five applications that you want to send, then compare the receipt with the confirmation shown by the portal and by email. Keep the campaign paused if a result is uncertain.
 
 ## Browser update checklist
 

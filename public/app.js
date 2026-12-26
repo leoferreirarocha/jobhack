@@ -655,7 +655,7 @@ function showReport(r) {
 }
 function privacy() {
   return `<section class="panel formpage stack"><h2>${t("Local data")}</h2><p>${t("Your resume, filters, activity and notes stay in a local database. Only the SMTP password gets additional Windows protection. Employers cannot browse profiles.")}</p>
- ${btn("vault-open", L("Profile & resume backup", "Backup de perfil e currículos"), "download", "primary")}${info(state.folder)}<h3>${t("Network connections")}</h3><p>${t("Search contacts public boards on Greenhouse, Lever, Ashby, Workable and GitHub. Resume processing is local. Email goes through your configured provider. Links open external sites.")}</p>
+ ${btn("vault-open", L("Profile & resume backup", "Backup de perfil e currículos"), "download", "primary")}${info(state.folder)}<h3>${t("Network connections")}</h3><p>${t("Search contacts public boards on Greenhouse, Lever, Ashby, Workable and GitHub. Resume processing is local. Email goes through your configured provider. Automation Center opens employer sites and submits only what you authorize. Links open external sites.")}</p>
  <h3>${t("Safer job search")}</h3><p>${t("Check the employer domain and original listing. Watch for requests for fees, deposits or bank details before hiring.")}</p><h3>${t("History")}</h3><p>${t("The last 50 reports are available. Delivery records prevent duplicate emails. Check uncertain attempts in your sent mail before taking further action.")}</p>
  <h3>${t("Remove my data")}</h3><p>${t("Also clears delivery records and the schedule. Downloaded PDFs and reports remain in their destination folders.")}</p>${btn("reset", t("Erase local data"), "trash-2", "danger")}</section>`;
 }

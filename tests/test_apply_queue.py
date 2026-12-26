@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from jobpilot import delivery, launcher
+from jobpilot import delivery, launcher, vault
 from jobpilot.apply import adapters, bank, browser, center, engine, policy, profile, queue, report, store
 from jobpilot.matching import analyze
 from jobpilot.service import Service
@@ -317,6 +317,24 @@ class Commands(Base):
                 self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0, table)
             self.assertFalse(policy.load(self.service, db).get("authorized"))
         self.assertFalse((self.service.folder / "browser").exists())
+
+    def test_backup_carries_answers_without_protected_data(self):
+        with self.service.connection() as db:
+            profile.save(db, dict(city=dict(value="Santos"), gender=dict(value="Woman")))
+            body = vault.dump(db)
+        self.assertNotIn("Woman", json.dumps(body))
+        blob = vault.export(self.service, "a long enough passphrase")
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            other = Service(Path(folder))
+            seen = vault.import_file(other, blob, "a long enough passphrase")
+            vault.import_file(other, blob, "a long enough passphrase", seen["digest"])
+            with other.connection() as db:
+                facts = profile.load(db)
+                self.assertEqual((facts.value("city"), facts.value("gender")), ("Santos", None))
+                self.assertFalse(policy.load(other, db)["authorized"])
+        body["kv"]["applyProfile"]["facts"].append(["gender", '"x"', "known", "user"])
+        with self.assertRaises(ValueError):
+            vault.unlock(vault.encrypt(body, "a long enough passphrase"), "a long enough passphrase")
 
     def test_startup_only_in_the_installed_app(self):
         self.assertEqual(self.act("applyStartup")["state"], "unsupported")

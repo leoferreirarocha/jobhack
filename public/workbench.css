@@ -171,6 +171,15 @@
   padding-inline: 10px;
   white-space: nowrap;
 }
+@media (min-width: 966px) and (max-width: 1060px) {
+  #nav button[data-id="auto"] .glyph,
+  #nav button[data-id="auto"] i {
+    display: none;
+  }
+  #nav {
+    gap: 0;
+  }
+}
 @media (min-width: 966px) and (max-width: 1300px) {
   #nav button {
     padding-inline: 4px;

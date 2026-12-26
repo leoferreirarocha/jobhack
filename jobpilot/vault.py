@@ -43,6 +43,7 @@ KEYS = {
     "ledgerOwner",
     "displayName",
     "practiceReviews",
+    "applyProfile",
 }
 
 
@@ -122,6 +123,11 @@ def dump(db, workspace=False):
             if allowed(r[0])
         },
     }
+    # Imported here: the engine depends on modules that read this one.
+    from .apply import portable
+
+    policy = db.execute("SELECT value FROM kv WHERE k='applyPolicy'").fetchone()
+    state["kv"][portable.KEY] = portable.dump(policy and json.loads(policy[0]), db)
     for name in TABLES + MERGE:
         state[name] = [list(row) for row in db.execute("SELECT * FROM " + name)]
     if workspace:
@@ -178,6 +184,10 @@ def validate(state):
         ):
             raise ValueError()
         datetime.fromisoformat(r["due"])
+    if "applyProfile" in kv:
+        from .apply import portable
+
+        portable.validate(kv["applyProfile"])
     if "expertise" in kv:
         from .knowledge import validate as validate_skills
 
@@ -372,6 +382,11 @@ def import_file(service, blob, password, confirm=""):
                 )
         service.pages.clear()
         for key, value in data["kv"].items():
+            if key == "applyProfile":
+                from .apply import portable
+
+                portable.restore(service, db, value)
+                continue
             service.put(db, key, value)
         plan = service.get(db, "plan")
         if plan:

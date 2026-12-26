@@ -310,7 +310,7 @@ with s.connection() as db:
         assert page.locator(".briefDock [data-action=fullRewrite]").is_visible()
         page.evaluate("dialog.scrollTop=125")
         page.wait_for_function(
-            "parseFloat(document.querySelector('.brief').style.getPropertyValue('--skyY'))>0"
+            "()=>parseFloat(document.querySelector('.brief').style.getPropertyValue('--skyY'))>0"
         )
         assert page.evaluate(
             "getComputedStyle(document.querySelector('.briefDock')).position==='sticky'"
