@@ -209,7 +209,7 @@ async function sync(mode = "sync") {
         $("#search").elements[key].value = typed[key];
     if (mode !== "sync")
       showReport(await api("report", { id: state.reports[0].id }));
-    else
+    else if (view !== "guide")
       toast(
         report.scanned +
           t(" listings checked. ") +

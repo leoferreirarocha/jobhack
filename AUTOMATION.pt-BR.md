@@ -9,7 +9,9 @@ Avaliação técnica do código anterior, decisões tomadas, uso, limites e o qu
 | Formulários do Greenhouse, Lever, Ashby, Workable, Gupy e um site próprio | Testados com páginas fictícias locais. **Nenhum portal real foi acessado.** |
 | Anexo do currículo pela extensão | Testado no Chromium com formulário fictício |
 | Campanha de 4.200 vagas, com queda no meio | Testada com portal simulado: nenhuma candidatura repetida |
-| Windows: executável, DPAPI, Task Scheduler, início com o Windows | Código escrito, **não executado no Windows** |
+| Windows: executável, DPAPI, agenda, início com o Windows, instalador e atualização | WINDOWSSTATUS |
+| Leitura do e-mail | Testada com caixa postal simulada. **Nenhuma caixa real foi lida** |
+| Teste dos portais | Testado com páginas fictícias locais, inclusive com um formulário alterado |
 | APIs oficiais (Greenhouse, Ashby, Workable) | Testadas com servidor simulado. Exigem chave emitida pela empresa |
 | Piloto com candidaturas reais | **Pendente.** Depende da sua autorização, uma a uma |
 
@@ -47,7 +49,7 @@ O motor fica em `jobpilot/apply/`. Ele usa os módulos existentes e não altera 
 | `documents`, `mail` | PDF conferido antes do anexo, canal de e-mail |
 | `forms`, `browser`, `adapters`, `attempt` | Leitura e preenchimento, perfil próprio do navegador, regras de cada portal, uma candidatura |
 | `api` | APIs oficiais, só com credencial |
-| `engine`, `center`, `report`, `portable` | Execução contínua, comandos da interface, comprovantes, backup |
+| `engine`, `center`, `report`, `portable`, `health` | Execução contínua, comandos da interface, comprovantes, backup, teste dos portais |
 
 Um portal novo é uma linha em `ADAPTERS`. Uma pergunta nova é uma regra em `questions` e um método `on_*` em `answers`.
 
@@ -67,9 +69,26 @@ Um portal novo é uma linha em `ADAPTERS`. Uma pergunta nova é uma regra em `qu
 2. Em **Perfil** (Application Profile Setup), confira o que foi importado. Preencha ao menos nome, e-mail, remuneração, disponibilidade e declarações legais. Marque **Não sei** ou **Não se aplica** quando for o caso.
 3. Em **Perfil → Regras de resposta**, escolha o modo e autorize. Leia a parte sobre tempo mínimo de experiência.
 4. Em **Perfil → Testar uma pergunta**, confira algumas respostas.
-5. Em **Piloto automático → Automation Center → Entrar num portal**, faça login onde for preciso, como no Gupy.
-6. Inicie com a opção **Piloto** marcada. O JobHack preenche até 5 formulários e para antes de cada envio. Abra a vaga, confira as respostas e autorize.
+5. Em **Candidaturas → Entrar num portal**, faça login onde for preciso, como no Gupy.
+6. Inicie com a opção **Piloto** marcada. O JobHack preenche até 50 formulários, alternando os portais, e para antes de cada envio. Abra a vaga em **Candidaturas → Pendências**, confira as respostas e autorize.
 7. Com o piloto conferido nos próprios portais, inicie uma campanha maior.
+
+Num perfil novo, o **primeiro uso guiado** percorre currículo, perfil, regras e piloto em sequência. Dá para sair e voltar em **Candidaturas → Passo a passo**.
+
+### Pendências
+
+Tudo que espera por você fica numa lista só, do mais urgente ao menos urgente: entrevistas a confirmar, logins e verificações, candidaturas a autorizar, resultados incertos e perguntas.
+
+### Teste dos portais
+
+Abre uma vaga de cada portal e confere se o formulário ainda é o que o JobHack conhece. Não preenche nem envia nada. Roda uma vez por semana junto do resumo, antes de uma campanha quando o último teste está velho, ou quando você pedir. Um portal que mudou aparece com aviso antes de a campanha começar.
+
+### Respostas por e-mail e resumo diário
+
+As duas opções são desligadas de fábrica e ficam em **Candidaturas → Resumo, e-mail e portais**.
+
+- **Respostas no seu e-mail** entra por IMAP com uma senha de aplicativo, só para leitura: não marca, não responde e não apaga. Uma resposta clara muda a etapa da vaga e pode ser desfeita. Uma resposta duvidosa espera a sua confirmação. Outlook.com não aceita esse tipo de acesso.
+- **Resumo diário** mostra um aviso do Windows no horário escolhido, com enviadas, pendentes e entrevistas.
 
 ### Tempo mínimo de experiência
 
@@ -106,7 +125,7 @@ Antes do envio, o motor compara as respostas com o texto do PDF que será anexad
 
 - A campanha continua com a janela do JobHack fechada, enquanto o computador estiver ligado e a sessão do Windows aberta.
 - Depois de reiniciar, ela continua quando o JobHack abre. **Abrir com o Windows** faz isso no login, sem abrir a janela.
-- Uma busca recorrente do Piloto automático também continua a campanha pelo Task Scheduler.
+- Uma busca recorrente em **Agenda e e-mail** também continua a campanha pelo Task Scheduler.
 
 ## JobHack Fill
 

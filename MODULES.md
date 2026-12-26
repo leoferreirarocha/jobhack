@@ -5,6 +5,13 @@
 | Change | Files and contracts |
 | --- | --- |
 | Application engine | `jobpilot/apply/` holds the profile, answer rules, queue, browser and portal adapters. Commands start with `apply` and live in `center.py`. Add a portal as a row in `adapters.py`, a question as a rule in `questions.py` plus an `on_*` method in `answers.py`. `public/center.js` and `public/setup.js` own the screens. `extension/engine.js` asks the paired desktop for answers and never submits. The contracts are listed in `AUTOMATION.pt-BR.md`. |
+| Menu | `places()` in `public/app.js` lists the four places and the tabs of each one. `navBar()` in `public/arcade.js` draws both rows. A new screen is one tab in a place, never a fifth place. |
+| Guided first use | `public/guide.js` owns the order and reuses the profile, rules and campaign forms of `public/setup.js` and `public/center.js`. Do not write a second version of those forms. |
+| Pending list | `pending` in `jobpilot/apply/center.py` puts everything that waits for the candidate in one list by urgency. `pendingPanel` in `public/center.js` draws it. A new reason to wait needs a place in that order. |
+| Answers by email | `jobpilot/inbox.py` reads the mailbox over IMAP in read-only mode, classifies the message and matches it to an application. Only a clear match changes a stage. Keep the sentences that produced a false match in `tests/test_watch.py`. |
+| Portal check | `jobpilot/apply/health.py` chooses one job per portal and `Runner.examine` opens it without filling. States are `ok`, `changed`, `login`, `person`, `closed` and `unavailable`. |
+| Daily summary | `jobpilot/daily.py` counts, writes the text and shows the Windows notification. `public/watch.js` owns the three panels of this group. |
+| Installer and updates | `installer.iss` installs per user. `jobpilot/updates.py` reads the latest public release, verifies the size, the SHA-256 and the publisher, copies the database and starts the installer. `jobpilot/version.py` is the only version number. `tests/check_windows.py` installs, updates and removes on a clean Windows. |
 | Link intake | `jobpilot/public_web.py` checks each HTTPS destination, pins the connection to a public address and bounds reads. `importer.py` produces jobs from public pages and feeds. `public/inbox.js` owns the progress cards outside the active editor. |
 | Companion | `jobpilot/companion.py` limits extension actions to local scoring, importing and drafting. `extension/companion.js` and `public/companion.js` use a one-shot reply ID. `extension/worker.js` opens the panel from a keyboard gesture. `jobpilot/launcher.py` owns the optional Windows protocol. |
 | Language and filenames | `jobpilot/languages.py` and `public/locale.js` map language codes to existing version IDs, with zero for the main resume. Language bases used in the optimizer must be authorized at plan save. |
@@ -57,7 +64,7 @@ A career is a bilingual pack registered in one of the `public/fields-*.js` files
 
 Write every unit field as an English and Portuguese pair. Each option must have a distinct meaning. Cross-check difficult tiers because they also offer actions or explanations from neighboring units. Use fictional cases. Leave personally identifiable or confidential material out of contributions. Avoid changing stable IDs or reordering shipped units without a migration. Run `node tests/fields.cjs` and `node tests/questions.cjs` from the repository root.
 
-For a personal track, use **Choose a career → Mix specialties** instead. Type the occupation and select any three units. This stores references in the local database. For playable material without editing the repository, use **Workbench → Challenge editor**. Three or more questions enable a custom duel. Exported packs are data only. Importing a file links its questions to the current career. Check all text and URLs before sharing.
+For a personal track, use **Choose a career → Mix specialties** instead. Type the occupation and select any three units. This stores references in the local database. For playable material without editing the repository, use **Workbench → Challenge editor**. Three or more questions enable a custom duel.
 
 ## Boundaries
 
@@ -68,8 +75,8 @@ For a personal track, use **Choose a career → Mix specialties** instead. Type 
 | public/drills.js | Adaptive scheduling, optional logic, computer and code exercises |
 | public/toolkit.js | Alerts, local collections, interview and portfolio tools |
 | jobpilot/paths.py | Transactional character changes, achievement counters and activity |
-| jobpilot/radar.py | Feed transitions and remote or freelance signals |
-| jobpilot/toolkit.py | Record validation, local pack exchange and opt-in loopback coaching |
+| jobpilot/radar.py | Feed transitions and remote signals |
+| jobpilot/toolkit.py | Record validation and opt-in loopback coaching |
 | jobpilot/service.py | Local command routing, profile persistence and task lifecycle |
 | jobpilot/discovery.py, matching.py | Explicit title equivalents and skill vocabulary |
 
@@ -84,5 +91,3 @@ Each new account milestone credits the active character once. Previous milestone
 Alert history keeps the latest 3,000 transitions and shows the latest event per listing. An initial successful snapshot establishes a baseline. An item disappearing from an employer board is a possible closure. A preview disappearing is only a missing preview. Listings reposted under different identifiers look new.
 
 The optional model adapter sends requests only to the fixed loopback endpoint on port 11434. It uses [Ollama's installed model list](https://docs.ollama.com/api/tags) and [generation API](https://docs.ollama.com/api/generate) without following redirects. Use the [local-only setting](https://docs.ollama.com/faq) and trusted locally installed models. No model is installed by JobHack. Treat the listing, generated response and imported files as untrusted text. No generated suggestion can change a resume or send mail.
-
-The freelance exchange works between people who exchange JSON packs. It also filters connected sources. There is no hosted exchange, payment processor, employer verification or moderation service.
