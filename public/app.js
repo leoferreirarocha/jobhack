@@ -11,6 +11,7 @@ const navigation = () => [
   ["market", "chart-column", t("Market")],
   ["outreach", "messages-square", L("Outreach", "Contatos")],
   ["auto", "send", t("Autopilot")],
+  ["setup", "list-checks", L("Application Profile Setup", "Perfil de candidatura"), L("Profile", "Perfil")],
   ["reports", "list-checks", t("Reports")],
   ["sources", "database", t("Job sources")],
   ["privacy", "shield-check", t("Privacy")],
@@ -239,6 +240,7 @@ function render() {
     market,
     outreach,
     auto,
+    setup,
     reports,
     sources,
     privacy,
@@ -252,7 +254,11 @@ function render() {
   if (view === "explore" || view === "track") list();
   else readingOrder = [];
   if (view === "outreach") prospect().catch(fail);
-  if (view === "auto") syncOptimizerFields($("#plan"));
+  if (view === "auto") {
+    syncOptimizerFields($("#plan"));
+    mountCenter();
+  }
+  if (view === "setup") mountSetup().catch(fail);
   afterRender();
   workflowMount();
   mountScroll();
@@ -565,7 +571,7 @@ function auto() {
     ]
       .filter(Boolean)
       .join(" · ");
-  return `<form class="stack formpage" id="plan" autocomplete="off">
+  return `<div class="stack formpage">${centerShell()}<form class="stack" id="plan" autocomplete="off">
  ${pilotStart(p)}${dispatchCard()}
  <div class="panel stack"><div class="heading"><h2>${t("Recurring search")}</h2>${badge(p.cadence === "off" ? t("Schedule off") : t("Schedule on"), p.cadence === "off" ? "" : "good")}</div>
  <div>${t("Saved plan filters")}<p>${esc(summary(saved))}</p>${JSON.stringify(f) !== JSON.stringify(saved) ? info(t("Saving will replace the previous filters with these. ") + summary(f)) : ""}</div>
@@ -616,13 +622,13 @@ function auto() {
  ${check("tailored", L("Tailor a PDF for each application", "Personalizar o PDF para cada vaga"), p.tailored)} ${check("reorder", t("Reorder original bullet points within each role"), p.reorder)}
  <small>${t("Simulate your plan and open a preview before enabling. Tailoring takes priority over simple reordering.")}</small>
  <small>${t("Requires explicit application instructions, an allowed domain and at least two matching terms. Forms, custom instructions and ambiguous contacts need review. Community listings can be posted by third parties.")}</small>
- </div><div class="grid">${input(L("Minimum score (%)", "Nota mínima (%)"), "threshold", p.threshold, "", "number", 'min="1" max="100" required')}${input(t("Daily application limit"), "cap", p.cap, "", "number", 'min="1" max="50" required')}</div>
+ </div><div class="grid">${input(L("Minimum score (%)", "Nota mínima (%)"), "threshold", p.threshold, "", "number", 'min="1" max="100" required')}${input(t("Daily application limit"), "cap", p.cap, "", "number", 'min="1" max="500" required')}</div>
  ${input(t("Allowed recipient domains, separated by commas"), "domains", p.domains, t("company.com, example.org"))}
  <div class="grid">${input(t("Signature name"), "name", p.name)}${input(t("Your email"), "sender", p.sender, "", "email")}${input(t("SMTP server with TLS · port 465"), "host", p.host)}
  ${input(t("App password"), "password", "", state.hasSecret ? t("Credential saved in Windows") : t("SMTP app password"), "password", 'autocomplete="new-password"')}</div>
  <small>${t("Windows protects the password for your account. Applications include a PDF and your signature. You can save email settings for outreach with automatic applications turned off.")}</small>
  ${check("approved", t("I authorize applications under these rules when I run the plan or on the saved schedule."))}
- <div class="actions"><button class="primary">${t("Save plan")}</button>${btn("simulate", t("Simulate saved plan"), "telescope")}${btn("run", t("Run saved plan"), "send")}</div></section></form>`;
+ <div class="actions"><button class="primary">${t("Save plan")}</button>${btn("simulate", t("Simulate saved plan"), "telescope")}${btn("run", t("Run saved plan"), "send")}</div></section></form></div>`;
 }
 function reports() {
   return `<div class="stack formpage">${
@@ -693,6 +699,8 @@ async function handle(action, id) {
   if (action === "saveFacts") return saveFacts();
   if (action.startsWith("opt-")) return optAction(action.slice(4), id);
   if (action.startsWith("quest-")) return questAction(action.slice(6), id);
+  if (action.startsWith("ac-")) return centerAction(action.slice(3), id);
+  if (action.startsWith("ap-")) return setupAction(action.slice(3), id);
   if (action.startsWith("vault-")) return vaultAction(action.slice(6), id);
   if (action.startsWith("lab-")) return labAction(action.slice(4), id || "");
   if (action.startsWith("map-")) return mapAction(action.slice(4), id || "");
@@ -1138,6 +1146,10 @@ document.addEventListener("submit", async (e) => {
   const submit = form.querySelector('button:not([type="button"])');
   if (submit) submit.disabled = true;
   try {
+    if (["campaign", "acSearch", "acBankSearch", "acBank", "acSignin", "acReview"].includes(form.id))
+      return await centerSubmit(form, data);
+    if (["setupForm", "rulesForm", "askForm", "apiForm"].includes(form.id))
+      return await setupSubmit(form, data);
     switch (form.id) {
       case "goalBook":
         await saveGoals(form);

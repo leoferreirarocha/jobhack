@@ -308,7 +308,7 @@ def clean_salary(value):
         for name in ("family", "level", "country", "mode"):
             row[name] = str(rule.get(name) or "")[:60]
         row["strategy"] = "market" if rule.get("strategy") == "market" else "profile"
-        if any(row[n] for n in ("family", "level", "country", "mode")):
+        if any(row[n] for n in ("family", "level", "country", "mode", "contract")):
             result["rules"].append(row)
     return result
 

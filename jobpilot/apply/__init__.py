@@ -4,4 +4,4 @@ Nothing in this package submits an application until the candidate has recorded 
 authorization (policy.py) and started a campaign (engine.py).
 """
 
-from . import store  # noqa: E402,F401
+from . import center, store  # noqa: E402,F401

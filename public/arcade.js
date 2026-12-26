@@ -144,8 +144,8 @@ function glyph(name) {
 }
 function navBar() {
   const more = ["reports", "sources", "privacy"];
-  const tab = ([k, i, n]) =>
-    btn("nav", n, k === "auto" ? "send" : "", k === view ? "active" : "", k);
+  const tab = ([k, i, n, short]) =>
+    btn("nav", short || n, k === "auto" ? "send" : "", k === view ? "active" : "", k);
   const menu = navigation();
   $("#nav").innerHTML =
     menu

@@ -1,7 +1,7 @@
 function dispatchCard() {
   const p = state.plan;
   return `<section class="panel stack deliveryDeck"><div class="heading"><h2>${L("Application queue", "Fila de candidaturas")}</h2>${badge(p.send ? L("Authorized", "Autorizado") : L("Preview only", "Só prévia"), p.send ? "good" : "")}</div>
- <p>${L("See which jobs accept a resume by email. Review a batch now or save a schedule below. Portals still need your input.", "Veja quais vagas aceitam currículo por e-mail. Revise um lote agora ou salve uma agenda abaixo. Portais ainda precisam da sua intervenção.")}</p>
+ <p>${L("See which jobs accept a resume by email. Review a batch now or save a schedule below. Application portals run in the Automation Center above.", "Veja quais vagas aceitam currículo por e-mail. Revise um lote agora ou salve uma agenda abaixo. Os portais de candidatura são executados no Automation Center acima.")}</p>
  <div class="steps">${[
    [!!state.resume, L("Resume", "Currículo")],
    [

@@ -71,7 +71,7 @@ def market(db, job, keys, level=""):
 
 
 def applicable(config, job, keys):
-    """Most specific rule for family, seniority, country and work model."""
+    """Most specific rule for family, seniority, country, contract and work model."""
     place = country_key(job.get("location", ""))
     best, size = None, 0
     for rule in config["rules"]:
@@ -81,6 +81,7 @@ def applicable(config, job, keys):
             country=not rule["country"]
             or country_key(rule["country"]) == place and bool(place)
             or fold(rule["country"]) in ("international", "internacional") and bool(place) and place != "brazil",
+            contract=not rule["contract"] or rule["contract"] == str(job.get("kind", "")).upper(),
             mode=not rule["mode"] or fold(rule["mode"]) == fold(job.get("mode", "")),
         )
         weight = sum(bool(rule[k]) for k in tests)

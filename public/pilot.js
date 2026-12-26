@@ -4,7 +4,7 @@ function pilotOption(p) {
  ${check("smart", L("Use the final PDF and its evidence for screening", "Avaliar o PDF final pelas evidências"), p.smart)}
  <p>${L("Saving this mode freezes a copy of your equipped resume and items. It generates a new PDF for every eligible email application and checks its weighted score, two shared terms and one supporting example before delivery.", "Salvar este modo fixa uma cópia do currículo e dos itens equipados. Cada candidatura elegível por e-mail recebe um PDF próprio. Antes do envio, a rotina verifica a nota ponderada, dois termos em comum e uma evidência com contexto.")}</p>
  <div class="chips">${badge(L("Current selection", "Seleção atual") + " · " + (equipped ? "#" + equipped : L("Base", "Base")) + " + " + state.kit.filter((x) => x.on).length)}${removeDoc(equipped)}${p.smart ? badge(L("Saved", "Salvo") + " · " + (p.sourceVersion ? "#" + p.sourceVersion : "Base") + " + " + p.itemCount, "good") + removeDoc(p.sourceVersion ?? 0) : ""}</div>
- <small>${L("This mode takes priority over the options below. Portal applications require manual review.", "Esse modo prevalece sobre as opções abaixo. Portais exigem revisão manual.")}</small></div>`;
+ <small>${L("This mode takes priority over the options below. It applies to email delivery.", "Esse modo prevalece sobre as opções abaixo. Vale para o envio por e-mail.")}</small></div>`;
 }
 async function smartPreview(id) {
   const j = await api("job", { id });
@@ -33,9 +33,8 @@ function batchPanel() {
   );
   modal(
     L("Prepare applications", "Preparar candidaturas"),
-    `<div class="stack">${info(L("Choose up to five listings. This creates private PDF drafts with your current equipment. No application or message is sent.", "Selecione até cinco vagas. Serão criados PDFs privados com os equipamentos atuais. Nenhuma candidatura ou mensagem será enviada."))}
+    `<div class="stack">${info(L("Choose the listings. This creates private PDF drafts with your current equipment. No application or message is sent.", "Selecione as vagas. Serão criados PDFs privados com os equipamentos atuais. Nenhuma candidatura ou mensagem será enviada."))}
  <div id="batchSelect">${jobs
-   .slice(0, 100)
    .map((j) => check("batchEntry", j.company + " · " + j.title, false, j.id))
    .join("")}</div>
  ${btn("lab-craft", L("Create drafts", "Criar versões"), "sparkles", "primary")}<div class="stack" role="status" id="batchDone"></div>${btn("queue", L("Back to queue", "Voltar para a fila"), "arrow-left")}</div>`,
@@ -44,10 +43,8 @@ function batchPanel() {
 async function craftBatch() {
   const entries = [...dialog.querySelectorAll("[name=batchEntry]:checked")],
     panel = $("#batchDone");
-  if (!entries.length || entries.length > 5)
-    throw Error(
-      L("Select one to five jobs.", "Selecione de uma a cinco vagas."),
-    );
+  if (!entries.length)
+    throw Error(L("Select at least one job.", "Selecione ao menos uma vaga."));
   panel.replaceChildren();
   for (const [n, input] of entries.entries()) {
     if (!panel.isConnected || !dialog.open) break;

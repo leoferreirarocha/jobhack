@@ -351,6 +351,8 @@ class Service:
         return result
 
     def action(self, cmd, data):
+        if cmd.startswith("apply"):
+            return apply.center.action(self, cmd, data)
         if cmd == "searchPage":
             return self.pages.read(data)
         if cmd in companion.ACTIONS:
@@ -618,7 +620,7 @@ class Service:
             if (
                 not data.get("confirm") is True
                 or not isinstance(picks, list)
-                or not 1 <= len(picks) <= 50
+                or not 1 <= len(picks) <= 500
             ):
                 raise ValueError("Review your selection.")
             return self.cycle("selected", set(picks))
@@ -678,6 +680,8 @@ class Service:
                 return self.refresh_games()
         if cmd in ("sync", "simulate", "run"):
             return self.cycle(cmd)
+        if cmd == "reset":
+            apply.center.reset(self)
         if cmd in ("plan", "catalog", "board", "remove", "reset", "resume"):
             with self.exclusive():
                 return self.change(cmd, data)
@@ -1112,7 +1116,7 @@ class Service:
                 profile = self.get(db, "profile", DEFAULT_FILTERS)
                 if (
                     not 1 <= int(plan["interval"]) <= 23
-                    or not 1 <= int(plan["cap"]) <= 50
+                    or not 1 <= int(plan["cap"]) <= 500
                     or not 1 <= int(plan["threshold"]) <= 100
                 ):
                     raise ValueError("Confira frequência, limite e cobertura.")
@@ -1199,6 +1203,7 @@ class Service:
                     "practice_week",
                     "introductions",
                     "discovery",
+                    *apply.store.TABLES,
                 ):
                     db.execute("DELETE FROM " + table)
                 self.pages.clear()

@@ -3,12 +3,12 @@ The screen and the extension only talk to the engine through this module."""
 
 import base64
 import json
-import re
 from urllib.parse import urlsplit
 
-from ..matching import fold, terms
-from . import adapters, api, bank, documents, engine, mail, policy, profile, queue, report, store
-from .answers import REASONS, RULES, Answer, Responder, Skip
+from .. import delivery, launcher
+from ..matching import terms
+from . import adapters, api, bank, documents, engine, families, mail, policy, profile, queue, report, store
+from .answers import REASONS, RULES, Answer, Pending, Responder
 from .questions import Question
 
 RUNNERS = {}
@@ -189,3 +189,380 @@ def open_task(service, db, task):
         raise ValueError("This action is not available now.")
     queue.move(db, task, "waiting", "requeued", next_at=0)
     service.put(db, "applyAssist", dict(task=task))
+
+
+# ----------------------------------------------------------------- campaigns
+
+
+def candidates(service, db, ids=None):
+    """Jobs of the current search, best matches first, or an explicit selection."""
+    filters = service.get(db, "profile", {})
+    if ids is not None:
+        if not isinstance(ids, list) or not 0 < len(ids) <= 20000:
+            raise ValueError("Select the jobs.")
+        items = [dict(id=str(i), score=None, status="", delivery="") for i in dict.fromkeys(ids)]
+    else:
+        items = service.search(db, filters, version=service.get(db, "equipped", 0))["items"]
+    for item in items:
+        if item.get("status") in ("Candidatura", "Entrevista", "Proposta", "Encerrada", "Oculta") or item.get("delivery"):
+            continue
+        row = db.execute("SELECT body,active FROM jobs WHERE id=?", (item["id"],)).fetchone()
+        if not row:
+            continue
+        job = json.loads(row["body"])
+        yield job | dict(recipient=delivery.recipient(job), score=item.get("score"), active=bool(row["active"]))
+
+
+def selected(service, db, opts, ids=None):
+    for job in candidates(service, db, ids):
+        if opts["minScore"] and (job["score"] is None or job["score"] < opts["minScore"]):
+            continue
+        email = opts["emails"] and job["recipient"]
+        if not email:
+            if not opts["portals"]:
+                continue
+            if opts["platforms"] and adapters.identify(job.get("url") or "")["platform"] not in opts["platforms"]:
+                continue
+        yield job
+
+
+def readiness(service, db):
+    """What is missing before a campaign can start, in the order it should be solved."""
+    facts, rules = profile.load(db), policy.load(service, db)
+    plan = service.get(db, "plan", {}) or {}
+    return dict(
+        resume=bool(service.get(db, "resume", "").strip()),
+        contact=bool(facts.name() and facts.value("email")),
+        authorized=bool(rules.get("authorized")),
+        legal=sum(facts.state(k) != "" for k in ("workAuthorization", "sponsorship", "consentPrivacy", "consentTruth")),
+        salary=bool(facts.value("salary")),
+        email=bool(plan.get("sender") and service.get(db, "secret") and terms(plan.get("domains", ""))),
+    )
+
+
+def settings(data):
+    opts = queue.options(data.get("options") or {})
+    if opts["pilot"]:
+        # The pilot is small on purpose and each submission is authorized one by one.
+        opts["pilot"] = min(opts["pilot"], 10)
+        opts["limit"] = opts["pilot"]
+    return opts
+
+
+def preview(service, db, data):
+    opts = settings(data)
+    kinds, total = {}, 0
+    for job in selected(service, db, opts, data.get("ids")):
+        kind = "email" if opts["emails"] and job["recipient"] else adapters.identify(job.get("url") or "")["platform"]
+        kinds[kind] = kinds.get(kind, 0) + 1
+        total += 1
+    found = total
+    if opts["limit"]:
+        total = min(total, opts["limit"])
+    return dict(total=total, found=found, platforms=kinds, ready=readiness(service, db), options=opts)
+
+
+def begin(service, db, data):
+    if data.get("confirm") is not True:
+        raise ValueError("Confirm the authorization to submit.")
+    ready = readiness(service, db)
+    if not ready["resume"]:
+        raise ValueError("Add your resume first.")
+    if not ready["contact"]:
+        raise ValueError("Complete your name and email in Application Profile Setup.")
+    if not ready["authorized"]:
+        raise ValueError("Authorize the answer rules first.")
+    opts = settings(data)
+    if opts["emails"] and not ready["email"]:
+        raise ValueError("Set up the email account and the authorized domains first.")
+    if queue.running(db):
+        raise ValueError("Pause the other campaign first.")
+    count = db.execute("SELECT count(*) FROM apply_campaign").fetchone()[0] + 1
+    ident = queue.create(db, str(data.get("name") or f"#{count:04d}"), opts, selected(service, db, opts, data.get("ids")), adapters.identify)
+    queue.control(db, ident, "start")
+    return ident
+
+
+def overview(service, db, ident=0):
+    row = queue.campaign(db, ident)
+    out = dict(
+        ready=readiness(service, db),
+        campaign=queue.progress(db, row["id"]) if row else None,
+        campaigns=[dict(r) for r in db.execute("SELECT id,name,status,created FROM apply_campaign ORDER BY id DESC LIMIT 50")],
+        reviews=db.execute("SELECT count(*) FROM apply_review WHERE status='open'").fetchone()[0],
+        states={k: list(v) for k, v in queue.STATES.items()},
+        speeds=queue.SPEEDS, floor=queue.FLOOR,
+        assist=service.get(db, "applyAssist", {}), startup=launcher.startup_status(),
+    )
+    if out["campaign"]:
+        camp = out["campaign"]
+        camp["note"] = note(camp["reason"])
+        for item in camp["recent"]:
+            item["text"] = note(item["note"])
+        for item in camp["paused"]:
+            item["text"] = note(item["reason"])
+            item["forever"] = item["blocked"] > 1e12
+        if camp["current"] and camp["current"]["rule"]:
+            camp["current"]["rule"] = list(RULES[camp["current"]["rule"]][1:]) if camp["current"]["rule"] in RULES else ["", ""]
+    worker = RUNNERS.get(str(service.folder))
+    out["worker"] = note(worker.message) if worker and worker.message else ["", ""]
+    return out
+
+
+def details(db, task):
+    out = report.receipt(db, task)
+    row = queue.load(db, task)
+    out["note"] = note(out["reason"])
+    out["submitted"] = bool(row["submitted_at"])
+    out["portalMessage"] = row["checkpoint"].get("message", "")
+    out["confirmationText"] = list(report.CONFIRMATION.get(out["confirmation"], ("", "")))
+    for event in out["events"]:
+        event["text"] = note(event["note"])
+    return out
+
+
+# ------------------------------------------------------------------- answers
+
+
+def responder(service, db, job, platform="", number=0):
+    facts = profile.load(db)
+    filters = service.get(db, "subscription", {}) or service.get(db, "profile", {}) or {}
+    return Responder(
+        db, facts, policy.load(service, db), job, resume=service.get(db, "resume", ""), platform=platform,
+        campaign=number, extra=terms(filters.get("extra", "")),
+    )
+
+
+def explain(found, question):
+    base = dict(question=question.text, intent=question.intent, category=question.category, kind=question.kind)
+    if isinstance(found, Answer):
+        return base | dict(
+            status="answer", answer=found.value, text=found.text, indexes=list(found.indexes), rule=found.rule, nature=found.nature,
+            source=list(RULES[found.rule][1:]), confidence=found.confidence, facts=found.facts, private=question.category == "E",
+        )
+    if isinstance(found, Pending):
+        return base | dict(status="review", reason=found.reason, note=note(found.reason), draft=found.draft)
+    return base | dict(status="skip")
+
+
+def answers_for(service, db, data):
+    """The same engine for the desktop simulator and for JobHack Fill. The fields come
+    from an external page and are only read as questions."""
+    fields = data.get("fields")
+    if not isinstance(fields, list) or not 0 < len(fields) <= 150:
+        raise ValueError("Invalid form.")
+    clean = []
+    for f in fields:
+        if not isinstance(f, dict):
+            raise ValueError("Invalid form.")
+        rows = f.get("options") if isinstance(f.get("options"), list) else []
+        limits = f.get("limits") if isinstance(f.get("limits"), dict) else {}
+        kind = f.get("type") if f.get("type") in ("text", "textarea", "email", "tel", "url", "number", "date", "month", "select", "radio", "checkbox", "checkboxes", "multiselect", "combobox", "buttons", "file") else "text"
+        clean.append(dict(
+            {k: str(f.get(k) or "")[:2000] for k in ("label", "name", "id", "autocomplete", "placeholder", "description")},
+            type=kind, options=[str(o)[:300] for o in rows[:300]], required=f.get("required") is not False,
+            limits={k: limits[k] for k in ("max", "low", "high") if isinstance(limits.get(k), (int, float, str)) and str(limits[k]).strip()},
+        ))
+    job = None
+    if data.get("job"):
+        row = db.execute("SELECT body FROM jobs WHERE id=?", (str(data["job"]),)).fetchone()
+        job = json.loads(row[0]) if row else None
+    job = job or dict(
+        id="", title=str(data.get("title") or "")[:260], company=str(data.get("company") or "")[:130],
+        text=str(data.get("text") or "")[:50000], location=str(data.get("location") or "")[:300], level="", mode="",
+    )
+    platform = adapters.identify(str(data.get("url") or job.get("url") or ""))["platform"]
+    engine_ = responder(service, db, job, platform)
+    questions = engine_.read(clean, str(data.get("lang") or "")[:2], adapters.get(platform).hints)
+    out = []
+    for f, q in zip(clean, questions):
+        if f["type"] == "file":
+            out.append(explain(None, q) | dict(status="file"))
+        else:
+            out.append(explain(engine_.answer(q, f["required"]), q))
+    return dict(answers=out, platform=platform, job=job["id"], authorized=bool(engine_.rules.get("authorized")))
+
+
+def edit_bank(db, data):
+    ident = int(data["id"])
+    row = db.execute("SELECT * FROM apply_bank WHERE id=?", (ident,)).fetchone()
+    if not row:
+        raise ValueError("Answer not found.")
+    if data.get("delete") is True:
+        db.execute("DELETE FROM apply_bank WHERE id=?", (ident,))
+        return
+    if data.get("revoke") is True:
+        db.execute("UPDATE apply_bank SET approved=0 WHERE id=?", (ident,))
+        return
+    value, old = data.get("answer"), bank.value(row)
+    if not isinstance(value, (str, bool, list)) or value in ("", []) or len(str(value)) > 10000:
+        raise ValueError("Enter the answer.")
+    history = json.loads(row["corrections"])
+    if old != value:
+        history.append(dict(at=store.now(), answer=None if row["sealed"] else old, origin=row["origin"], rule=row["rule"]))
+    db.execute(
+        "UPDATE apply_bank SET answer=?,origin='user',rule='review',approved=1,confidence=1,at=?,corrections=? WHERE id=?",
+        (store.seal(value) if row["sealed"] else store.dump(value), store.now(), store.dump(history[-20:]), ident),
+    )
+
+
+# -------------------------------------------------------------------- screen
+
+
+def action(service, cmd, data):
+    """Every command of the engine. Only the app and its paired extension reach it."""
+    if cmd == "applyTestMail":
+        with service.connection() as db:
+            plan, secret = service.get(db, "plan", {}) or {}, service.get(db, "secret")
+        return mail.test(plan, secret)
+    if cmd == "applyStartup":
+        return dict(state=launcher.startup(data.get("enable") is True) if "enable" in data else launcher.startup_status())
+    wake = False
+    with service.connection() as db:
+        if cmd == "applyCenter":
+            out = overview(service, db, int(data.get("id") or 0))
+        elif cmd == "applyProfile":
+            if data.get("sync") is True:
+                profile.sync(service, db)
+            out = profile.view(db) | dict(
+                policy=policy.load(service, db), policyLog=service.get(db, "applyPolicyLog", [])[-20:], presets=policy.PRESETS,
+                families=[[k, families.label(k, "en"), families.label(k, "pt")] for k in families.FAMILIES],
+                files=documents.files(service, db), apis=sorted(service.get(db, "applyApis", {})), ready=readiness(service, db),
+            )
+        elif cmd == "applySaveProfile":
+            profile.save(db, data["fields"])
+            released, wake = reopen(db), True
+            out = dict(released=released, ready=readiness(service, db))
+        elif cmd == "applyPolicy":
+            saved = policy.save(service, db, data)
+            reopen(db)
+            wake, out = True, saved
+        elif cmd == "applyFile":
+            if data.get("remove"):
+                out = documents.detach(service, db, str(data["remove"]))
+            else:
+                try:
+                    blob = base64.b64decode(data["body"], validate=True)
+                except ValueError:
+                    raise ValueError("Use a PDF, PNG or JPG file up to 6 MB.") from None
+                out = documents.attach(service, db, data.get("kind"), str(data.get("name") or ""), blob)
+        elif cmd == "applyApi":
+            out = api.configure(service, db, data.get("platform"), str(data.get("org") or ""), str(data.get("key") or ""))
+        elif cmd == "applyAsk":
+            out = answers_for(service, db, data)
+        elif cmd == "applyPreview":
+            out = preview(service, db, data)
+        elif cmd == "applyStart":
+            out = dict(id=begin(service, db, data))
+            wake = True
+        elif cmd == "applyControl":
+            wanted = data.get("action")
+            if wanted not in ("start", "pause", "resume", "cancel"):
+                raise ValueError("This action is not available now.")
+            out = dict(status=queue.control(db, int(data["id"]), wanted))
+            wake = True
+        elif cmd == "applyTasks":
+            group = data.get("group", "")
+            groups = dict(done=queue.DONE, help=("review", "auth", "blocked", "uncertain"), waiting=("found", *queue.READY), active=queue.ACTIVE)
+            states = groups.get(group) or ((group,) if group in queue.STATES else ())
+            out = queue.listing(db, int(data["id"]), states=states, before=int(data.get("before") or 0), text=str(data.get("text") or "")[:80])
+            for item in out["items"]:
+                item["text"] = note(item["reason"])
+        elif cmd == "applyTask":
+            out = details(db, int(data["id"]))
+        elif cmd == "applyRequeue":
+            task = int(data.get("task") or 0)
+            states = ("review", "auth", "blocked", "failed", "retry") if task else ("blocked", "failed", "retry")
+            out = dict(released=queue.requeue(db, int(data["id"]), task=task, states=states))
+            wake = True
+        elif cmd == "applyOpen":
+            if data.get("task"):
+                open_task(service, db, int(data["task"]))
+            else:
+                url = str(data.get("url") or "")
+                if urlsplit(url).scheme != "https" or not urlsplit(url).hostname:
+                    raise ValueError("Enter an HTTPS address.")
+                service.put(db, "applyAssist", dict(url=url[:2000]))
+            wake, out = True, {}
+        elif cmd == "applyCloseBrowser":
+            service.put(db, "applyAssist", {})
+            out = {}
+        elif cmd == "applyApprove":
+            approve(service, db, int(data["task"]))
+            wake, out = True, {}
+        elif cmd == "applyReconcile":
+            row = queue.reconcile(db, int(data["task"]), data.get("result"))
+            reconcile_history(service, db, row, data.get("result"))
+            wake, out = True, {}
+        elif cmd == "applyRelease":
+            queue.release(db, str(data["domain"]))
+            wake, out = True, {}
+        elif cmd == "applyReviews":
+            out = bank.pending(db)
+            for item in out:
+                item["note"] = note(item["reason"])
+        elif cmd == "applyAnswer":
+            out = answer_review(service, db, data)
+            wake = True
+        elif cmd == "applyBank":
+            out = bank.entries(db, int(data.get("before") or 0), text=str(data.get("text") or "")[:80])
+        elif cmd == "applyBankEdit":
+            edit_bank(db, data)
+            out = {}
+        elif cmd == "applyExport":
+            out = dict(name=f"jobhack-report-{int(data['id']):04d}." + str(data.get("kind")), body=report.export(db, int(data["id"]), data.get("kind"), data.get("private") is True))
+        elif cmd == "applyReport":
+            out = report.summary(db, int(data["id"]))
+        else:
+            raise ValueError("Unknown command.")
+        active = queue.running(db) is not None or bool(service.get(db, "applyAssist", {}))
+    # After the commit, so the worker sees what was just saved.
+    if wake and active:
+        runner(service).ensure()
+    return out
+
+
+def reconcile_history(service, db, row, result):
+    """Keep the shared history in agreement with what the person verified."""
+    if result == "applied":
+        found = db.execute("SELECT body FROM jobs WHERE id=?", (row["job"],)).fetchone()
+        if found:
+            engine.record(db, json.loads(found[0]), row["version"], row["state"])
+    elif row["channel"] == "email":
+        db.execute("DELETE FROM sent WHERE id=? AND status='Verificar envio'", (row["job"],))
+
+
+def resume(service):
+    """On startup: continue a campaign that was running when the app closed."""
+    with service.connection() as db:
+        service.put(db, "applyAssist", {})
+        active = queue.running(db) is not None
+    if active:
+        runner(service).ensure()
+    return active
+
+
+def scheduled(service):
+    """Task Scheduler: advance the running campaign without the interface."""
+    with service.connection() as db:
+        if queue.running(db) is None:
+            return "idle"
+    return runner(service).serve(once=True)
+
+
+def reset(service):
+    worker = RUNNERS.pop(str(service.folder), None)
+    if worker:
+        worker.stop()
+    for name in ("browser", "documents", "evidence"):
+        # Sessions of the portals and private files belong to the data being erased.
+        import shutil
+
+        shutil.rmtree(service.folder / name, ignore_errors=True)
+
+
+def stop(service):
+    """Leave the queue at its last checkpoint. The next start continues it."""
+    worker = RUNNERS.pop(str(service.folder), None)
+    if worker:
+        worker.stop()

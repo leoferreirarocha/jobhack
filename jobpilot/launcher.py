@@ -46,3 +46,37 @@ def configure(enable):
         for suffix in (COMMAND, r"\shell\open", r"\shell", ""):
             reg.DeleteKey(reg.HKEY_CURRENT_USER, KEY + suffix)
     return status()
+
+RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "JobHackPreview021"
+
+
+def startup_command():
+    return f'"{Path(sys.executable).resolve()}" --background'
+
+
+def startup_status():
+    """Optional start after the Windows sign-in, for the current user only."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return "unsupported"
+    import winreg as reg
+
+    try:
+        with reg.OpenKey(reg.HKEY_CURRENT_USER, RUN) as root:
+            return "on" if reg.QueryValueEx(root, RUN_NAME)[0] == startup_command() else "update"
+    except FileNotFoundError:
+        return "off"
+
+
+def startup(enable):
+    current = startup_status()
+    if current == "unsupported":
+        raise ValueError("Available only in the installed Windows app.")
+    import winreg as reg
+
+    with reg.CreateKey(reg.HKEY_CURRENT_USER, RUN) as root:
+        if enable:
+            reg.SetValueEx(root, RUN_NAME, 0, reg.REG_SZ, startup_command())
+        elif current != "off":
+            reg.DeleteValue(root, RUN_NAME)
+    return startup_status()

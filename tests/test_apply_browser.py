@@ -277,6 +277,7 @@ class Problems(Case):
         self.assertGreater(self.task(4)["next_at"], time.time())
 
     def test_rate_limit_pauses_the_domain(self):
+        self.addCleanup(self.runner.browser.stop)
         self.site.on("GET", r"^boards\.greenhouse\.io", 429, "slow down", {"retry-after": "120"})
         self.start("greenhouse", "https://boards.greenhouse.io/acme/jobs/99")
         with self.service.connection() as db:
@@ -347,6 +348,22 @@ class Problems(Case):
         self.assertEqual(self.site.sent(), [])
 
     def test_closed_window_is_retried(self):
+        self.interrupt(lambda: self.runner.browser.context.close())
+
+    @unittest.skipIf(os.name == "nt", "Uses /proc")
+    def test_dead_driver_is_started_again(self):
+        self.interrupt(self.kill_driver)
+
+    def kill_driver(self):
+        # The Playwright driver is the only direct child of this process.
+        for path in Path("/proc").glob("[0-9]*/stat"):
+            try:
+                if path.read_text().rsplit(")", 1)[1].split()[1] == str(os.getpid()):
+                    os.kill(int(path.parent.name), 9)
+            except OSError:
+                pass
+
+    def interrupt(self, act):
         self.start("greenhouse")
         original = engine.Hooks.state
         closed = []
@@ -355,7 +372,7 @@ class Problems(Case):
             original(hooks, name)
             if name == "filling" and not closed:
                 closed.append(1)
-                self.runner.browser.context.close()
+                act()
 
         engine.Hooks.state = close
         try:

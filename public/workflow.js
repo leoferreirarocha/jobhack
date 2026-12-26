@@ -186,8 +186,8 @@ function reportSummary(r) {
 function pilotSummary() {
   const plan = state.plan;
   const count = tracked.items.filter((j) => j.status === "Salva").length;
-  return `<section class="inlineReview pilotSummary"><b>${L("LinkedIn and application portals require your submission.", "LinkedIn e portais exigem que você conclua o envio.")}</b>
- <p>${L("Automated delivery is for approved email addresses only.", "Envio automático somente por e-mail autorizado.")} · ${count} ${L("saved", "salvas")}</p>
+  return `<section class="inlineReview pilotSummary"><b>${L("LinkedIn requires your submission. Application portals run in the Automation Center.", "O LinkedIn exige que você conclua o envio. Os portais são executados no Automation Center.")}</b>
+ <p>${L("This plan sends only to approved email addresses.", "Esta rotina envia somente para e-mails autorizados.")} · ${count} ${L("saved", "salvas")}</p>
  <p>${esc(state.subscribed.roles || t("All roles"))} · ${esc(state.subscribed.place || t("All locations"))} · ${plan.cadence === "off" ? L("Schedule off", "Agenda desativada") : esc(labelOf(plan.cadence) + " " + plan.time)} · ${plan.send ? esc(plan.domains) : L("Sending off", "Envio inativo")}</p>
  <small>${state.boards.length} ${L("sources", "fontes")} · ${sourceName(plan.sourceVersion || 0)} · ${L("Next planned run", "Próxima execução prevista")} · ${esc(nextRun(plan))}</small>
  <div id="queueCounts" aria-live="polite">${L("Checking local queue…", "Conferindo fila local…")}</div>

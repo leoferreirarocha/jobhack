@@ -8,7 +8,7 @@ import time
 from hashlib import sha256
 from threading import Event, Lock, Thread
 
-from .. import archive, delivery, locks, outcomes, progress
+from .. import delivery, locks, outcomes, progress
 from ..matching import terms
 from ..onepage import export_pdf
 from . import adapters, api, bank, browser, documents, mail, policy, profile, queue, store
@@ -329,7 +329,7 @@ class Runner:
                     if opts["screenshots"]:
                         evidence["screenshot"] = self.screenshot(attempt.page, task)
             with self.service.connection() as db:
-                self.accepted(db, task, job, document, state)
+                record(db, job, document["version"], state)
                 queue.move(db, task["id"], state, evidence=store.dump(evidence), seconds=time.monotonic() - start, next_at=0)
                 queue.checkpoint(db, task["id"], question="", rule="", help="")
                 queue.outcome(db, task, True)
@@ -347,7 +347,7 @@ class Runner:
                 self.finish(task, start, "uncertain", "interrupted-after-submit")
             elif "closed" in str(err).lower() or "crash" in str(err).lower():
                 # The window was closed or the browser died: reopen on the next task.
-                self.browser.close()
+                self.browser.stop()
                 self.stopped(task, start, browser.Temporary("browser-closed"), opts, attempt)
             else:
                 self.stopped(task, start, browser.Temporary("page-" + type(err).__name__), opts, attempt)
@@ -480,21 +480,6 @@ class Runner:
             raise browser.Review("address-refused")
         raise browser.Temporary("smtp-connection")
 
-    def accepted(self, db, task, job, document, state):
-        """Same history the manual flow uses, so search and outcomes agree."""
-        if state == "smtp":
-            db.execute("UPDATE sent SET status='Aceito pelo servidor' WHERE id=?", (job["id"],))
-        row = archive.lookup(db, document["version"])
-        if row.get("job") == job["id"]:
-            db.execute("UPDATE versions SET origin='accepted' WHERE num=?", (document["version"],))
-        progress.award(db, "apply")
-        db.execute(
-            """INSERT INTO track VALUES(?,'Candidatura','','') ON CONFLICT(id) DO UPDATE SET status='Candidatura'
-               WHERE status NOT IN ('Entrevista','Proposta')""",
-            (job["id"],),
-        )
-        outcomes.record(db, job, "Candidatura", store.now(), accepted=document["version"])
-
     def screenshot(self, page, task):
         """Optional. Form values are masked before the picture is taken."""
         folder = self.service.folder / "evidence"
@@ -505,6 +490,21 @@ class Runner:
             return name
         except Exception:
             return ""
+
+
+def record(db, job, version, state):
+    """Same history the manual flow uses, so search and outcomes agree."""
+    if state == "smtp":
+        db.execute("UPDATE sent SET status='Aceito pelo servidor' WHERE id=?", (job["id"],))
+    # The unchanged resume is shared by many applications and keeps its origin.
+    db.execute("UPDATE versions SET origin='accepted' WHERE num=? AND job=?", (version, job["id"]))
+    progress.award(db, "apply")
+    db.execute(
+        """INSERT INTO track VALUES(?,'Candidatura','','') ON CONFLICT(id) DO UPDATE SET status='Candidatura'
+           WHERE status NOT IN ('Entrevista','Proposta')""",
+        (job["id"],),
+    )
+    outcomes.record(db, job, "Candidatura", store.now(), accepted=version or None)
 
 
 class Bank:

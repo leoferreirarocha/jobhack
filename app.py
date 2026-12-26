@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 from jobpilot.archive import preview, preview_pages
 from jobpilot import vault, launcher, fill_link
+from jobpilot.apply import center
 from jobpilot.documents import MAX_FILE, export_pdf, extract
 from jobpilot.service import Service, encode
 from jobpilot.runtime import running_bundle
@@ -219,8 +220,15 @@ def main():
     mimetypes.add_type("font/woff2", ".woff2")
     service = Service(folder)
     if sys.argv[1:] == ["--cycle"]:
-        service.cycle("scheduled")
+        try:
+            service.cycle("scheduled")
+        finally:
+            # The application queue continues even when a refresh fails.
+            center.scheduled(service)
         return
+    background = sys.argv[1:] == ["--background"]
+    if not preview_test:
+        center.resume(service)
     with (
         running_bundle() as bundle_current,
         ThreadingHTTPServer(("127.0.0.1", 0), Page) as server,
@@ -233,7 +241,8 @@ def main():
         if "--test" in sys.argv and not getattr(sys, "frozen", False):
             print(url, flush=True)
         else:
-            os.startfile(url)
+            if not background:
+                os.startfile(url)
             if os.name == "nt" and desktop:
 
                 def reopen():
@@ -249,12 +258,16 @@ def main():
                 Thread(target=reopen, daemon=True).start()
 
         def expire():
-            while time.monotonic() - server.last < 900:
+            # A running campaign keeps the app alive after its window is closed.
+            while time.monotonic() - server.last < 900 or center.busy(service):
                 time.sleep(30)
             server.shutdown()
 
         Thread(target=expire, daemon=True).start()
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        finally:
+            center.stop(service)
 
 
 if __name__ == "__main__":
