@@ -392,10 +392,8 @@ def choose(frame, field, answer):
         target.press("Escape")
         raise FieldError("no-option", field["label"])
     chosen = rows[index]
-    ref = next((r[0] for r in rows_of(target) if r[1] == chosen), None)
-    if ref is None:
+    if not take(frame, target, chosen):
         raise FieldError("no-option", field["label"])
-    at(frame, ref).click(timeout=3000)
     page.wait_for_timeout(80)
     shown = target.evaluate(
         """el => { const box = el.closest("[class*=control],[class*=select],[class*=Select],[class*=field]") || el.parentElement;
@@ -404,6 +402,24 @@ def choose(frame, field, answer):
     if fold(chosen)[:40] not in fold(shown):
         raise FieldError("not-kept", field["label"])
     answer.text = chosen
+
+
+def take(frame, target, chosen):
+    """Click the option once the list is still: a search that is slower than the typing
+    draws the same rows again and drops the ones that were just read."""
+    last = None
+    for _ in range(25):
+        found = rows_of(target)
+        ref = next((r[0] for r in found if r[1] == chosen), None)
+        if ref is not None and found == last:
+            try:
+                at(frame, ref).click(timeout=900)
+                return True
+            except Exception:
+                found = None  # Drawn again meanwhile.
+        last = found
+        frame.page.wait_for_timeout(170)
+    return False
 
 
 def nearest(wanted, rows):

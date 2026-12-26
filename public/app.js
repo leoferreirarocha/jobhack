@@ -468,7 +468,7 @@ async function applyFilters(profile, forceStudios = false) {
     await refreshStudios();
 }
 function track() {
-  return `<div class="trackStats">${atlasLink()}${outcomesButton()}</div><div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
+  return `<div class="trackStats">${atlasLink()}${outcomesButton()}</div>${mailSignals()}<div class="heading"><div class="actions" style="margin:0">${dueJobs().length ? btn("stage", L("Follow-ups due", "Retornos pendentes"), "calendar-days", stage === "due" ? "primary" : "", "due") : ""}${["", ...stages].map((s) => btn("stage", labelOf(s) || t("All"), "", s === stage ? "primary" : "", s)).join("")}</div>${btn("manual", t("Add job"), "plus")}</div><div id="list" class="joblist"></div>`;
 }
 function cv() {
   const base = `<section class="panel stack formpage"><h2>${t("Base resume")}</h2>${mainLanguage()}${input(L("Name on exported filenames (optional)", "Nome nos arquivos exportados (opcional)"), "displayName", state.displayName || "", "", "text", 'maxlength="80"')}
@@ -570,7 +570,7 @@ function auto() {
       .filter(Boolean)
       .join(" · ");
   const active = p.cadence !== "off" || p.send;
-  return `<div class="stack formpage">${centerShell()}<details class="panel routines" id="routines" ${active || $("#routines")?.open ? "open" : ""}><summary><h2>${L("Schedule and email", "Agenda e envio por e-mail")}</h2>${badge(active ? L("On", "Ativa") : L("Optional", "Opcional"), active ? "good" : "")}<span>${L("Search at a set time with Windows and send resumes by email to addresses you allow.", "Buscar em horários definidos pelo Windows e enviar currículos por e-mail aos domínios que você autorizar.")}</span></summary><form class="stack" id="plan" autocomplete="off">
+  return `<div class="stack formpage">${centerShell()}${watchPanel()}<details class="panel routines" id="routines" ${active || $("#routines")?.open ? "open" : ""}><summary><h2>${L("Schedule and email", "Agenda e envio por e-mail")}</h2>${badge(active ? L("On", "Ativa") : L("Optional", "Opcional"), active ? "good" : "")}<span>${L("Search at a set time with Windows and send resumes by email to addresses you allow.", "Buscar em horários definidos pelo Windows e enviar currículos por e-mail aos domínios que você autorizar.")}</span></summary><form class="stack" id="plan" autocomplete="off">
  ${pilotStart(p)}${dispatchCard()}
  <div class="panel stack"><div class="heading"><h2>${t("Recurring search")}</h2>${badge(p.cadence === "off" ? t("Schedule off") : t("Schedule on"), p.cadence === "off" ? "" : "good")}</div>
  <div>${t("Saved plan filters")}<p>${esc(summary(saved))}</p>${JSON.stringify(f) !== JSON.stringify(saved) ? info(t("Saving will replace the previous filters with these. ") + summary(f)) : ""}</div>
@@ -696,6 +696,7 @@ async function handle(action, id) {
   if (action.startsWith("opt-")) return optAction(action.slice(4), id);
   if (action.startsWith("quest-")) return questAction(action.slice(6), id);
   if (action.startsWith("ac-")) return centerAction(action.slice(3), id);
+  if (action.startsWith("watch-")) return watchAction(action.slice(6), id);
   if (action.startsWith("update-")) return updateAction(action.slice(7));
   if (action.startsWith("ap-")) return setupAction(action.slice(3), id);
   if (action.startsWith("vault-")) return vaultAction(action.slice(6), id);
@@ -1135,6 +1136,7 @@ document.addEventListener("submit", async (e) => {
   try {
     if (["campaign", "acSearch", "acBankSearch", "acBank", "acSignin", "acReview"].includes(form.id))
       return await centerSubmit(form, data);
+    if (["watchDaily", "watchMail"].includes(form.id)) return await watchSubmit(form);
     if (["setupForm", "rulesForm", "askForm", "apiForm"].includes(form.id))
       return await setupSubmit(form, data);
     switch (form.id) {
@@ -1257,6 +1259,7 @@ async function start() {
   connectAssistant();
   restoreImportQueue();
   startUpdates().catch(() => {});
+  startWatch().catch(() => {});
   setInterval(() => api("ping").catch(() => {}), 60000);
   // Another window or the schedule may be searching already: the app opens anyway.
   if (state.boards.length && !state.reports.length) await sync().catch(fail);

@@ -11,7 +11,7 @@ from threading import Event, Lock, Thread
 from .. import delivery, locks, outcomes, progress
 from ..matching import terms
 from ..onepage import export_pdf
-from . import adapters, api, bank, browser, documents, mail, policy, profile, queue, store
+from . import adapters, api, bank, browser, documents, health, mail, policy, profile, queue, store
 from .answers import Responder
 from .attempt import Attempt, Paused, packet_digest
 
@@ -192,7 +192,11 @@ class Runner:
             self.follow(refresh=False, due=True)
         while not self.halt.is_set():
             try:
-                result = self.assist() or self.step()
+                result = self.assist()
+                if result is None:
+                    result = self.examine()
+                if result is None:
+                    result = self.step()
             except browser.Missing as err:
                 self.message = str(err)
                 self.halted("browser")
@@ -355,6 +359,22 @@ class Runner:
         finally:
             with self.service.connection() as db:
                 self.service.put(db, "applyAssist", {})
+        return 0
+
+    def examine(self):
+        """Portal check asked for by the candidate, or due before a campaign."""
+        with self.service.connection() as db:
+            if not self.service.get(db, health.KEY, {}).get("run"):
+                return None
+        try:
+            health.run(
+                self.service, lambda: self.browser.start(False), self.halt.is_set,
+                lambda: setattr(self, "active", time.monotonic()),
+            )
+        finally:
+            if not self.halt.is_set():
+                with self.service.connection() as db:
+                    health.ask(self.service, db, False)
         return 0
 
     def portal(self, url):

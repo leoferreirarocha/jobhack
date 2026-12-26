@@ -376,3 +376,18 @@
 .acReview .actions {
   justify-content: start;
 }
+.record > .actions {
+  margin-left: auto;
+  flex: 0 1 auto;
+  justify-content: end;
+}
+.mailSignals {
+  margin-bottom: 16px;
+}
+#watch section > :is(p, h3) {
+  margin: 0;
+}
+#watch > .stack {
+  margin-top: 18px;
+  gap: 28px;
+}

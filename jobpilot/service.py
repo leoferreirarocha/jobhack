@@ -13,6 +13,8 @@ from threading import Lock
 from urllib.error import HTTPError
 
 from . import (
+    daily,
+    inbox,
     delivery,
     outreach,
     progress,
@@ -128,6 +130,7 @@ class Service:
                 + radar.SCHEMA
                 + outcomes.SCHEMA
                 + apply.store.SCHEMA
+                + inbox.SCHEMA
             )
             if not self.get(db, "outcomes_v1"):
                 outcomes.backfill(db)
@@ -236,6 +239,7 @@ class Service:
                 ],
                 app=updates.view(self, db),
                 pending=apply.center.pending_count(db),
+                watch=daily.view(self, db),
                 launcher=launcher.status(),
                 practiceReviews=self.get(db, "practiceReviews", {}),
                 languageBases=languages.bases(self, db),
@@ -1183,6 +1187,8 @@ class Service:
                 languages.detect_posting.cache_clear()
                 if self.get(db, "plan", DEFAULT_PLAN)["cadence"] != "off":
                     delivery.schedule({"cadence": "off"})
+                if self.get(db, daily.KEY, {}).get("on"):
+                    delivery.daily("")
                 db.execute("PRAGMA secure_delete=ON")
                 for table in (
                     "class_xp",
@@ -1209,6 +1215,7 @@ class Service:
                     "introductions",
                     "discovery",
                     *apply.store.TABLES,
+                    "mail_signal",
                 ):
                     db.execute("DELETE FROM " + table)
                 self.pages.clear()

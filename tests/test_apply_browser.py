@@ -9,7 +9,7 @@ import time
 import unittest
 from pathlib import Path
 
-from jobpilot.apply import adapters, api, attempt, bank, center, documents, engine, policy, profile, queue, report, store
+from jobpilot.apply import adapters, api, attempt, bank, center, documents, engine, health, policy, profile, queue, report, store
 from jobpilot.service import Service
 from tests.apply_site import LINKS, Site
 from tests.test_apply_answers import RESUME
@@ -159,6 +159,12 @@ class Portals(Case):
         self.apply("ashby")
         body = json.loads(self.site.sent()[0][1])
         self.assertEqual(body, dict(name="Ana Souza Lima", visa="No", loc="São Paulo, São Paulo, Brazil", sal="6000"))
+
+    def test_autocomplete_that_redraws_its_rows(self):
+        # A slow search answers each letter late and replaces the rows every time.
+        page = (Path(__file__).parent / "apply_fixtures" / "ashby.html").read_text("utf8")
+        self.site.on("GET", r"^jobs\.ashbyhq\.com/", 200, page.replace('setTimeout(()=>{q("#locs")', 'const draw=()=>{q("#locs")').replace("},150)};", "};for(let ms=150;ms<1500;ms+=20)setTimeout(draw,ms)};"))
+        self.apply("ashby")
 
     def test_workable(self):
         self.apply("workable")
@@ -479,6 +485,42 @@ class Official(Case):
         self.run_once()
         row = self.task()
         self.assertEqual((row["state"], row["channel"]), ("confirmed", "portal"))
+
+
+@unittest.skipUnless(READY, "Playwright and a browser are required")
+class PortalCheck(Case):
+    def look(self):
+        with self.service.connection() as db:
+            health.ask(self.service, db)
+        self.run_once()
+        self.assertEqual((self.site.sent(), self.site.blocked, self.runner.message), ([], [], ""))
+        with self.service.connection() as db:
+            found = health.view(self.service, db)
+            self.assertEqual((found["run"], bool(found["done"]), health.due(self.service, db)), (False, True, False))
+        return {r["platform"]: r["state"] for r in found["portals"]}
+
+    def test_every_known_form_is_recognized_and_nothing_is_filled(self):
+        typed = []
+        plain = health.forms.fill
+        health.forms.fill = lambda *a, **k: typed.append(a) or plain(*a, **k)
+        self.addCleanup(setattr, health.forms, "fill", plain)
+        self.jobs("greenhouse", "lever", "ashby", "workable", "gupy", "generic", source="lever:x")
+        found = self.look()
+        self.assertEqual({k: v for k, v in found.items() if k != "gupy"}, dict(greenhouse="ok", lever="ok", ashby="ok", workable="ok"))
+        self.assertIn(found["gupy"], ("ok", "login"))
+        self.assertEqual(typed, [])
+
+    def test_a_changed_form_is_reported_before_the_campaign(self):
+        self.jobs("lever", "ashby", source="lever:x")
+        self.assertEqual(self.look(), dict(lever="ok", ashby="ok"))
+        self.site.on("GET", r"^jobs\.lever\.co/", body="<html><body><h1>Unity Developer</h1><p>A new page.</p></body></html>")
+        self.site.on("GET", r"^jobs\.ashbyhq\.com/", 404, "<p>Not found</p>")
+        self.assertEqual(self.look(), dict(lever="changed", ashby="closed"))
+        with self.service.connection() as db:
+            self.assertTrue(next(r for r in health.view(self.service, db)["portals"] if r["platform"] == "lever")["ok"])
+            self.service.put(db, "profile", dict(self.service.get(db, "profile", {}), roles="Unity", modes=[], levels=[], kinds=[]))
+            shown = center.preview(self.service, db, dict(options=dict(FAST), ids=["job0", "job1"]))
+        self.assertEqual(shown["changed"], ["lever"])
 
 
 class Links(unittest.TestCase):

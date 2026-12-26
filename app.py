@@ -12,7 +12,7 @@ from threading import Thread
 from urllib.parse import unquote, urlsplit
 
 from jobpilot.archive import preview, preview_pages
-from jobpilot import vault, launcher, fill_link, updates
+from jobpilot import daily, vault, launcher, fill_link, updates
 from jobpilot.apply import center
 from jobpilot.documents import MAX_FILE, export_pdf, extract
 from jobpilot.service import Service, encode
@@ -155,6 +155,8 @@ class Page(BaseHTTPRequestHandler):
                 return self.respond(
                     updates.action(self.server.service, payload, self.server.replace)
                 )
+            if cmd == "watch":
+                return self.respond(daily.action(self.server.service, payload))
             if cmd == "launcher":
                 return self.respond(
                     {"state": launcher.configure(payload["enable"] is True)}
@@ -238,7 +240,7 @@ def main():
     if sys.argv[1:] == ["--remove"]:
         return launcher.remove()
     preview_test = "--test" in sys.argv and not getattr(sys, "frozen", False)
-    desktop = not preview_test and sys.argv[1:] != ["--cycle"]
+    desktop = not preview_test and sys.argv[1:] not in (["--cycle"], ["--daily"])
     if desktop and os.name == "nt":
         # A second launcher wakes the existing process. No session token on disk.
         import msvcrt
@@ -270,6 +272,9 @@ def main():
         finally:
             # The application queue continues even when a refresh fails.
             center.scheduled(service)
+        return
+    if sys.argv[1:] == ["--daily"]:
+        daily.run(service)
         return
     background = sys.argv[1:] == ["--background"]
     if not preview_test:

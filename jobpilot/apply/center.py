@@ -3,12 +3,13 @@ The screen and the extension only talk to the engine through this module."""
 
 import base64
 import json
+import sys
 from itertools import zip_longest
 from urllib.parse import urlsplit
 
 from .. import delivery, launcher
 from ..matching import terms
-from . import adapters, api, bank, documents, engine, families, mail, policy, profile, queue, report, store
+from . import adapters, api, bank, documents, engine, families, health, mail, policy, profile, queue, report, store
 from .answers import REASONS, RULES, Answer, Pending, Responder
 from .questions import Question
 
@@ -295,7 +296,7 @@ def preview(service, db, data):
     found = total
     if opts["limit"]:
         total = min(total, opts["limit"])
-    return dict(total=total, found=found, platforms=kinds, ready=readiness(service, db), options=opts)
+    return dict(total=total, found=found, platforms=kinds, changed=[k for k in health.changed(service, db) if k in kinds], ready=readiness(service, db), options=opts)
 
 
 def begin(service, db, data):
@@ -321,6 +322,8 @@ def begin(service, db, data):
         raise ValueError("Pause the other campaign first.")
     count = db.execute("SELECT count(*) FROM apply_campaign").fetchone()[0] + 1
     ident = queue.create(db, str(data.get("name") or f"#{count:04d}"), opts, selected(service, db, opts, data.get("ids")), adapters.identify)
+    if getattr(sys, "frozen", False) and opts["portals"] and health.due(service, db):
+        health.ask(service, db)  # A form that changed is known before the first application.
     queue.control(db, ident, "start")
     return ident
 
@@ -332,6 +335,7 @@ def pending_count(db, ident=0):
     """How many decisions wait for the candidate: a portal or a question counts once."""
     row = queue.campaign(db, ident)
     total = db.execute("SELECT count(*) FROM apply_review WHERE status='open'").fetchone()[0]
+    total += db.execute("SELECT count(*) FROM mail_signal WHERE status='suggested'").fetchone()[0]
     if row:
         total += db.execute("SELECT count(DISTINCT domain) FROM apply_task WHERE campaign=? AND state='auth'", (row["id"],)).fetchone()[0]
         total += db.execute(
@@ -341,10 +345,14 @@ def pending_count(db, ident=0):
 
 
 def pending(db, ident=0, limit=80):
-    """One list, most urgent first: what stops a whole portal, what is one click from
-    being sent, what may already have been sent, questions by reach, and the rest."""
+    """One list, most urgent first: an interview to confirm, what stops a whole portal,
+    what is one click from being sent, what may already have been sent, questions by
+    reach, and the rest."""
     row = queue.campaign(db, ident)
-    out = []
+    letters = [dict(r) | dict(kind="mail", said=r["kind"]) for r in db.execute(
+        "SELECT id,job,company,title,kind,at,sender,subject FROM mail_signal WHERE status='suggested' ORDER BY kind!='interview',at DESC LIMIT ?", (limit,)
+    )]
+    out = [r for r in letters if r["said"] == "interview"]
     if row:
         for r in db.execute(
             "SELECT min(id) AS task,domain,platform,reason,count(*) AS tasks FROM apply_task WHERE campaign=? AND state='auth' GROUP BY domain ORDER BY tasks DESC",
@@ -354,6 +362,7 @@ def pending(db, ident=0, limit=80):
         for kind, rule in (("approve", "state='review' AND reason='pilot-approval'"), ("uncertain", "state='uncertain'")):
             for r in db.execute(f"SELECT id AS task,company,title,platform,state,reason FROM apply_task WHERE campaign=? AND {rule} ORDER BY id LIMIT ?", (row["id"], limit)):
                 out.append(dict(r) | dict(kind=kind, text=note(r["reason"])))
+    out += [r for r in letters if r["said"] != "interview"]
     for r in sorted(bank.pending(db), key=lambda r: -r["tasks"]):
         out.append(r | dict(kind="question", field=r["kind"], note=note(r["reason"])))
     if row:
@@ -374,6 +383,7 @@ def overview(service, db, ident=0):
         pending=pending_count(db, ident),
         states={k: list(v) for k, v in queue.STATES.items()},
         speeds=queue.SPEEDS, floor=queue.FLOOR,
+        health=health.view(service, db),
         assist=service.get(db, "applyAssist", {}), startup=launcher.startup_status(),
     )
     if out["campaign"]:
@@ -638,6 +648,11 @@ def action(service, cmd, data):
                     raise ValueError("Enter an HTTPS address.")
                 service.put(db, "applyAssist", dict(url=url[:2000]))
             wake, out = True, {}
+        elif cmd == "applyHealth":
+            if not health.samples(db):
+                raise ValueError("Refresh jobs first: there is no open job in a known portal.")
+            health.ask(service, db)
+            wake, out = True, health.view(service, db)
         elif cmd == "applyCloseBrowser":
             service.put(db, "applyAssist", {})
             out = {}
@@ -673,7 +688,7 @@ def action(service, cmd, data):
             out = report.summary(db, int(data["id"]))
         else:
             raise ValueError("Unknown command.")
-        active = queue.running(db) is not None or bool(service.get(db, "applyAssist", {}))
+        active = queue.running(db) is not None or bool(service.get(db, "applyAssist", {})) or bool(service.get(db, health.KEY, {}).get("run"))
     # After the commit, so the worker sees what was just saved.
     if wake and active:
         runner(service).ensure()
@@ -694,7 +709,7 @@ def resume(service):
     """On startup: continue a campaign that was running when the app closed."""
     with service.connection() as db:
         service.put(db, "applyAssist", {})
-        active = queue.running(db) is not None
+        active = queue.running(db) is not None or bool(service.get(db, health.KEY, {}).get("run"))
     if active:
         runner(service).ensure()
     return active
@@ -706,6 +721,16 @@ def scheduled(service):
         if queue.running(db) is None:
             return "idle"
     return runner(service).serve(once=True)
+
+
+def examine(service):
+    """Daily run: check the portals here, unless the open app is using the browser."""
+    with service.connection() as db:
+        if queue.running(db) is not None:
+            return health.ask(service, db)  # The campaign checks them before it goes on.
+        health.ask(service, db)
+    worker = engine.Runner(service)
+    worker.serve(once=True)
 
 
 def reset(service):

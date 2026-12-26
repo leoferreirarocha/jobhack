@@ -118,13 +118,14 @@ def relocate(service):
 
 def remove():
     """Uninstall: leave no task or entry behind. The data folder is not touched."""
-    from . import delivery
+    from . import daily, delivery
 
     for undo in (
         lambda: startup(False),
         lambda: status() in ("on", "update") and unlink(),
         lambda: delivery.schedule(dict(cadence="off")),
         lambda: delivery.daily(""),
+        daily.forget,
     ):
         try:
             undo()
