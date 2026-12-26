@@ -235,6 +235,7 @@ class Service:
                     )
                 ],
                 app=updates.view(self, db),
+                pending=apply.center.pending_count(db),
                 launcher=launcher.status(),
                 practiceReviews=self.get(db, "practiceReviews", {}),
                 languageBases=languages.bases(self, db),

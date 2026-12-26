@@ -393,8 +393,8 @@ with s.connection() as db:
                     fresh.goto(press_url)
                     version = fresh.evaluate("chrome.runtime.getManifest().version")
                     fresh.close()
-                except Exception as err:
-                    print("DBG", str(err)[:200]); continue
+                except Exception:
+                    continue  # The extension is reloading.
                 if version == "99.0.0":
                     break
             assert version == "99.0.0", version

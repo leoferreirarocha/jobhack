@@ -143,24 +143,17 @@ function glyph(name) {
   return `<svg viewBox="0 0 18 18" aria-hidden="true" class="glyph"><path fill="currentColor" fill-rule="evenodd" d="${glyphs[name]}"/></svg>`;
 }
 function navBar() {
-  const more = ["reports", "sources", "privacy"];
-  const tab = ([k, i, n, short]) =>
-    btn("nav", short || n, k === "auto" ? "send" : "", k === view ? "active" : "", k);
-  const menu = navigation();
-  $("#nav").innerHTML =
-    menu
-      .filter((x) => !more.includes(x[0]))
-      .map(tab)
-      .join("") +
-    `<div class="extra">${btn("extra", L("More", "Mais"), "chevron-down", more.includes(view) ? "active" : "")}<div id="extraNav" hidden>${menu
-      .filter((x) => more.includes(x[0]))
-      .map(tab)
-      .join("")}</div></div>`;
+  const list = places(),
+    here = list.findIndex(([, views]) => views.some((v) => v[0] === view)),
+    tabs = list[here][1];
+  $("#nav").innerHTML = list
+    .map(([name, views], i) => btn("nav", name + (views[0][0] === "auto" && state.pending ? " · " + state.pending : ""), "", i === here ? "active" : "", views[0][0]))
+    .join("");
+  $("#nav .active").setAttribute("aria-current", "page");
+  $("#subnav").hidden = tabs.length < 2;
+  $("#subnav").innerHTML = tabs.map(([k, name, short]) => btn("nav", short || name, "", k === view ? "active" : "", k)).join("");
+  $("#subnav .active")?.setAttribute("aria-current", "page");
   document.body.dataset.view = view;
-  const active = $('#nav [data-id="' + view + '"]');
-  if (active) active.setAttribute("aria-current", "page");
-  $(".mobile").setAttribute("aria-expanded", "false");
-  document.body.classList.remove("open");
   refreshHud();
 }
 function refreshHud() {
@@ -403,15 +396,4 @@ async function quest(k) {
 }
 dialog.addEventListener("close", () => {
   if (dialog.contains($("#reward"))) document.body.append($("#reward"));
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    document.body.classList.remove("open");
-    if ($("#extraNav")) $("#extraNav").hidden = true;
-    $(".mobile").setAttribute("aria-expanded", "false");
-  }
-});
-document.addEventListener("click", (e) => {
-  if (!e.target.closest(".extra") && $("#extraNav"))
-    $("#extraNav").hidden = true;
 });

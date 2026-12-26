@@ -3,6 +3,7 @@ The screen and the extension only talk to the engine through this module."""
 
 import base64
 import json
+from itertools import zip_longest
 from urllib.parse import urlsplit
 
 from .. import delivery, launcher
@@ -236,6 +237,20 @@ def candidates(service, db, ids=None, filters=None):
 
 
 def selected(service, db, opts, ids=None):
+    rows = chosen(service, db, opts, ids)
+    return alternate(rows) if opts["pilot"] else rows
+
+
+def alternate(rows):
+    """One job of each portal at a time, in the order they came: a pilot of any size
+    tries every portal the search has."""
+    groups = {}
+    for job in rows:
+        groups.setdefault(adapters.identify(job.get("url") or "")["platform"], []).append(job)
+    return [job for turn in zip_longest(*groups.values()) for job in turn if job]
+
+
+def chosen(service, db, opts, ids=None):
     for job in candidates(service, db, ids, opts.get("filters")):
         if opts["minScore"] and (job["score"] is None or job["score"] < opts["minScore"]):
             continue
@@ -265,8 +280,7 @@ def readiness(service, db):
 def settings(data):
     opts = queue.options(data.get("options") or {})
     if opts["pilot"]:
-        # The pilot is small on purpose and each submission is authorized one by one.
-        opts["pilot"] = min(opts["pilot"], 10)
+        # Up to 50 applications, and each submission is authorized one by one.
         opts["limit"] = opts["pilot"]
     return opts
 
@@ -311,13 +325,53 @@ def begin(service, db, data):
     return ident
 
 
+OPEN_QUESTION = "SELECT 1 FROM apply_waiting w JOIN apply_review r ON r.id=w.review WHERE w.task=t.id AND r.status='open'"
+
+
+def pending_count(db, ident=0):
+    """How many decisions wait for the candidate: a portal or a question counts once."""
+    row = queue.campaign(db, ident)
+    total = db.execute("SELECT count(*) FROM apply_review WHERE status='open'").fetchone()[0]
+    if row:
+        total += db.execute("SELECT count(DISTINCT domain) FROM apply_task WHERE campaign=? AND state='auth'", (row["id"],)).fetchone()[0]
+        total += db.execute(
+            f"SELECT count(*) FROM apply_task t WHERE campaign=? AND state IN ('review','blocked','uncertain') AND NOT EXISTS({OPEN_QUESTION})", (row["id"],)
+        ).fetchone()[0]
+    return total
+
+
+def pending(db, ident=0, limit=80):
+    """One list, most urgent first: what stops a whole portal, what is one click from
+    being sent, what may already have been sent, questions by reach, and the rest."""
+    row = queue.campaign(db, ident)
+    out = []
+    if row:
+        for r in db.execute(
+            "SELECT min(id) AS task,domain,platform,reason,count(*) AS tasks FROM apply_task WHERE campaign=? AND state='auth' GROUP BY domain ORDER BY tasks DESC",
+            (row["id"],),
+        ):
+            out.append(dict(r) | dict(kind="signin", text=note(r["reason"])))
+        for kind, rule in (("approve", "state='review' AND reason='pilot-approval'"), ("uncertain", "state='uncertain'")):
+            for r in db.execute(f"SELECT id AS task,company,title,platform,state,reason FROM apply_task WHERE campaign=? AND {rule} ORDER BY id LIMIT ?", (row["id"], limit)):
+                out.append(dict(r) | dict(kind=kind, text=note(r["reason"])))
+    for r in sorted(bank.pending(db), key=lambda r: -r["tasks"]):
+        out.append(r | dict(kind="question", field=r["kind"], note=note(r["reason"])))
+    if row:
+        for r in db.execute(
+            f"""SELECT id AS task,company,title,platform,state,reason FROM apply_task t WHERE campaign=? AND state IN ('review','blocked')
+                AND reason!='pilot-approval' AND NOT EXISTS({OPEN_QUESTION}) ORDER BY state DESC,id LIMIT ?""", (row["id"], limit),
+        ):
+            out.append(dict(r) | dict(kind="look", text=note(r["reason"])))
+    return dict(items=out[:limit], total=pending_count(db, ident))
+
+
 def overview(service, db, ident=0):
     row = queue.campaign(db, ident)
     out = dict(
         ready=readiness(service, db),
         campaign=queue.progress(db, row["id"]) if row else None,
         campaigns=[dict(r) for r in db.execute("SELECT id,name,status,created FROM apply_campaign ORDER BY id DESC LIMIT 50")],
-        reviews=db.execute("SELECT count(*) FROM apply_review WHERE status='open'").fetchone()[0],
+        pending=pending_count(db, ident),
         states={k: list(v) for k, v in queue.STATES.items()},
         speeds=queue.SPEEDS, floor=queue.FLOOR,
         assist=service.get(db, "applyAssist", {}), startup=launcher.startup_status(),
@@ -603,10 +657,8 @@ def action(service, cmd, data):
         elif cmd == "applyRelease":
             queue.release(db, str(data["domain"]))
             wake, out = True, {}
-        elif cmd == "applyReviews":
-            out = bank.pending(db)
-            for item in out:
-                item["note"] = note(item["reason"])
+        elif cmd == "applyPending":
+            out = pending(db, int(data.get("id") or 0))
         elif cmd == "applyAnswer":
             out = answer_review(service, db, data)
             wake = True

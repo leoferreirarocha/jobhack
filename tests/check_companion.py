@@ -56,7 +56,10 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             p.locator(f'[data-action="{key}"]:visible').first.click()
 
         def nav(key):
-            p.click('#nav [data-id="' + key + '"]')
+            place = p.evaluate("v => places().findIndex(x => x[1].some(y => y[0] === v))", key)
+            p.click(f"#nav button:nth-child({place + 1})")
+            if p.evaluate("view") != key:
+                p.click('#subnav [data-id="' + key + '"]')
 
         for w in [1360, 1230, 1080, 970, 390]:
             p.set_viewport_size({"width": w, "height": 840})
@@ -74,7 +77,6 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         p.fill("#atlasFilter", "Telescope")
         p.wait_for_selector(".atlasJobs h3:has-text('Telescope')")
         action("close")
-        action("extra")
         nav("sources")
         for w in (1300, 390):
             p.set_viewport_size({"width": w, "height": 840})

@@ -53,6 +53,7 @@ def main():
         center.RUNNERS[str(service.folder)] = runner
         server = ThreadingHTTPServer(("127.0.0.1", 0), app.Page)
         server.service, server.last, server.bundle_current = service, time.monotonic(), lambda: True
+        server.replace = lambda start: None
         Thread(target=server.serve_forever, daemon=True).start()
         b = launch(p)
         page = b.new_page(viewport=dict(width=1360, height=900))
@@ -102,6 +103,8 @@ def main():
             # A campaign cannot start before the answer rules are authorized.
             page.click("#nav [data-id=auto]")
             page.wait_for_selector("#campaign")
+            page.fill("#campaign [name=pilotSize]", "5")
+            page.press("#campaign [name=pilotSize]", "Tab")
             page.wait_for_selector("#acCount:has-text('5 de 6 vagas')")
             page.uncheck("#campaign [name=pilot]")
             page.check("#campaign [name=confirm]")
@@ -160,10 +163,9 @@ def main():
             page.keyboard.press("Escape")
 
             if counters["help"]:
-                page.wait_for_selector("[data-action=ac-reviews]")
-                page.click("[data-action=ac-reviews]")
-                page.wait_for_selector(".acReview")
-                shot("reviews")
+                page.click("#acControls [data-action=ac-pending]")
+                page.wait_for_selector("#acPending .acReview")
+                shot("pending")
                 page.keyboard.press("Escape")
             page.click("[data-action=ac-bank]")
             page.wait_for_selector("dialog[open] details")

@@ -372,9 +372,6 @@ body[data-performance="lite"] .scene::before {
   }
 }
 
-.quickNav {
-  display: none;
-}
 .careerCenter[open] > .actions {
   margin: 14px 0;
 }
@@ -392,19 +389,6 @@ button.miniDelete {
   min-height: 28px !important;
 }
 @media (max-width: 1050px) {
-  .quickNav {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--panel);
-    border-radius: 10px;
-    margin-bottom: 4px;
-  }
-  .quickNav button {
-    min-height: 32px;
-    font-size: 13px;
-    padding: 4px 9px;
-  }
   .compactHome .board .sourceError {
     display: none;
   }
@@ -425,10 +409,6 @@ button.miniDelete {
   }
 }
 
-header.topline:has(#extraNav:not([hidden])),
-body.open header.topline {
-  z-index: 200;
-}
 header.topline {
   z-index: 80;
 }

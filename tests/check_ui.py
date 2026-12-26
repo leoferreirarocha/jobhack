@@ -129,9 +129,10 @@ with s.connection() as db:
             click(scope + '[data-action="' + a + '"]:visible')
 
         def nav(v):
-            if v in ("reports", "privacy", "sources"):
-                action("extra")
-            click('#nav [data-id="' + v + '"]')
+            place = page.evaluate("v => places().findIndex(p => p[1].some(x => x[0] === v))", v)
+            click(f"#nav button:nth-child({place + 1})")
+            if page.evaluate("view") != v:
+                click('#subnav [data-id="' + v + '"]')
 
         def snap(name):
             page.wait_for_timeout(460)
@@ -646,11 +647,9 @@ with s.connection() as db:
         assert page.evaluate("!motionOK()")
         page.emulate_media(reduced_motion="no-preference")
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
-        action("menu")
-        click("#nav [data-id=reports]")
+        nav("reports")
         page.wait_for_selector("[data-action=report]")
-        action("menu")
-        click("#nav [data-id=explore]")
+        nav("explore")
         page.wait_for_selector(".card")
         action("settings")
         page.uncheck("input[name=game]")

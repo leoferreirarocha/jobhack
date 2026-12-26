@@ -110,7 +110,7 @@ function centerCounters(c) {
   const row = (key, en, pt, group = "") => {
     const text = `<b>${amount(c[key])}</b><span>${esc(L(en, pt))}</span>`;
     return group && c[key]
-      ? `<button type="button" data-action="ac-list" data-id="${group}">${text}</button>`
+      ? `<button type="button" data-action="${group === "pending" ? "ac-pending" : "ac-list"}" data-id="${group}">${text}</button>`
       : `<div>${text}</div>`;
   };
   return (
@@ -120,7 +120,7 @@ function centerCounters(c) {
     row("confirmed", "Confirmed", "Candidaturas confirmadas", "confirmed") +
     row("smtp", "Accepted by SMTP", "E-mails aceitos pelo SMTP", "smtp") +
     row("waiting", "Waiting to run", "Aguardando execução", "waiting") +
-    row("help", "Need your action", "Aguardando intervenção", "help") +
+    row("help", "Need your action", "Aguardando intervenção", "pending") +
     row("uncertain", "Uncertain results", "Resultados incertos", "uncertain") +
     row("duplicates", "Skipped as duplicates", "Ignoradas por duplicidade", "duplicate") +
     row("closed", "Closed", "Encerradas") +
@@ -162,10 +162,8 @@ function centerControls(c) {
     out.push(btn("ac-resume", L("Resume", "Continuar"), "send", "primary", id));
   if (["cancelled", "finished"].includes(c.status))
     out.push(btn("ac-new", L("New campaign", "Nova campanha"), "plus", "primary"));
-  if (c.counters.help || c.counters.uncertain)
-    out.push(btn("ac-list", L("Resolve", "Resolver") + " · " + amount(c.counters.help + c.counters.uncertain), "circle-alert", "", "help"));
-  if (CENTER.data.reviews)
-    out.push(btn("ac-reviews", L("Questions", "Perguntas") + " · " + amount(CENTER.data.reviews), "circle-help"));
+  if (CENTER.data.pending)
+    out.push(btn("ac-pending", L("Pending", "Pendências") + " · " + amount(CENTER.data.pending), "circle-alert"));
   out.push(btn("ac-list", L("History", "Histórico"), "list-checks", "", "all"));
   out.push(btn("ac-bank", L("Answer bank", "Banco de respostas"), "database"));
   if (["running", "paused"].includes(c.status)) {
@@ -248,6 +246,10 @@ async function centerPoll() {
   if (!document.hidden) {
     try {
       CENTER.data = await api("applyCenter", { id: CENTER.camp });
+      if (state.pending !== CENTER.data.pending) {
+        state.pending = CENTER.data.pending;
+        navBar();
+      }
       centerDraw();
     } catch (err) {
       paint("acEta", esc(err.message));
@@ -284,7 +286,7 @@ function campaignForm(d) {
  <details><summary>${L("More options", "Mais opções")}</summary><div class="stack"><fieldset><legend>${L("Platforms", "Plataformas")}</legend><small>${L("None selected: all of them.", "Nenhuma selecionada: todas.")}</small><div>${[...Object.keys(centerPlatforms), "generic"].map((k) => check("platforms", platformName(k), false, k)).join("")}</div></fieldset><div class="grid">${input(L("Applications per day (0 = no limit)", "Candidaturas por dia (0 = sem limite)"), "daily", 0, "", "number", 'min="0" max="5000"')}${input(L("Attempts per job", "Tentativas por vaga"), "attempts", 3, "", "number", 'min="1" max="8"')}${input(L("Campaign name", "Nome da campanha"), "name")}</div>
  ${check("letters", L("Send cover letters when the form has a field for them", "Enviar carta de apresentação quando o formulário tiver o campo"), false)}${check("screenshots", L("Keep a masked screenshot of each confirmation", "Guardar uma captura mascarada de cada confirmação"), false)}${check("visible", L("Show the browser while it works", "Mostrar o navegador durante a execução"), true)}</div></details>
  ${check("follow", L("Keep looking: every 6 hours, search again and apply to new jobs that match the filters you have now", "Continuar procurando: a cada 6 horas, buscar de novo e enviar candidaturas às vagas novas que combinem com os filtros de agora"), false)}
- ${check("pilot", L("Pilot: up to 5 real applications, and I authorize each one before it is sent", "Piloto: até 5 candidaturas reais, e eu autorizo cada uma antes do envio"), !d.campaigns.length)}
+ <div class="pilotRow">${check("pilot", L("Pilot: I authorize each application before it is sent", "Piloto: eu autorizo cada candidatura antes do envio"), !d.campaigns.length)}<label id="pilotSize">${L("Applications in the pilot (1 to 50, from different portals)", "Candidaturas no piloto (1 a 50, de portais diferentes)")}<input type="number" name="pilotSize" min="1" max="50" value="50" required></label></div>
  ${check("confirm", L("I authorize JobHack to submit these applications with my profile and my answer rules.", "Autorizo o JobHack a enviar estas candidaturas com meu perfil e minhas regras de resposta."), false)}
  <div class="actions"><button class="primary">${icon("send")}${L("Start", "Iniciar")}</button>${btn("ac-signin", L("Sign in to a portal", "Entrar num portal"), "external-link")}${d.campaign ? btn("ac-back", L("Back", "Voltar"), "arrow-left") : ""}</div></form>`;
 }
@@ -306,7 +308,7 @@ function campaignOptions(form) {
     letters: f.has("letters"),
     screenshots: f.has("screenshots"),
     visible: f.has("visible"),
-    pilot: f.has("pilot") ? 5 : 0,
+    pilot: f.has("pilot") ? n("pilotSize") : 0,
   };
 }
 let countRun = 0;
@@ -316,7 +318,8 @@ async function campaignCount() {
   if (!form) return;
   $("#acCustom").hidden = form.elements.speed.value !== "custom";
   // The pilot has a fixed size, so it never looks for more jobs.
-  form.elements.follow.disabled = form.elements.pilot.checked;
+  $("#pilotSize").hidden = form.elements.pilotSize.disabled = !form.elements.pilot.checked;
+  form.elements.limit.disabled = form.elements.follow.disabled = form.elements.pilot.checked;
   if (form.elements.pilot.checked) form.elements.follow.checked = false;
   const turn = ++countRun;
   slot.textContent = L("Counting jobs…", "Contando vagas…");
@@ -379,7 +382,6 @@ async function taskList(group, before = 0, text = "") {
   }
   const names = {
     all: L("Campaign history", "Histórico da campanha"),
-    help: L("Waiting for you", "Aguardando você"),
     waiting: L("Waiting to run", "Aguardando execução"),
   };
   modal(
@@ -397,6 +399,7 @@ function answerRow(a) {
   return `<li class="${a.nature}"><b>${esc(a.question)}</b><p>${a.private ? `<details><summary>${L("Protected answer", "Resposta protegida")}</summary>${esc(value)}</details>` : esc(value)}</p><small>${esc(two(a.source))}${a.nature === "assumption" ? " · " + L("not from your history", "não vem do seu histórico") : ""}</small></li>`;
 }
 async function taskPanel(id) {
+  const back = !!$("#acPending") || !!dialog.querySelector("[data-action=ac-pending]");
   const r = await api("applyTask", { id: Number(id) });
   const line = (label, value) =>
     value ? `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>` : "";
@@ -419,36 +422,46 @@ async function taskPanel(id) {
     `<div class="stack receipt"><div class="heading"><b>${esc(r.company)}</b>${badge(stateName(r.state), stateTone(r.state))}</div>
  ${r.reason ? info(two(r.note) + (r.portalMessage ? " “" + r.portalMessage + "”" : "")) : ""}
  ${r.clash.length ? `<ul class="acAnswers">${r.clash.map((x) => `<li class="assumption"><b>${esc(x.question)}</b><p>${L("Form: ", "Formulário: ")}${esc(x.answer)}</p><p>${L("Attached resume: ", "Currículo anexado: ")}${esc(x.resume)}</p></li>`).join("")}</ul><small>${L("If the answer or the resume is wrong, correct it in Profile or Resume and put the job back in the queue.", "Se a resposta ou o currículo estiver errado, corrija em Perfil ou Currículo e devolva a vaga à fila.")}</small>` : ""}
- <div class="actions">${acts.join("")}${r.url ? link(r.url, L("Open posting", "Abrir vaga")) : ""}</div>
+ <div class="actions">${acts.join("")}${back ? btn("ac-pending", L("Pending", "Pendências"), "arrow-left") : ""}${r.url ? link(r.url, L("Open posting", "Abrir vaga")) : ""}</div>
  <dl class="facts">${line("ID", "#" + r.id)}${line(L("Platform", "Plataforma"), platformName(r.platform))}${line(L("Date", "Data"), stamp(r.date))}${line(L("Channel", "Canal"), { portal: L("Browser", "Navegador"), email: "E-mail", api: L("Official API", "API oficial") }[r.channel])}${line(L("Resume", "Currículo"), r.resume ? "#" + r.resume + " · " + r.document : "")}${line("SHA-256", r.digest)}${line(L("Confirmation", "Confirmação"), two(r.confirmationText))}${line(L("Message", "Mensagem"), r.message)}${line(L("Reference", "Referência"), r.reference)}${line(L("Attempts", "Tentativas"), String(r.attempts || ""))}</dl>
  ${r.resume ? `<div class="actions">${btn("originalFile", "PDF #" + r.resume, "download", "", r.resume)}</div>` : ""}
  <h3>${L("Answers", "Respostas")} · ${r.answers.length}${r.inferences ? " · " + r.inferences + L(" inferred", " inferidas") : ""}</h3><ul class="acAnswers">${r.answers.map(answerRow).join("")}</ul>
  <details><summary>${L("Steps", "Etapas")}</summary><ul class="acFeed">${r.events.map((e) => `<li><time>${esc(e.at.replace("T", " "))}</time>${badge(stateName(e.state), stateTone(e.state))}<small>${esc(e.note ? two(e.text) : "")}</small></li>`).join("")}</ul></details></div>`,
   );
 }
-async function reviewPanel() {
-  const rows = await api("applyReviews");
-  modal(
-    L("Questions waiting for you", "Perguntas aguardando você"),
-    `<div class="stack"><p>${L("Each answer is saved in your answer bank and releases every application that was waiting for it.", "Cada resposta fica no seu banco e libera todas as candidaturas que aguardavam por ela.")}</p>${
-      rows
-        .map((r) => {
-          const field =
-            r.kind === "multi"
-              ? r.options.map((o) => check("answer", o, false, o)).join("")
-              : r.options.length
-                ? `<select name="answer" aria-label="${esc(r.question)}"><option value=""></option>${r.options
-                    .filter((o) => o.trim())
-                    .map((o) => `<option ${o === r.draft ? "selected" : ""}>${esc(o)}</option>`)
-                    .join("")}</select>`
-                : r.kind === "check"
-                  ? check("answer", L("Agree", "Concordo"), false)
-                  : `<textarea name="answer" rows="${r.kind === "area" ? 5 : 1}" aria-label="${esc(r.question)}">${esc(r.draft)}</textarea>`;
-          return `<form class="panel stack acReview" id="acReview" data-id="${r.id}" data-kind="${r.kind}"><div><b>${esc(r.question)}</b><small>${esc(two(r.note))} · ${esc(r.company || "")} · ${r.tasks} ${L("waiting", "aguardando")}</small></div>${field}
+// Everything that waits for the candidate, most urgent first.
+const waitingFor = (n) => amount(n) + " " + (n === 1 ? L("application waiting", "candidatura aguardando") : L("applications waiting", "candidaturas aguardando"));
+function questionForm(r) {
+  const field =
+    r.field === "multi"
+      ? r.options.map((o) => check("answer", o, false, o)).join("")
+      : r.options.length
+        ? `<select name="answer" aria-label="${esc(r.question)}"><option value=""></option>${r.options
+            .filter((o) => o.trim())
+            .map((o) => `<option ${o === r.draft ? "selected" : ""}>${esc(o)}</option>`)
+            .join("")}</select>`
+        : r.field === "check"
+          ? check("answer", L("Agree", "Concordo"), false)
+          : `<textarea name="answer" rows="${r.field === "area" ? 5 : 1}" aria-label="${esc(r.question)}">${esc(r.draft)}</textarea>`;
+  return `<form class="record stack acReview" id="acReview" data-id="${r.id}" data-kind="${r.field}"><div><b>${esc(r.question)}</b><small>${esc(two(r.note))} · ${esc(r.company || "")} · ${waitingFor(r.tasks)}</small></div>${field}
  <label>${L("Use this answer for", "Usar esta resposta em")}<select name="scope"><option value="">${L("Every application", "Todas as candidaturas")}</option><option value="company">${L("This company", "Esta empresa")}</option><option value="platform">${L("This platform", "Esta plataforma")}</option><option value="family">${L("This professional area", "Esta área profissional")}</option></select></label><div class="actions"><button class="primary">${L("Save answer", "Salvar resposta")}</button></div></form>`;
-        })
-        .join("") || empty(L("No questions waiting", "Nenhuma pergunta pendente"))
-    }</div>`,
+}
+const pendingRow = {
+  signin: (r) =>
+    `<div class="record"><div><b>${L("Sign in: ", "Entrar: ")}${esc(r.platform === "generic" ? r.domain : platformName(r.platform))}</b><small>${esc(two(r.text))} ${waitingFor(r.tasks)}</small></div>${btn("ac-open", L("Open and sign in", "Abrir e entrar"), "external-link", "primary", r.task)}</div>`,
+  approve: (r) =>
+    `<div class="record"><div><b>${esc(r.title)}</b>${esc(r.company)}<small>${esc(two(r.text))}</small></div>${btn("ac-task", L("Review and authorize", "Revisar e autorizar"), "send", "primary", r.task)}</div>`,
+  uncertain: (r) =>
+    `<div class="record"><div><b>${esc(r.title)}</b>${esc(r.company)}<small>${esc(two(r.text))}</small></div>${btn("ac-task", L("Check", "Conferir"), "circle-help", "", r.task)}</div>`,
+  look: (r) =>
+    `<div class="record"><div><b>${esc(r.title)}</b>${esc(r.company)} · ${esc(platformName(r.platform))}<small>${esc(two(r.text))}</small></div>${btn("ac-task", L("Resolve", "Resolver"), "chevron-right", "", r.task)}</div>`,
+  question: questionForm,
+};
+async function pendingPanel() {
+  const r = await api("applyPending", { id: CENTER.camp });
+  modal(
+    L("Pending", "Pendências") + (r.total ? " · " + amount(r.total) : ""),
+    `<div class="stack" id="acPending"><p>${L("Most urgent first. An answer or a sign-in releases every application that was waiting for it.", "Da mais urgente para a menos urgente. Uma resposta ou um acesso libera todas as candidaturas que aguardavam.")}</p>${r.items.map((x) => pendingRow[x.kind](x)).join("") || empty(L("Nothing waits for you", "Nada aguarda por você"))}${r.total > r.items.length ? info(L("Resolve these to see the others.", "Resolva estas para ver as demais.")) : ""}</div>`,
   );
 }
 async function bankPanel(before = 0, text = "") {
@@ -503,8 +516,8 @@ async function centerAction(action, id) {
     }
     case "task":
       return taskPanel(id);
-    case "reviews":
-      return reviewPanel();
+    case "pending":
+      return pendingPanel();
     case "bank":
       return bankPanel();
     case "bankmore":
@@ -600,7 +613,7 @@ async function centerSubmit(form, data) {
           ? amount(r.released) + L(" applications released.", " candidaturas liberadas.")
           : L("Answer saved.", "Resposta salva."),
       );
-      await reviewPanel();
+      await pendingPanel();
       return centerPoll();
     }
   }

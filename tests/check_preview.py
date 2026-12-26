@@ -104,7 +104,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         p.click("[data-action=sectors]")
         p.wait_for_selector("dialog .inlineReview summary")
         p.click("dialog [data-action=close]")
-        p.click("#nav [data-id=market]")
+        p.click("#subnav [data-id=market]")
         p.locator(".inlineReview > summary").first.click()
         p.wait_for_selector(".inlineReview details summary")
         p.click("#nav [data-id=auto]")

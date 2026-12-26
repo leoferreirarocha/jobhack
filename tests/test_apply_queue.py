@@ -374,12 +374,40 @@ class Commands(Base):
         center.RUNNERS[str(self.service.folder)] = self.worker
         self.act("applyStart", options=dict(speed="custom", interval=[0, 0, 0], document="base"), ids=ids, confirm=True)
         self.worker.serve(once=True)
-        rows = self.act("applyReviews")
+        found = self.act("applyPending")
+        rows = found["items"]
+        self.assertEqual((found["total"], rows[0]["kind"], self.act("applyCenter")["pending"]), (1, "question", 1))
         self.assertEqual((len(rows), rows[0]["tasks"]), (1, 3))
         self.assertEqual(self.act("applyAnswer", id=rows[0]["id"], answer="Yes", scope="")["released"], 3)
         self.worker.serve(once=True)
         state = self.act("applyCenter")["campaign"]
         self.assertEqual((state["counters"]["confirmed"], state["counters"]["bank"]), (3, 3))
+
+    def test_pending_is_one_list_in_order_of_urgency(self):
+        self.jobs(0)
+        self.start([posting(n) for n in range(7)])
+        with self.service.connection() as db:
+            db.execute("UPDATE apply_task SET domain='d:one' WHERE id IN (2,3)")
+            for task, state, reason in ((1, "review", "layout"), (2, "auth", "login"), (3, "auth", "login"), (4, "review", "pilot-approval"), (5, "uncertain", "unconfirmed"), (6, "review", "question"), (7, "review", "question")):
+                queue.move(db, task, state, reason)
+            for n, task in enumerate((6, 7, 7)):
+                db.execute(
+                    "INSERT OR IGNORE INTO apply_review(id,normal,kind,question,options,lang,category,intent,reason,at) VALUES(?,?,'text','Q','[]','en','F','','unknown','')", (1 + n // 2, str(n // 2)),
+                )
+                db.execute("INSERT OR IGNORE INTO apply_waiting VALUES(?,?)", (1 + n // 2, task))
+            queue.move(db, 6, "review", "question")
+        found = self.act("applyPending")
+        kinds = [r["kind"] for r in found["items"]]
+        self.assertEqual(kinds, ["signin", "approve", "uncertain", "question", "question", "look"])
+        self.assertEqual((found["items"][0]["tasks"], found["items"][-1]["task"]), (2, 1))
+        self.assertEqual((found["total"], self.service.state()["pending"]), (6, 6))
+
+    def test_pilot_goes_through_every_portal(self):
+        rows = [dict(id=n, url=url) for n, url in enumerate(["https://boards.greenhouse.io/a/jobs/%d" % n for n in range(4)] + ["https://jobs.lever.co/a/%d" % n for n in range(2)])]
+        self.assertEqual([r["id"] for r in center.alternate(rows)], [0, 4, 1, 5, 2, 3])
+        self.assertEqual(center.settings(dict(options=dict(pilot=50)))["limit"], 50)
+        with self.assertRaises(ValueError):
+            center.settings(dict(options=dict(pilot=51)))
 
     def test_page_state_and_manual_submission(self):
         self.jobs(0)

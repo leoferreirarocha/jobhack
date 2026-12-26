@@ -356,3 +356,23 @@
 .closedApp {
   padding-block: 18vh;
 }
+.pilotRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+}
+#pilotSize:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#pilotSize input {
+  width: 84px;
+}
+.record.acReview {
+  align-items: stretch;
+}
+.acReview .actions {
+  justify-content: start;
+}

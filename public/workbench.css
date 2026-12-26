@@ -155,15 +155,6 @@
 .pilotStart > button {
   flex-shrink: 0;
 }
-#nav button[data-id="auto"] {
-  color: var(--pink);
-  border: 1px solid var(--pinkbg);
-  background: var(--pinkbg);
-  gap: 6px;
-}
-#nav button[data-id="auto"]:is(:hover, .active) {
-  border-color: var(--pink);
-}
 #nav {
   gap: 3px;
 }
@@ -171,20 +162,7 @@
   padding-inline: 10px;
   white-space: nowrap;
 }
-@media (min-width: 966px) and (max-width: 1060px) {
-  #nav button[data-id="auto"] .glyph,
-  #nav button[data-id="auto"] i {
-    display: none;
-  }
-  #nav {
-    gap: 0;
-  }
-}
 @media (min-width: 966px) and (max-width: 1300px) {
-  #nav button {
-    padding-inline: 4px;
-    font-size: 13px;
-  }
   .mast {
     gap: 7px;
   }
@@ -350,4 +328,33 @@ body.quiet .joblist .card {
 }
 body.quiet.focusMode .scene:before {
   display: none;
+}
+.subnav {
+  gap: 4px;
+  margin-top: 18px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+.subnav[hidden] {
+  display: none;
+}
+.subnav button {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 9px 13px;
+  white-space: nowrap;
+}
+.subnav button.active {
+  background: none;
+  border-bottom-color: var(--pink);
+}
+.subnav:not([hidden]) + .subhead {
+  margin-top: 22px;
+}
+@media (max-width: 400px) {
+  #nav button {
+    padding-inline: 0;
+    font-size: 13px;
+  }
 }

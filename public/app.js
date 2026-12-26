@@ -4,18 +4,14 @@ const content = $("#content"),
 const token = location.hash.slice(1) || sessionStorage.getItem("session");
 sessionStorage.setItem("session", token);
 history.replaceState(null, "", "/");
-const navigation = () => [
-  ["explore", "compass", t("Find jobs")],
-  ["track", "bookmark", t("My jobs")],
-  ["cv", "file-text", t("Resume")],
-  ["market", "chart-column", t("Market")],
-  ["outreach", "messages-square", L("Outreach", "Contatos")],
-  ["auto", "send", t("Autopilot")],
-  ["setup", "list-checks", L("Application Profile Setup", "Perfil de candidatura"), L("Profile", "Perfil")],
-  ["reports", "list-checks", t("Reports")],
-  ["sources", "database", t("Job sources")],
-  ["privacy", "shield-check", t("Privacy")],
+// Four places. The views inside each one are its tabs: [view, title, tab].
+const places = () => [
+  [L("Jobs", "Vagas"), [["explore", t("Find jobs"), L("Search", "Buscar")], ["market", t("Market")], ["sources", t("Job sources"), L("Sources", "Fontes")]]],
+  [t("Resume"), [["cv", t("Resume")]]],
+  [L("Applications", "Candidaturas"), [["auto", L("Applications", "Candidaturas"), L("Send", "Enviar")], ["track", t("My jobs"), L("Track", "Acompanhar")], ["outreach", L("Outreach", "Contatos")], ["reports", t("Reports")]]],
+  [L("Profile", "Perfil"), [["setup", L("Application Profile Setup", "Perfil de candidatura"), L("Application profile", "Perfil de candidatura")], ["privacy", t("Privacy")]]],
 ];
+const navigation = () => places().flatMap(([, views]) => views);
 const modes = ["Remoto", "Híbrido", "Presencial", "A confirmar"];
 const levels = ["Júnior", "Pleno", "Sênior+", "Estágio", "Não informado"];
 const kinds = ["CLT", "PJ", "A confirmar"];
@@ -229,8 +225,8 @@ async function sync(mode = "sync") {
 }
 function render() {
   const selected = navigation().find((n) => n[0] === view);
-  $("#title").textContent = selected[2];
-  document.title = "JobHack • " + selected[2];
+  $("#title").textContent = selected[1];
+  document.title = "JobHack • " + selected[1];
   navBar();
   $(".subhead").append($("#syncLine"));
   content.innerHTML = {
@@ -326,7 +322,6 @@ function explore() {
  <h1>${L("FIND YOUR NEXT", "SUA PRÓXIMA")} <em>${L("JOB", "VAGA")}.</em></h1>
  <div class="skyActions"><div id="heroSync"></div>${state.settings.game ? btn("map-open", L("Career map", "Mapa profissional"), "map-pin", "cityBtn mapCTA") + btn("city", L("Explore city", "Explorar cidade"), "compass", "cityBtn") : ""}</div>
  </div></div></section><div class="wrap board">
- <div class="quickNav">${btn("nav", L("Jobs", "Vagas"), "", "text", "explore")}${btn("nav", t("Resume"), "", "text", "cv")}${btn("nav", L("Pilot", "Piloto"), "", "text", "auto")}</div>
  <form id="search" class="search"><label>${icon("search")}<input aria-label="${t("Job titles")}" name="roles" placeholder="${t("Job titles or keywords, comma-separated")}" value="${esc(p.roles)}"></label><label>${icon("map-pin")}<input aria-label="${t("Location")}" name="place" placeholder="${t("City or country")}" value="${esc(p.place)}"></label>
  ${btn("filters", t("Filters") + (count ? " (" + count + ")" : ""), "sliders-horizontal")}<button class="primary">${t("Search")}</button></form>
  <div class="deckRow">${btn("manual", t("Add job"), "plus", "addListing")}${quickDeck()}${gamesButton()}
@@ -783,9 +778,6 @@ async function handle(action, id) {
       return startTier(Number(id));
     case "practice":
       return practice();
-    case "extra":
-      $("#extraNav").hidden = !$("#extraNav").hidden;
-      return;
     case "sound":
       await saveSettings({ sound: !state.settings.sound });
       if (state.settings.sound) chime();
@@ -859,12 +851,6 @@ async function handle(action, id) {
     case "nav":
       if (id === "track") stage = "";
       navigate(id);
-      break;
-    case "menu":
-      $(".mobile").setAttribute(
-        "aria-expanded",
-        document.body.classList.toggle("open"),
-      );
       break;
     case "exit":
       if (
@@ -1103,10 +1089,6 @@ document.addEventListener("click", async (event) => {
   if (!b && event.target.closest("[data-job]")) {
     detail(event.target.closest("[data-job]").dataset.job).catch(fail);
     return;
-  }
-  if (!["menu", "extra"].includes(b?.dataset.action)) {
-    document.body.classList.remove("open");
-    $(".mobile").setAttribute("aria-expanded", "false");
   }
   if (!b) return;
   if (!dialog.open) workspaceRoutes.focus(b);
