@@ -23,8 +23,22 @@ No automated check contacts a real portal. Before releasing a change to an adapt
 ## Release
 
 1. Change `VERSION` in `jobpilot/version.py`, `extension/manifest.json` and wait for the Windows workflow to pass.
-2. Push the tag `v` + version. The workflow builds again, checks that the versions match and publishes `JobHack-Setup.exe` and the ZIP. Installed copies offer the update within a day.
-3. To sign the files, create a SignPath project for the repository and add the secret `SIGNPATH_API_TOKEN` and the variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT` and `SIGNPATH_POLICY` in the repository settings. The workflow then signs the app and the installer of every tag. The signing steps have not run yet. SignPath Foundation is free for open source, and requires an [OSI-approved license](https://signpath.org/terms) in the repository.
+2. Push the tag `v` + version. The workflow builds again, checks that the versions match and publishes `JobHack-Setup.exe` and the ZIP. Creating the release on GitHub with a new tag has the same effect: the files appear when the workflow ends. Installed copies offer the update within a day.
+3. Signing starts by itself once SignPath accepts the project. Add the secret `SIGNPATH_API_TOKEN` and the variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT` and `SIGNPATH_POLICY` in the repository settings. Link the repository to the GitHub.com trusted build system in SignPath. The artifact configuration has to accept a ZIP with either file:
+
+   ```xml
+   <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+     <zip-file>
+       <pe-file-set>
+         <include path="JobHack.exe" product-name="JobHack" min-matches="0" max-matches="1" />
+         <include path="JobHack-Setup.exe" product-name="JobHack" min-matches="0" max-matches="1" />
+         <for-each><authenticode-sign /></for-each>
+       </pe-file-set>
+     </zip-file>
+   </artifact-configuration>
+   ```
+
+   Approve two requests for each tag, first the app and then the installer. Each one waits up to two hours. These steps have not run yet, so check the configuration against the [SignPath documentation](https://docs.signpath.io/artifact-configuration/) when the project is created.
 
 ## Browser update checklist
 

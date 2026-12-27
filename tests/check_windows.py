@@ -15,6 +15,7 @@ if os.name != "nt" or os.getenv("JOBHACK_CLEAN_WINDOWS") != "1":
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from jobpilot import daily, delivery, launcher, updates  # noqa: E402
+from jobpilot.version import VERSION  # noqa: E402
 
 LOCAL = Path(os.environ["LOCALAPPDATA"])
 APP, DATA = LOCAL / "Programs" / "JobHack", LOCAL / "JobHackPreview021"
@@ -78,6 +79,13 @@ print("ok startup entry and link", flush=True)
 # Windows accepts the notification under the name of the app.
 assert daily.toast("JobHack", ["1 enviada, 0 pendências <&>", "ação"]), "The notification was refused"
 print("ok notification", flush=True)
+
+# Signing requires the same product name and version in every file.
+for path in (SETUP, SETUP.with_name("JobHack.exe")):
+    script = "$v=(Get-Item -LiteralPath $env:JOBHACK_FILE).VersionInfo; $v.ProductName.Trim()+'|'+$v.ProductVersion.Trim()"
+    details = delivery.powershell("-Command", script, JOBHACK_FILE=str(path)).stdout.strip()
+    assert details == f"JobHack|{VERSION}", (path.name, details)
+print("ok file details", flush=True)
 
 subprocess.run([str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=180)
 exe = APP / "JobHack.exe"

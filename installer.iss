@@ -14,6 +14,10 @@ AppVersion={#Version}
 AppPublisher=JobHack
 AppPublisherURL=https://github.com/leoferreirarocha/jobhack
 VersionInfoVersion={#Version}
+VersionInfoProductName=JobHack
+VersionInfoProductVersion={#Version}
+VersionInfoProductTextVersion={#Version}
+VersionInfoDescription=JobHack Setup
 DefaultDirName={localappdata}\Programs\JobHack
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -48,6 +52,7 @@ Type: filesandordirs; Name: "{app}\extension"
 Source: "{#Dist}\JobHack.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Dist}\extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs
 Source: "THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "PRIVACY.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\JobHack"; Filename: "{app}\JobHack.exe"

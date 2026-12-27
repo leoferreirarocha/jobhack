@@ -37,7 +37,10 @@ Assert-JobHackReleaseTarget
 & $Python -m unittest discover -s tests -q
 if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
 Assert-JobHackReleaseTarget
-& $Python -m PyInstaller --noconfirm --clean --collect-all pypdfium2_raw --collect-all pypdfium2 --collect-all playwright --onefile --windowed --name JobHack --icon public/app.ico --add-data "public:public" --distpath $Output --workpath $Work --specpath $PSScriptRoot --log-level WARN app.py
+$details = [IO.Path]::Combine($PSScriptRoot, $Work, "binary-info.txt")
+& $Python binary_info.py $details
+if ($LASTEXITCODE -ne 0) { throw "File details failed" }
+& $Python -m PyInstaller --noconfirm --clean --collect-all pypdfium2_raw --collect-all pypdfium2 --collect-all playwright --onefile --windowed --name JobHack --icon public/app.ico --version-file $details --add-data "public:public" --distpath $Output --workpath $Work --specpath $PSScriptRoot --log-level WARN app.py
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 $extensionFolder = Join-Path $Output "extension"
 New-Item -ItemType Directory -Path $extensionFolder -Force | Out-Null

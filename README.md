@@ -205,6 +205,17 @@ It is optional. Turn off the game interface in **Preferences** and every job too
 
 Never pay to apply for a job. Do not post real resumes or logs in issues.
 
+The full text is in the [privacy policy](PRIVACY.md).
+
+## Code signing policy
+
+The Windows files are not signed yet. The project is preparing its application to the [SignPath Foundation](https://signpath.org/), which signs open-source projects for free. If it is accepted:
+
+- Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+- Only JobHack.exe and JobHack-Setup.exe are signed, built from a tag of this repository by its public workflow. Each signature is approved by hand.
+- Committer, reviewer and approver: [leoferreirarocha](https://github.com/leoferreirarocha).
+- [Privacy policy](PRIVACY.md).
+
 ## Build and test
 
 Use Windows x64 and Python 3.14.

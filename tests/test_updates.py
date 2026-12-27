@@ -140,6 +140,12 @@ class Updates(TestCase):
         self.file = FILE
         self.assertEqual(self.install()["state"], "installing")
 
+    def test_the_file_details_follow_the_version(self):
+        import binary_info
+
+        self.assertEqual(binary_info.text().count(f'"{updates.VERSION}"'), 2)
+        self.assertIn(f"filevers={(*updates.parts(updates.VERSION), 0)}", binary_info.text())
+
     def test_a_signed_copy_requires_the_same_publisher(self):
         with patch.object(updates, "signer", side_effect=lambda p: "CN=Us" if p == "app" else self.theirs):
             for self.theirs in ("", "CN=Them", "invalid"):
