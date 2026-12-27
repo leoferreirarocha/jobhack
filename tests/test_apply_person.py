@@ -1,6 +1,7 @@
 """What happens around the person: accounts of portals, sign-ins that are optional,
 pages left open and applications finished by hand. Local fixtures only."""
 
+import traceback
 import unittest
 
 from jobpilot.apply import bank, center, logins, policy, profile, queue, store
@@ -37,10 +38,6 @@ class Person(Case):
         self.site.on("GET", r"^acme\.gupy\.io/jobs/", 200, """<html lang=pt-BR><body><h1>Desenvolvedor Unity</h1><button id=go>Candidatar-se</button><script>
         go.onclick=()=>{location.href=document.cookie.includes("s=1")?"https://acme.gupy.io/candidates/application/1":"https://login.gupy.io/candidates/signin"}</script></body></html>""")
 
-    def history(self):
-        with self.service.connection() as db:
-            return [tuple(r) for r in db.execute("SELECT task,at,state,note FROM apply_event ORDER BY id")]
-
     def live(self, act, turns=40):
         """The window of the person: act(runner, turn) runs between two steps."""
         runner = self.make()
@@ -55,7 +52,13 @@ class Person(Case):
                 for held in list(runner.parked.values())[:1]:
                     held.attempt.page.wait_for_timeout(250)
 
-        runner.sleep = sleep
+        stopped, self.trouble = runner.stopped, []
+
+        def noted(*args):
+            self.trouble.append(traceback.format_exc())
+            return stopped(*args)
+
+        runner.sleep, runner.stopped = sleep, noted
         runner.serve()
         return runner
 
@@ -124,7 +127,7 @@ class Person(Case):
             logins.save(self.service, db, dict(site="gupy.io", user="ana@example.org", password="right"))
             self.assertEqual(queue.entered(db, "gupy.io"), 2)
         self.run_once()
-        self.assertEqual([self.state(i) for i in (1, 2)], [("confirmed", "")] * 2, self.history())
+        self.assertEqual([self.state(i) for i in (1, 2)], [("confirmed", "")] * 2, "\n".join(self.trouble))
 
     def test_account_is_typed_only_on_its_own_site(self):
         self.account()
