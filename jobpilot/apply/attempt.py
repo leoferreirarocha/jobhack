@@ -100,14 +100,7 @@ class Attempt:
         try:
             response = self.page.goto(url, wait_until="domcontentloaded")
         except Exception as err:
-            if not re.search(r"ERR_ABORTED|interrupted by another navigation|frame was detached", str(err)):
-                self.network(err)
-            # The page was still going somewhere, as right after a sign-in: let it arrive.
-            self.settle()
-            try:
-                response = self.page.goto(url, wait_until="domcontentloaded")
-            except Exception as again:
-                self.network(again)
+            self.network(err)
         self.settle()
         self.status(response)
 

@@ -1,7 +1,6 @@
 """What happens around the person: accounts of portals, sign-ins that are optional,
 pages left open and applications finished by hand. Local fixtures only."""
 
-import traceback
 import unittest
 
 from jobpilot.apply import bank, center, logins, policy, profile, queue, store
@@ -52,13 +51,7 @@ class Person(Case):
                 for held in list(runner.parked.values())[:1]:
                     held.attempt.page.wait_for_timeout(250)
 
-        stopped, self.trouble = runner.stopped, []
-
-        def noted(*args):
-            self.trouble.append(traceback.format_exc())
-            return stopped(*args)
-
-        runner.sleep, runner.stopped = sleep, noted
+        runner.sleep = sleep
         runner.serve()
         return runner
 
@@ -149,6 +142,7 @@ class Person(Case):
 
     def test_session_survives_the_window(self):
         web = self.runner.browser
+        self.addCleanup(web.stop)
         page = web.start(False).page()
         page.goto("https://hr.example.org/apply")
         page.evaluate("document.cookie='sid=abc;path=/'")
@@ -205,7 +199,7 @@ class Person(Case):
             return all(self.state(i)[0] == "confirmed" for i in (1, 2))
 
         self.live(act, 90)
-        self.assertEqual([self.state(i) for i in (1, 2)], [("confirmed", "")] * 2, "\n".join(self.trouble))
+        self.assertEqual([self.state(i) for i in (1, 2)], [("confirmed", "")] * 2)
 
     def test_answer_in_jobhack_continues_on_the_same_page(self):
         self.site.flags = dict(unknown=True)
