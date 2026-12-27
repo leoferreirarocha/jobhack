@@ -52,7 +52,7 @@ DEFAULTS = dict(
     minScore=0, limit=0, daily=0, emails=False, portals=True, platforms=[],
     speed="balanced", interval=[90, 40, 15], document="adapted", letters=False,
     visible=True, assist=10, attempts=3, pilot=0, screenshots=False,
-    follow=False,
+    follow=False, cleanup="light",
 )
 
 
@@ -71,6 +71,8 @@ def options(data):
         out["filters"] = data["filters"]
     if out["speed"] not in (*SPEEDS, "custom"):
         raise ValueError("Choose a speed.")
+    if out["cleanup"] not in ("light", "all", "keep"):
+        raise ValueError("Choose what to do with the resumes.")
     if out["document"] not in ("adapted", "base"):
         raise ValueError("Choose the resume to attach.")
     if out["speed"] == "custom":
@@ -364,6 +366,35 @@ def release(db, key):
     put_domain(db, domain(db, key) | dict(blocked=0, failures=0, opened=0, reason=""))
 
 
+ENTRY = ("login", "login-refused", "account")
+
+
+def signed(db, task):
+    """The portal let an application through: the others that waited for the same
+    sign-in get another turn."""
+    from .logins import SHARED
+
+    column = "platform" if task["platform"] in SHARED else "domain"
+    return again(db, f"{column}=?", (task[column],))
+
+
+def entered(db, host):
+    """The person opened a portal to sign in, or saved its account."""
+    from .logins import SHARED, belongs
+
+    platform = next((k for k, d in SHARED.items() if belongs(host, d)), "")
+    if platform:
+        return again(db, "platform=?", (platform,))
+    return again(db, "(domain=? OR json_extract(checkpoint,'$.site')=? OR json_extract(checkpoint,'$.site') LIKE ?)", (host, host, "%." + host))
+
+
+def again(db, rule, values):
+    rows = db.execute(f"SELECT id FROM apply_task WHERE state='auth' AND submitted_at='' AND reason IN (?,?,?) AND {rule}", (*ENTRY, *values)).fetchall()
+    for row in rows:
+        move(db, row["id"], "waiting", "resolved", next_at=0, attempts=0)
+    return len(rows)
+
+
 def next_task(db, ident, interval, moment=None):
     """(task, wait). Skips paused domains so one portal never stops the others."""
     moment = moment or time.time()
@@ -491,7 +522,7 @@ def progress(db, ident, moment=None):
     natures = {r[0]: r[1] for r in db.execute(
         "SELECT rule,count(*) FROM apply_answer WHERE task IN (SELECT id FROM apply_task WHERE campaign=?) GROUP BY rule", (ident,)
     )}
-    prepared = db.execute("SELECT count(*) FROM apply_task WHERE campaign=? AND version>0", (ident,)).fetchone()[0]
+    prepared = db.execute("SELECT count(*) FROM apply_task WHERE campaign=? AND digest!=''", (ident,)).fetchone()[0]
     active = db.execute(
         f"SELECT * FROM apply_task WHERE campaign=? AND state IN ({','.join('?' * len(ACTIVE))}) ORDER BY touched DESC LIMIT 1", (ident, *ACTIVE)
     ).fetchone()
@@ -515,7 +546,7 @@ def progress(db, ident, moment=None):
             bank=natures.get("bank", 0),
             composed=kinds.get("composed", 0),
             inferred=kinds.get("inference", 0) + kinds.get("assumption", 0),
-            fallback=natures.get("fallback-listed", 0) + natures.get("absent-zero", 0) + natures.get("minimum-policy", 0),
+            fallback=sum(natures.get(r, 0) for r in ("fallback-listed", "absent-zero", "minimum-policy", "favorable", "posting", "estimated", "salary-estimated", "decline")),
             confirmed=states.get("confirmed", 0),
             smtp=states.get("smtp", 0),
             waiting=count(READY) + states.get("found", 0),
@@ -540,6 +571,7 @@ def progress(db, ident, moment=None):
             dict(r) for r in db.execute("SELECT domain,blocked,reason FROM apply_domain WHERE blocked>? ORDER BY domain LIMIT 20", (moment,))
         ],
     )
+    out["ready"] = db.execute("SELECT count(*) FROM apply_task WHERE campaign=? AND state='review' AND reason='pilot-approval'", (ident,)).fetchone()[0]
     out["eta"] = estimate(db, row, states, moment)
     return out
 
@@ -639,14 +671,22 @@ def requeue(db, ident, *, task=0, states=("review", "auth", "blocked", "failed",
     return len(rows)
 
 
+def answered(db, task):
+    """Questions asked only for this application have nothing left to release."""
+    alone = [r[0] for r in db.execute("SELECT review FROM apply_waiting WHERE task=? AND review NOT IN (SELECT review FROM apply_waiting WHERE task!=?)", (task, task))]
+    db.execute("DELETE FROM apply_waiting WHERE task=?", (task,))
+    db.executemany("UPDATE apply_review SET status='stale' WHERE status='open' AND id=?", [(i,) for i in alone])
+
+
 def reconcile(db, task, result):
     """The candidate checked the portal: applied, or confirmed that nothing arrived."""
     row = load(db, task)
-    if row["state"] != "uncertain":
+    if result == "applied" and row["state"] not in ("uncertain", *HELP, "failed", *READY) or result != "applied" and row["state"] != "uncertain":
         raise ValueError("This application is not uncertain.")
     if result == "applied":
-        move(db, task, "smtp" if row["channel"] == "email" else "confirmed", "confirmed-by-user",
+        move(db, task, "smtp" if row["channel"] == "email" else "confirmed", "confirmed-by-user", submitted_at=row["submitted_at"] or store.now(), next_at=0,
              evidence=store.dump(row["evidence"] | dict(kind="user", at=store.now())))
+        answered(db, task)
     elif result == "missing":
         move(db, task, "waiting", "not-received", submitted_at="", attempts=0, next_at=0, finished="")
     else:

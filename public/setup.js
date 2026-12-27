@@ -12,6 +12,9 @@ Object.assign(ptLabels, {
   "Choose CSV or JSON.": "Escolha CSV ou JSON.",
   "Choose a scope and an effect for each rule.": "Escolha onde cada exceção vale e o que fazer.",
   "Choose a speed.": "Escolha uma velocidade.",
+  "Choose what to do with the resumes.": "Escolha o que fazer com os currículos.",
+  "Enter the account and the password.": "Informe a conta e a senha.",
+  "Enter the address of the portal.": "Informe o endereço do portal.",
   "Choose at least one channel.": "Escolha ao menos um canal.",
   "Choose one of the available options.": "Escolha uma das opções disponíveis.",
   "Choose one of the options.": "Escolha uma das opções.",
@@ -83,6 +86,17 @@ const setupWords = {
   practical: ["Practical use", "Uso prático"],
   proven: ["Proven results", "Experiência comprovada"],
   specialist: ["Expert", "Especialista"],
+  physical: ["Physical", "Física"],
+  hearing: ["Hearing", "Auditiva"],
+  visual: ["Visual", "Visual"],
+  intellectual: ["Intellectual", "Intelectual"],
+  psychosocial: ["Psychosocial", "Psicossocial"],
+  autism: ["Autism spectrum", "Transtorno do espectro autista"],
+  neurodivergence: ["Neurodivergence", "Neurodivergência"],
+  chronic: ["Long-term condition", "Condição crônica"],
+  multiple: ["Multiple", "Múltipla"],
+  rehabilitated: ["Rehabilitated worker (INSS)", "Reabilitado do INSS"],
+  other: ["Other", "Outra"],
   basic: ["Basic", "Básico"],
   intermediate: ["Intermediate", "Intermediário"],
   advanced: ["Advanced", "Avançado"],
@@ -177,6 +191,13 @@ function setupPane() {
     .map(setupField)
     .join("")}<div class="actions"><button class="primary">${L("Save", "Salvar")}</button></div></form>`;
 }
+// Shown only when the answer they depend on makes sense.
+const setupNeeds = Object.fromEntries(["disabilityType", "disabilityNearest", "disabilityDescription", "disabilityCode", "disabilityReport", "accommodationNeeded", "disabilityDetail"].map((k) => [k, "disability"]));
+document.addEventListener("change", (e) => {
+  const key = e.target.name?.startsWith("f:") && e.target.name.slice(2);
+  if (!key || !e.target.closest("#setupForm,#guideProfile")) return;
+  for (const box of e.target.form.querySelectorAll(`[data-needs="${key}"]`)) box.hidden = e.target.value !== "yes";
+});
 function setupField(f) {
   const row = SETUP.data.values[f.key] || {},
     label = L(f.en, f.pt),
@@ -197,7 +218,8 @@ function setupField(f) {
     L(f.hint[0], f.hint[1]),
     row.origin && row.state === "known" ? two(origins[row.origin]) || "" : "",
   ].filter(Boolean);
-  return `<div class="setupField ${["na", "unknown"].includes(row.state) ? "off" : ""}"><label>${esc(label)}${field}</label><select name="s:${f.key}" aria-label="${esc(label + " · " + L("status", "situação"))}"><option value="known">${value === undefined || value === null || value === "" || value?.length === 0 ? L("Blank", "Em branco") : L("Informed", "Informado")}</option><option value="unknown" ${row.state === "unknown" ? "selected" : ""}>${L("Not known", "Não sei")}</option><option value="na" ${row.state === "na" ? "selected" : ""}>${L("Not applicable", "Não se aplica")}</option></select>${notes.length ? `<small>${esc(notes.join(" · "))}</small>` : ""}</div>`;
+  const needs = setupNeeds[f.key];
+  return `<div class="setupField ${["na", "unknown"].includes(row.state) ? "off" : ""}" ${needs ? `data-needs="${needs}" ${SETUP.data.values[needs]?.value === "yes" ? "" : "hidden"}` : ""}><label>${esc(label)}${field}</label><select name="s:${f.key}" aria-label="${esc(label + " · " + L("status", "situação"))}"><option value="known">${value === undefined || value === null || value === "" || value?.length === 0 ? L("Blank", "Em branco") : L("Informed", "Informado")}</option><option value="unknown" ${row.state === "unknown" ? "selected" : ""}>${L("Not known", "Não sei")}</option><option value="na" ${row.state === "na" ? "selected" : ""}>${L("Not applicable", "Não se aplica")}</option></select>${notes.length ? `<small>${esc(notes.join(" · "))}</small>` : ""}</div>`;
 }
 const listChoices = (key, name) => {
   const d = SETUP.data;
@@ -339,7 +361,7 @@ function rulesPane() {
   const modes = {
     conservative: [L("Conservative", "Conservador"), L("Only documented facts. Texts and new questions wait for you.", "Só fatos documentados. Textos e perguntas novas aguardam você.")],
     balanced: [L("Balanced", "Equilibrado"), L("Also writes texts and applies your defaults. New questions wait for you.", "Também escreve textos e aplica seus padrões. Perguntas novas aguardam você.")],
-    autonomous: [L("Autonomous", "Autônomo"), L("Answers everything the rules allow, including new open questions.", "Responde a tudo que as regras permitem, inclusive perguntas abertas novas.")],
+    autonomous: [L("Autonomous", "Autônomo"), L("Also estimates what is missing from your profile and the posting, and accepts the conditions of the job. Personal and legal statements still come only from you.", "Também estima o que falta com base no seu perfil e na vaga, e aceita as condições dela. Declarações pessoais e legais continuam vindo só de você.")],
   };
   return `<form id="rulesForm" class="panel stack"><div class="heading"><h2>${L("Answer rules", "Regras de resposta")}</h2>${badge(p.authorized ? L("Authorized on ", "Autorizadas em ") + stamp(p.authorized) : L("Not authorized", "Não autorizadas"), p.authorized ? "good" : "warm")}</div>
  <p>${L("Nothing is answered or sent until you authorize these rules. They stay valid until you change or revoke them.", "Nada é respondido ou enviado antes da sua autorização. As regras valem até você alterar ou revogar.")}</p>
@@ -349,7 +371,7 @@ function rulesPane() {
  <details ${view === "guide" ? "" : "open"}><summary>${L("Details of the rules", "Detalhes das regras")}</summary><div class="stack">
  <fieldset><legend>${L("What JobHack may answer alone", "O que o JobHack pode responder sozinho")}</legend>${Object.entries(answerCategories).map(([k, v]) => check("cat:" + k, two(v), p.categories[k] === "auto")).join("")}</fieldset>
  <fieldset class="stack"><legend>${L("Defaults", "Padrões")}</legend>${check("fallback", L("Skill in my profile without a duration: use the years below", "Competência no perfil sem duração: usar os anos abaixo"), p.fallback)}<div class="grid">${Object.entries({ any: ["Experience in general", "Experiência em geral"], professional: ["Professional experience", "Experiência profissional"], practical: ["Practical use", "Uso prático"], academic: ["Academic use", "Uso acadêmico"], knowledge: ["Knowledge", "Conhecimento"] }).map(([k, v]) => `<label>${esc(two(v))}<input name="y:${k}" inputmode="decimal" value="${esc(p.years[k])}"></label>`).join("")}</div>
- ${check("absentZero", L("Skill not found anywhere: answer 0 or No", "Competência não encontrada: responder 0 ou Não"), p.absentZero)}${check("openQuestions", L("Write answers to new open questions", "Escrever respostas para perguntas abertas novas"), p.openQuestions)}${check("optionalBlank", L("Leave optional fields blank instead of asking me", "Deixar campos opcionais em branco em vez de me perguntar"), p.optionalBlank)}</fieldset>
+ ${check("absentZero", L("Skill not found anywhere: answer 0 or No", "Competência não encontrada: responder 0 ou Não"), p.absentZero)}${check("openQuestions", L("New questions and missing preferences: estimate from my profile and the posting, and accept working conditions", "Perguntas novas e preferências em branco: estimar pelo meu perfil e pela vaga, e aceitar as condições de trabalho"), p.openQuestions)}${check("optionalBlank", L("Leave optional fields blank instead of asking me", "Deixar campos opcionais em branco em vez de me perguntar"), p.optionalBlank)}</fieldset>
  <section class="stack"><h3>${L("Exceptions", "Exceções")}</h3><div id="ruleRows" class="stack">${p.rules.map(ruleRow).join("")}</div><div class="actions">${btn("ap-rule", L("Add exception", "Adicionar exceção"), "plus")}</div></section></div></details>
  <div class="actions"><button class="primary" name="go" value="authorize">${p.authorized ? L("Save rules", "Salvar regras") : L("Authorize these rules", "Autorizar estas regras")}</button>${p.authorized ? btn("ap-revoke", L("Revoke authorization", "Revogar autorização"), "x", "danger") : ""}</div>
  <details><summary>${L("Changes to your rules", "Alterações das suas regras")}</summary><ul class="acFeed">${SETUP.data.policyLog.slice().reverse().map((x) => `<li><time>${stamp(x.at)}</time><span>${esc(modes[x.mode][0])}</span>${badge(x.authorized ? L("Authorized", "Autorizadas") : L("Revoked", "Revogadas"))}</li>`).join("")}</ul></details></form>`;

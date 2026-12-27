@@ -1137,7 +1137,7 @@ document.addEventListener("submit", async (e) => {
   const submit = form.querySelector('button:not([type="button"])');
   if (submit) submit.disabled = true;
   try {
-    if (["campaign", "acSearch", "acBankSearch", "acBank", "acSignin", "acReview"].includes(form.id))
+    if (["campaign", "acSearch", "acBankSearch", "acBank", "acSignin", "acReview", "acAccount", "acTidy"].includes(form.id))
       return await centerSubmit(form, data);
     if (["guideResume", "guideProfile", "guidePilot"].includes(form.id)) return await guideSubmit(form);
     if (["watchDaily", "watchMail"].includes(form.id)) return await watchSubmit(form);

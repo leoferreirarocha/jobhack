@@ -15,8 +15,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from jobpilot import delivery, launcher, vault
-from jobpilot.apply import adapters, browser, center, engine, policy, profile, queue, report, store
+from jobpilot import archive, delivery, launcher, vault
+from jobpilot.apply import adapters, browser, center, engine, policy, profile, queue, report, store, tidy
 from jobpilot.matching import analyze
 from jobpilot.service import Service
 from jobpilot.sources import listing
@@ -116,7 +116,8 @@ class Scale(Base):
         def plan(task):
             number = task["id"]
             if number % 97 == 0:
-                raise browser.Human("login")
+                # Not "login": a portal with one account for all companies holds its other jobs.
+                raise browser.Human("captcha")
             if number % 101 == 0 and failures.setdefault(number, 0) < 1:
                 failures[number] += 1
                 raise browser.Temporary("unavailable")
@@ -387,7 +388,7 @@ class Commands(Base):
         self.jobs(0)
         self.start([posting(n) for n in range(7)])
         with self.service.connection() as db:
-            db.execute("UPDATE apply_task SET domain='d:one' WHERE id IN (2,3)")
+            db.execute("UPDATE apply_task SET domain='one.example.org',platform='generic' WHERE id IN (2,3)")
             for task, state, reason in ((1, "review", "layout"), (2, "auth", "login"), (3, "auth", "login"), (4, "review", "pilot-approval"), (5, "uncertain", "unconfirmed"), (6, "review", "question"), (7, "review", "question")):
                 queue.move(db, task, state, reason)
             for n, task in enumerate((6, 7, 7)):
@@ -457,6 +458,66 @@ class Commands(Base):
         with self.assertRaises(ValueError):
             self.act("applyStartup", enable=True)
         self.assertIn("--background", launcher.startup_command())
+
+
+class Room(Base):
+    """Resumes written in bulk do not stay on the disk for ever."""
+
+    def round(self, **more):
+        def plan(task):
+            if task["id"] == 2:
+                raise browser.Closed("closed")
+
+        rows = [posting(n) for n in range(3)]
+        self.start(rows, **dict(dict(document="adapted"), **more))
+        Simulated(self.service, plan).serve(once=True)
+
+    def files(self):
+        with self.service.connection() as db:
+            return [(r["num"], len(r["pdf"])) for r in db.execute("SELECT num,pdf FROM versions ORDER BY num")]
+
+    def test_light_keeps_the_text_of_what_was_sent(self):
+        self.round()
+        with self.service.connection() as db:
+            tasks = [queue.load(db, n) for n in (1, 2, 3)]
+            self.assertEqual([t["state"] for t in tasks], ["confirmed", "ineligible", "confirmed"])
+            self.assertEqual([size for _, size in self.files()], [0, 0])
+            # The same file is drawn again from its text, also inside a backup.
+            pdf = archive.lookup(db, tasks[0]["version"], True)
+            self.assertEqual(hashlib.sha256(pdf).hexdigest(), tasks[0]["digest"])
+            body = vault.dump(db)
+            self.assertEqual(tidy.usage(self.service, db)["count"], 0)
+        vault.unlock(vault.encrypt(body, "a long enough passphrase"), "a long enough passphrase")
+
+    def test_all_and_keep(self):
+        self.round(cleanup="keep")
+        self.assertEqual(len(self.files()), 3)
+        self.assertTrue(all(size for _, size in self.files()))
+        found = center.action(self.service, "applyCenter", {})["storage"]
+        self.assertEqual(found["count"], 3)
+        with self.service.connection() as db:
+            self.service.put(db, "equipped", 3)  # In use on other screens.
+        freed = center.action(self.service, "applyTidy", dict(mode="all"))
+        self.assertEqual((freed["count"], len(self.files())), (2, 1))
+        receipt = center.action(self.service, "applyTask", dict(id=1))
+        self.assertTrue(receipt["document"] and receipt["digest"])
+        self.assertEqual(receipt["resume"], 0)
+        with self.assertRaises(ValueError):
+            center.action(self.service, "applyTidy", dict(mode="everything"))
+
+    def test_an_open_application_keeps_its_file(self):
+        def plan(task):
+            if task["id"] == 1:
+                raise browser.Review("unknown")
+
+        self.start([posting(n) for n in range(2)], document="adapted")
+        Simulated(self.service, plan).serve(once=True)
+        with self.service.connection() as db:
+            self.assertEqual(tidy.clean(self.service, db, "all")["count"], 1)
+            self.assertTrue(queue.load(db, 1)["version"])
+            ident = queue.campaign(db)["id"]
+        center.action(self.service, "applyControl", dict(id=ident, action="cancel"))
+        self.assertEqual(self.files(), [])
 
 
 class Mail(Base):

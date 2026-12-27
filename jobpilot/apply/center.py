@@ -9,9 +9,9 @@ from urllib.parse import urlsplit
 
 from .. import delivery, launcher
 from ..matching import terms
-from . import adapters, api, bank, documents, engine, families, health, mail, policy, profile, queue, report, store
+from . import adapters, api, bank, documents, engine, families, health, logins, mail, options as choices, policy, profile, queue, report, store, tidy
 from .answers import REASONS, RULES, Answer, Pending, Responder
-from .questions import Question
+from .questions import RULES as INTENTS, Question, yes_no
 
 RUNNERS = {}
 NOTES = {
@@ -29,7 +29,10 @@ NOTES = {
     "already-applied": ("You already applied to this posting.", "Você já se candidatou a esta vaga."),
     "repost": ("Repost of a role you applied to.", "Republicação de uma vaga em que você já se candidatou."),
     "possible-repost": ("Possible repost of a role in your history.", "Possível republicação de uma vaga do seu histórico."),
-    "login": ("Sign in to the portal, then continue.", "Entre na sua conta do portal e continue."),
+    "login": ("This portal only accepts applications from an account. Sign in, or save the account so JobHack signs in for you.", "Este portal só aceita candidaturas com conta. Entre, ou salve a conta para o JobHack entrar por você."),
+    "login-refused": ("The portal refused the saved account. Correct it: JobHack does not try it again.", "O portal recusou a conta salva. Corrija: o JobHack não tenta de novo com ela."),
+    "account": ("The form creates an account. Save the password you want for this site.", "O formulário cria uma conta. Salve a senha que você quer usar neste site."),
+    "sent-by-user": ("Sent by you in the JobHack window.", "Enviada por você na janela do JobHack."),
     "captcha": ("The portal asks for a check that only you can do.", "O portal pede uma verificação que só você pode fazer."),
     "mfa": ("Enter the code you received.", "Informe o código que você recebeu."),
     "identity": ("The portal asks to verify your identity.", "O portal pede a verificação da sua identidade."),
@@ -148,8 +151,33 @@ def answer_review(service, db, data):
     elif wanted == "family" and task and task["family"]:
         scope = dict(family=task["family"])
     bank.learn(db, question, value, dict(job={}), approved=True, origin="user", rule="review", confidence=1, scope=scope)
+    if not scope:
+        complete(db, question, value)
     db.execute("UPDATE apply_review SET status='answered' WHERE id=?", (row["id"],))
     return dict(released=release(db, row["id"]))
+
+
+KEYS = {intent: key for intent, _, key, _ in INTENTS if key}
+
+
+def complete(db, question, value):
+    """An answer about the person also fills the empty field of the profile, so the next
+    form that asks it in other words is answered too."""
+    key = KEYS.get(question.intent, "")
+    spec = profile.F.get(key)
+    if not spec or spec["kind"] not in ("text", "yesno", "choice", "date") or profile.load(db).state(key):
+        return
+    if spec["kind"] == "yesno":
+        value = {True: "yes", False: "no"}.get(value) or yes_no(str(value))
+    elif spec["kind"] == "choice":
+        value = next((k for k in spec["options"] if k == value or choices.match(k, str(value))), "")
+    elif not isinstance(value, str) or question.options and spec["kind"] == "date":
+        return
+    try:
+        if value:
+            profile.save(db, {key: dict(value=value)})
+    except ValueError:
+        pass  # Written in another format: the saved answer still serves the same question.
 
 
 def release(db, review):
@@ -184,6 +212,14 @@ def approve(service, db, task):
         raise ValueError("This application is not waiting for authorization.")
     queue.checkpoint(db, task, approved=row["checkpoint"]["preview"])
     queue.move(db, task, "waiting", "resolved", next_at=0, attempts=0)
+
+
+def approve_all(service, db, ident):
+    """The same authorization, for every application that is ready to be read."""
+    rows = db.execute("SELECT id FROM apply_task WHERE campaign=? AND state='review' AND reason='pilot-approval'", (ident,)).fetchall()
+    for row in rows:
+        approve(service, db, row["id"])
+    return len(rows)
 
 
 def stop_following(db, ident):
@@ -264,6 +300,17 @@ def chosen(service, db, opts, ids=None):
         yield job
 
 
+COMMON = ("disability", "adult", "workedHere", "relatives", "conflictInterest", "publicOfficial", "nonCompete", "race", "gender", "nationality", "currentSalary", "certifications")
+
+
+def missing(facts):
+    """Statements that many forms ask and only the person can give."""
+    out = [k for k in COMMON if not facts.state(k)]
+    if facts.value("disability") == "yes":
+        out += [k for k in ("disabilityType", "disabilityNearest", "accommodationNeeded") if not facts.state(k)]
+    return [[profile.F[k]["en"], profile.F[k]["pt"]] for k in out]
+
+
 def readiness(service, db):
     """What is missing before a campaign can start, in the order it should be solved."""
     facts, rules = profile.load(db), policy.load(service, db)
@@ -274,6 +321,8 @@ def readiness(service, db):
         authorized=bool(rules.get("authorized")),
         legal=sum(facts.state(k) != "" for k in ("workAuthorization", "sponsorship", "consentPrivacy", "consentTruth")),
         salary=bool(facts.value("salary")),
+        common=missing(facts),
+        mode=rules["mode"],
         email=bool(plan.get("sender") and service.get(db, "secret") and terms(plan.get("domains", ""))),
     )
 
@@ -337,7 +386,9 @@ def pending_count(db, ident=0):
     total = db.execute("SELECT count(*) FROM apply_review WHERE status='open'").fetchone()[0]
     total += db.execute("SELECT count(*) FROM mail_signal WHERE status='suggested'").fetchone()[0]
     if row:
-        total += db.execute("SELECT count(DISTINCT domain) FROM apply_task WHERE campaign=? AND state='auth'", (row["id"],)).fetchone()[0]
+        total += db.execute(
+            "SELECT count(DISTINCT CASE WHEN platform='gupy' THEN platform ELSE domain END||(reason IN ('login','login-refused','account'))) FROM apply_task WHERE campaign=? AND state='auth'", (row["id"],)
+        ).fetchone()[0]
         total += db.execute(
             f"SELECT count(*) FROM apply_task t WHERE campaign=? AND state IN ('review','blocked','uncertain') AND NOT EXISTS({OPEN_QUESTION})", (row["id"],)
         ).fetchone()[0]
@@ -355,10 +406,13 @@ def pending(db, ident=0, limit=80):
     out = [r for r in letters if r["said"] == "interview"]
     if row:
         for r in db.execute(
-            "SELECT min(id) AS task,domain,platform,reason,count(*) AS tasks FROM apply_task WHERE campaign=? AND state='auth' GROUP BY domain ORDER BY tasks DESC",
+            """SELECT min(id) AS task,domain,platform,reason,count(*) AS tasks,json_extract(checkpoint,'$.site') AS site FROM apply_task
+               WHERE campaign=? AND state='auth' GROUP BY CASE WHEN platform='gupy' THEN platform ELSE domain END,reason IN ('login','login-refused','account') ORDER BY tasks DESC""",
             (row["id"],),
         ):
-            out.append(dict(r) | dict(kind="signin", text=note(r["reason"])))
+            entry = r["reason"] in queue.ENTRY
+            site = logins.SHARED.get(r["platform"]) or r["site"] or r["domain"]
+            out.append(dict(r) | dict(kind="signin" if entry else "check", site=site if entry else "", text=note(r["reason"])))
         for kind, rule in (("approve", "state='review' AND reason='pilot-approval'"), ("uncertain", "state='uncertain'")):
             for r in db.execute(f"SELECT id AS task,company,title,platform,state,reason FROM apply_task WHERE campaign=? AND {rule} ORDER BY id LIMIT ?", (row["id"], limit)):
                 out.append(dict(r) | dict(kind=kind, text=note(r["reason"])))
@@ -384,6 +438,7 @@ def overview(service, db, ident=0):
         states={k: list(v) for k, v in queue.STATES.items()},
         speeds=queue.SPEEDS, floor=queue.FLOOR,
         health=health.view(service, db),
+        accounts=logins.view(service, db), storage=tidy.usage(service, db),
         assist=service.get(db, "applyAssist", {}), startup=launcher.startup_status(),
     )
     if out["campaign"]:
@@ -410,7 +465,8 @@ def details(db, task):
     row = queue.load(db, task)
     out["note"] = note(out["reason"])
     out["submitted"] = bool(row["submitted_at"])
-    out["clash"] = row["checkpoint"].get("clash", []) if out["reason"] == "resume-mismatch" else []
+    out["clash"] = row["checkpoint"].get("clash", [])
+    out["blocking"] = out["reason"] == "resume-mismatch"
     out["portalMessage"] = row["checkpoint"].get("message", "")
     out["confirmationText"] = list(report.CONFIRMATION.get(out["confirmation"], ("", "")))
     for event in out["events"]:
@@ -535,10 +591,7 @@ def page(service, db, url, sent=False):
     open_ = task["state"] in ("found", "review", "auth", "blocked", "uncertain", "failed", *queue.READY)
     if sent and open_:
         # Sent by the person outside the runner: their word is the evidence.
-        queue.move(db, task["id"], "confirmed", "confirmed-by-user", submitted_at=task["submitted_at"] or store.now(),
-                   evidence=store.dump(task["evidence"] | dict(kind="user", at=store.now())))
-        task, open_ = queue.load(db, task["id"]), False
-        reconcile_history(service, db, task, "applied")
+        task, open_ = engine.confirm(service, db, task["id"], "confirmed-by-user", dict(kind="user", at=store.now())), False
     out["task"] = dict(id=task["id"], title=task["title"], company=task["company"], state=list(queue.STATES[task["state"]]), note=note(task["reason"]), open=open_)
     return out
 
@@ -577,7 +630,7 @@ def action(service, cmd, data):
         return mail.test(plan, secret)
     if cmd == "applyStartup":
         return dict(state=launcher.startup(data.get("enable") is True) if "enable" in data else launcher.startup_status())
-    wake = False
+    wake, freed = False, 0
     with service.connection() as db:
         if cmd == "applyCenter":
             out = overview(service, db, int(data.get("id") or 0))
@@ -624,6 +677,9 @@ def action(service, cmd, data):
             if wanted not in ("start", "pause", "resume", "cancel"):
                 raise ValueError("This action is not available now.")
             out = dict(status=queue.control(db, int(data["id"]), wanted))
+            if wanted == "cancel":
+                row = queue.campaign(db, int(data["id"]))
+                freed = tidy.clean(service, db, row["options"].get("cleanup", "light"), row["id"])["bytes"]
             wake = True
         elif cmd == "applyTasks":
             group = data.get("group", "")
@@ -662,6 +718,19 @@ def action(service, cmd, data):
         elif cmd == "applyAccept":
             accept(db, int(data["task"]))
             wake, out = True, {}
+        elif cmd == "applyApproveAll":
+            out = dict(released=approve_all(service, db, int(data["id"])))
+            wake = True
+        elif cmd == "applyLogin":
+            if data.get("remove"):
+                logins.remove(service, db, str(data["remove"]))
+                out = dict(released=0)
+            else:
+                out = dict(released=queue.entered(db, logins.save(service, db, data)))
+                wake = True
+            out["accounts"] = logins.view(service, db)
+        elif cmd == "applyTidy":
+            out = tidy.clean(service, db, data.get("mode"))
         elif cmd == "applyFollow":
             stop_following(db, int(data["id"]))
             wake, out = True, {}
@@ -690,6 +759,9 @@ def action(service, cmd, data):
             raise ValueError("Unknown command.")
         active = queue.running(db) is not None or bool(service.get(db, "applyAssist", {})) or bool(service.get(db, health.KEY, {}).get("run"))
     # After the commit, so the worker sees what was just saved.
+    if cmd == "applyTidy":
+        freed = tidy.WORTH if out["bytes"] else 0  # Asked for by the person: always worth it.
+    tidy.compact(service, freed)
     if wake and active:
         runner(service).ensure()
     return out
@@ -737,6 +809,7 @@ def reset(service):
     worker = RUNNERS.pop(str(service.folder), None)
     if worker:
         worker.stop()
+    (service.folder / "browser-session").unlink(missing_ok=True)
     for name in ("browser", "documents", "evidence"):
         # Sessions of the portals and private files belong to the data being erased.
         import shutil

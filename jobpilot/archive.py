@@ -132,12 +132,20 @@ def lookup(db, number, pdf=False):
     if not row:
         raise ValueError("This version no longer exists.")
     if pdf:
+        if not row[0]:
+            # Only the text was kept to save space. The same renderer draws the file again.
+            return redraw(db, number)
         if hashlib.sha256(row[0]).hexdigest() != row[1]:
             raise ValueError("The saved file failed its integrity check.")
         return row[0]
     style = json.loads(row["style"])
     automatic = style.pop("autoSkills", [])
     return dict(row) | dict(style=style, autoSkills=automatic)
+
+
+def redraw(db, number):
+    row = lookup(db, number)
+    return export_pdf(row["body"], row["style"])
 
 
 def listing(db, data):

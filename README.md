@@ -115,22 +115,24 @@ The Automation Center applies to the jobs of your current search, one at a time,
 ![A campaign running with fictional jobs](automation.png)
 
 1. Complete the checklist at the top of the page.
-2. Choose **Sign in to a portal** where an account is needed. JobHack keeps the session, never your password.
-3. Start with **Pilot** on. JobHack fills in up to 50 forms, alternating the portals, and stops before each submission so you can check it.
-4. Compare the results with the portals and your email. Then start a larger campaign.
+2. Some portals, such as Gupy, only accept applications from an account. Save it once in **Portal accounts** and JobHack signs in by itself whenever the session ends. The password is encrypted with your Windows account. You can also sign in by hand with **Sign in to a portal**.
+3. Choose what happens before sending. **Send by itself** submits every complete form. **Pilot** fills in up to 50 forms, alternating the portals, and waits for you to authorize them one by one or all at once.
+4. Compare the first results with the portals and your email. Then start a larger campaign.
 
 - **Keep looking.** The campaign can search again every six hours and add new jobs that match the filters you had when you authorized it. You can stop this at any time.
 - **Pace.** Intervals apply to each site and platform. A portal that asks for a pause is paused alone.
 - **Resume for each job.** The PDF is verified before it is attached. If an answer does not match it, such as an employer, a degree or years of experience, the application waits and shows both side by side.
 - **Pending.** Everything that waits for you is in one list, most urgent first: interviews to confirm, sign-ins, applications to authorize, uncertain results and questions.
-- **Your turn.** CAPTCHAs, sign-ins, identity checks and unknown questions stop only that application. Answer a question once and similar applications continue.
+- **Answers.** Facts come from your profile and resume. Follow-up questions, lists with other wording and new questions are answered from what they share with your history, up to the level of autonomy you chose. In the autonomous mode JobHack also estimates what is missing, and the receipt marks it. Legal and personal statements are never estimated.
+- **Your turn.** CAPTCHAs, identity checks and statements only you can make stop only that application. The page stays open: complete it there and JobHack continues, or send it yourself and JobHack records it as sent. Answer a question once and similar applications continue.
 - **No repeated submissions.** The attempt is recorded before the click. If the result is unclear, it is marked as uncertain and is never sent again automatically.
+- **Storage.** At the end of a round, the PDFs made for it are deleted and their text is kept, so any of them can be rebuilt. You can delete everything or keep the files instead.
 - **Receipts.** Each application keeps the PDF, the answers, their sources and the confirmation. Export the report as CSV or JSON.
 - **Long runs.** Keep the PC on and signed in. A campaign survives closing the window and continues after a restart, optionally when Windows starts.
 
 LinkedIn, Indeed and Glassdoor are not automated. Portals have their own terms and some restrict automation. Check them before a large campaign.
 
-**Status:** the portal rules were tested on local copies of the forms, not on real portals. Use the pilot first. The [automation guide in Portuguese](AUTOMATION.pt-BR.md) explains the design, the limits and what has been verified.
+**Status:** filling was checked on public forms of Greenhouse, Lever, Ashby and Workable with a fictional profile, always stopping before the submission. Sending was tested only on local copies of the forms, and signing in to Gupy with a real account was not tested. The [automation guide in Portuguese](AUTOMATION.pt-BR.md) explains the design, the limits and what has been verified.
 
 ### Schedule and email
 
@@ -198,7 +200,7 @@ It is optional. Turn off the game interface in **Preferences** and every job too
 
 ## Privacy
 
-- Your data stays in `%LOCALAPPDATA%\JobHackPreview021`: resumes, PDFs, jobs, answers, history and the browser sessions used by Autopilot. The email passwords, API keys and legal statements are encrypted with your Windows account. Your Windows account protects the rest.
+- Your data stays in `%LOCALAPPDATA%\JobHackPreview021`: resumes, PDFs, jobs, answers, history and the browser sessions used by Autopilot. Email and portal passwords, saved sessions, API keys and legal statements are encrypted with your Windows account. Your Windows account protects the rest.
 - JobHack requests public job pages and the public list of its own releases. It sends personal data only in applications and emails you authorize.
 - **Backup & restore** creates an encrypted .jhs file with a passphrase that cannot be recovered. It leaves out passwords, portal sessions, protected statements and authorizations.
 - **Privacy → Erase local data** removes everything the app stored, including the schedule. Files you exported stay where you saved them. Uninstalling JobHack removes the program and its schedules and leaves your data in place.

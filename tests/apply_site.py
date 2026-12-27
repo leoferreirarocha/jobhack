@@ -17,6 +17,7 @@ LINKS = {
     "generic": "https://careers.example.org/jobs/unity-developer",
     "embed": "https://studio.example.org/careers?gh_jid=4005678",
     "steps": "https://steps.example.org/apply",
+    "person": "https://hr.example.org/apply",
 }
 FILES = {
     r"^boards\.greenhouse\.io/acme/jobs/4001234$": "greenhouse.html",
@@ -32,6 +33,7 @@ FILES = {
     r"^careers\.example\.org/form": "generic_form.html",
     r"^studio\.example\.org/careers": "embed.html",
     r"^steps\.example\.org/apply": "steps.html",
+    r"^hr\.example\.org/apply": "person.html",
 }
 
 

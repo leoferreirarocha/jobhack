@@ -29,6 +29,9 @@ class Still:
     def point(self, **values):
         pass
 
+    def account(self, url):
+        return None  # A check never signs in.
+
 
 def samples(db):
     """The newest open jobs of each known portal."""

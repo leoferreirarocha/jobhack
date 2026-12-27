@@ -73,6 +73,11 @@ def main():
             # A legal answer is never filled in for the person.
             assert page.input_value("[name='f:workAuthorization']") == ""
             page.fill("[name='f:workAuthorization']", "Brazil")
+            # Which disability and what it needs are asked only after a "yes".
+            assert page.is_hidden("[name='f:disabilityType']")
+            page.select_option("[name='f:disability']", "yes")
+            page.select_option("[name='f:disabilityType']", "hearing")
+            page.select_option("[name='f:accommodationNeeded']", "no")
             shot("profile")
             page.click("#guideProfile .primary")
 
@@ -93,10 +98,22 @@ def main():
             page.wait_for_selector("#toast.show")
             assert page.locator("#guidePilot").count()
             page.check("#guidePilot [name=confirm]")
+            page.check("#guidePilot [name=review][value=pilot]")
             page.click("#guidePilot .primary")
 
             page.wait_for_selector("#acNumber strong")
             page.wait_for_selector("#acControls [data-action=ac-pending]", timeout=40000)
+            page.wait_for_selector("#acControls [data-action=ac-approveall]")
+            shot("center")
+            page.click("#acControls [data-action=ac-accounts]")
+            page.fill("#acAccount [name=site]", "https://login.gupy.io/candidates")
+            page.fill("#acAccount [name=user]", "ana@example.org")
+            page.fill("#acAccount [name=password]", "not a real one")
+            shot("account")
+            page.click("#acAccount .primary")
+            page.wait_for_selector("#acAccounts .record:has-text('gupy.io')")
+            assert "not a real one" not in page.content()
+            page.click("dialog [data-action=close]")
             assert not [x for x in site.posts if re.search("submit|apply|jobs", x[0])], site.posts
             page.reload()
             page.wait_for_selector("#search")

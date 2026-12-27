@@ -11,7 +11,7 @@ from threading import Event, Lock, Thread
 from .. import delivery, locks, outcomes, progress
 from ..matching import terms
 from ..onepage import export_pdf
-from . import adapters, api, bank, browser, documents, health, mail, policy, profile, queue, store
+from . import adapters, api, bank, browser, documents, health, logins, mail, policy, profile, queue, store, tidy
 from .answers import Responder
 from .attempt import Attempt, Paused, packet_digest
 
@@ -19,6 +19,13 @@ IDLE = 240
 FOLLOW = 6 * 3600  # Seconds between searches for new jobs in a campaign that keeps looking.
 OFFLINE = 60
 TRANSIENT = (browser.Temporary, browser.Layout, browser.Refused)
+TABS = 8  # Pages left open for the person at the same time.
+TOUCH = 45  # Seconds without new applications after the person used one of them.
+HOLD = 4 * 3600  # Longest time the window waits for the person.
+# Real input of the person on a page JobHack left open.
+WATCH = """() => { if (!window.__jhWatch) { window.__jhWatch = true; window.__jhTouch = 0;
+  for (const kind of ["keydown", "pointerdown", "input"]) addEventListener(kind, e => { if (e.isTrusted) window.__jhTouch = Date.now(); }, true); }
+  return window.__jhTouch ? Date.now() - window.__jhTouch : -1; }"""
 
 
 class Hooks:
@@ -84,7 +91,10 @@ class Hooks:
     def before(self, rows, files):
         """Last checks before anything leaves the computer."""
         clash = documents.conflicts(self.document["text"], [(q, a) for q, a, _ in rows])
-        if clash:
+        if clash and self.responder.rules["openQuestions"]:
+            # The autonomous mode goes on with what the profile says. The receipt shows it.
+            self.point(clash=clash)
+        elif clash:
             with self.service.connection() as db:
                 accepted = queue.load(db, self.task["id"])["checkpoint"].get("accepted")
                 if accepted != documents.signature(clash):
@@ -123,11 +133,62 @@ class Hooks:
         with self.service.connection() as db:
             row = queue.campaign(db, self.task["campaign"])
             wanted = self.service.get(db, "applyAssist", {}).get("task")
-        return row["status"] != "running" and wanted != self.task["id"]
+        return row["status"] != "running" and wanted != self.task["id"] and self.task["id"] not in self.runner.helped
+
+    def account(self, url):
+        with self.service.connection() as db:
+            return logins.find(self.service, db, url)
+
+    def refused(self, account):
+        with self.service.connection() as db:
+            logins.refuse(self.service, db, account["site"])
+
+    def learn(self, question, value):
+        """What the person answered on the page counts as an answer given in JobHack."""
+        with self.service.connection() as db:
+            learned(db, question, value)
+
+
+def learned(db, question, value):
+    bank.learn(db, question, value, dict(job={}), approved=True, origin="user", rule="typed", confidence=1)
+    row = db.execute("SELECT id FROM apply_review WHERE normal=? AND kind=? AND status='open'", (bank.personalize(question.norm, {})[:2000], question.kind)).fetchone()
+    if row:
+        from .center import release
+
+        db.execute("UPDATE apply_review SET status='answered' WHERE id=?", (row["id"],))
+        release(db, row["id"])
+
+
+class Parked:
+    """A page left open for the person, with the application it belongs to."""
+
+    def __init__(self, task, row, attempt, state, reason):
+        self.task, self.row, self.attempt = task, row, attempt
+        self.state, self.reason = state, reason
+        self.since = self.touch = time.monotonic()
+        self.posted, self.clear = 0, 0
+        attempt.page.on("popup", self.follow)
+        attempt.page.on("request", self.request)
+
+    def follow(self, page):
+        self.attempt.page = page
+        page.on("request", self.request)
+
+    def request(self, request):
+        if request.method in ("POST", "PUT", "PATCH") and not browser.ANALYTICS.search(request.url):
+            self.posted = time.monotonic()
+
+    def used(self):
+        """Seconds since the person last touched the page."""
+        gone = self.attempt.page.evaluate(WATCH)
+        if gone >= 0:
+            self.touch = max(self.touch, time.monotonic() - gone / 1000)
+        return time.monotonic() - self.touch if gone >= 0 else 1e9
 
 
 class Runner:
-    def __init__(self, service, *, hook=None, call=api.request, sleep=None, visible=None):
+    def __init__(self, service, *, hook=None, call=api.request, sleep=None, visible=None, keep=None):
+        self.keep = keep  # Leave the pages that wait for the person open. None: when they are visible.
         self.service = service
         self.call = call
         self.halt = Event()
@@ -141,6 +202,10 @@ class Runner:
         self.active = 0.0
         self.offline = 0
         self.once = False
+        self.parked = {}
+        self.helped = set()  # Opened by the person, so they go on even with the campaign paused.
+        self.held = 0.0
+        self.freed = 0
 
     # ------------------------------------------------------------- lifecycle
 
@@ -182,6 +247,8 @@ class Runner:
                     queue.recover(db)
                 return self.loop(once, patience)
             finally:
+                self.parked.clear()
+                self.helped.clear()
                 self.browser.stop()
 
     def loop(self, once, patience):
@@ -192,7 +259,9 @@ class Runner:
             self.follow(refresh=False, due=True)
         while not self.halt.is_set():
             try:
-                result = self.assist()
+                result = self.watch()
+                if result is None:
+                    result = self.assist()
                 if result is None:
                     result = self.examine()
                 if result is None:
@@ -206,9 +275,16 @@ class Runner:
                 self.message = "error:" + type(err).__name__
                 self.halted("internal-" + type(err).__name__)
                 result = None
+            if self.freed and tidy.compact(self.service, self.freed):
+                self.freed = 0
             if result is None:
                 if once:
                     return self.message or "idle"
+                if self.parked:
+                    if time.monotonic() - max(p.touch for p in self.parked.values()) < HOLD:
+                        self.sleep(1.5)
+                        continue
+                    self.parked.clear()
                 if time.monotonic() - quiet > 45:
                     self.browser.close()
                 if time.monotonic() - quiet > IDLE:
@@ -222,7 +298,7 @@ class Runner:
                 self.active = quiet
                 # Wake often enough to notice pause and assistance requests.
                 self.sleep(min(result, 5))
-                if result > 90:
+                if result > 90 and not self.parked:
                     self.browser.close()
             else:
                 self.active = quiet
@@ -236,6 +312,105 @@ class Runner:
             if row:
                 queue.control(db, row["id"], "pause", reason)
 
+    # ------------------------------------------------------ pages left open
+
+    def park(self, task, row, attempt, state, reason):
+        """Leave the page of a stopped application open, where the person can finish it."""
+        page = attempt.page
+        if self.once or not (self.browser.visible if self.keep is None else self.keep) or state not in queue.HELP or reason in ("refused", "closed") or page.is_closed() or not attempt.leave():
+            return False
+        while len(self.parked) >= TABS:
+            self.leave(min(self.parked, key=lambda k: self.parked[k].touch))
+        self.parked[task["id"]] = Parked(task, row, attempt, state, reason)
+        self.browser.kept.add(page)
+        page.evaluate(WATCH)
+        return True
+
+    def leave(self, ident, close=True):
+        held = self.parked.pop(ident, None)
+        if held:
+            self.browser.kept.discard(held.attempt.page)
+            if close:
+                try:
+                    held.attempt.page.close()
+                except Exception:
+                    pass
+        return held
+
+    def watch(self):
+        """Look at the pages that wait for the person: an application they sent, a
+        sign-in or a check they solved. None: nothing changed."""
+        out = None
+        for ident, held in list(self.parked.items()):
+            with self.service.connection() as db:
+                task = queue.load(db, ident)
+            if task["state"] in queue.DONE:
+                self.leave(ident)
+                continue
+            try:
+                if held.attempt.page.is_closed():
+                    self.leave(ident)
+                    continue
+                self.browser.kept.add(held.attempt.page)
+                gone = held.used()
+                kind = held.attempt.success(held.attempt.text, held.attempt.first)
+                if kind:
+                    self.completed(held, kind)
+                    out = 0
+                    continue
+                held.attempt.notice()
+                if gone < TOUCH:
+                    self.held = time.monotonic() + TOUCH - gone
+                    self.active = time.monotonic()  # Closing the app now would lose their work.
+                if held.state == "auth" and task["state"] == "auth" and self.solved(held, gone):
+                    with self.service.connection() as db:
+                        queue.move(db, ident, "waiting", "resolved", next_at=0, attempts=0)
+                        if held.reason.startswith("login"):
+                            queue.signed(db, task)
+                    self.browser.remember()
+                    self.resume(ident)
+                    out = 0
+            except Exception:
+                if held.attempt.page.is_closed():
+                    self.leave(ident)
+                # Changing page: look again on the next turn.
+        return out
+
+    def solved(self, held, gone):
+        attempt = held.attempt
+        if attempt.obstacle() or attempt.last and browser.challenge(attempt.page):
+            held.clear = 0
+            return False
+        held.clear = held.clear or time.monotonic()
+        # The person may be about to press the button, or the portal may send by itself.
+        wait = 8 if attempt.last else 2
+        if attempt.last and held.posted > held.since:
+            return False
+        return time.monotonic() - held.clear > wait and gone > 1.5
+
+    def completed(self, held, kind):
+        """Sent by the person on the page JobHack left open."""
+        found = held.attempt.evidence(kind) | dict(by="user")
+        with self.service.connection() as db:
+            for question, value in held.attempt.typed():
+                learned(db, question, value)
+            confirm(self.service, db, held.task["id"], "sent-by-user", found)
+        self.browser.remember()
+        self.leave(held.task["id"], close=False)
+        self.held = 0
+
+    def resume(self, ident):
+        """Go on at once with an application whose page is open and ready."""
+        with self.service.connection() as db:
+            task = queue.load(db, ident)
+            row = queue.campaign(db, task["campaign"])
+            if row["status"] != "running" and ident not in self.helped or task["state"] not in queue.READY:
+                return False
+            if not policy.load(self.service, db).get("authorized") or not queue.claim(db, ident, "runner"):
+                return False
+        self.process(task, row)
+        return True
+
     # ------------------------------------------------------------ one step
 
     def step(self):
@@ -248,6 +423,8 @@ class Runner:
             if not policy.load(self.service, db).get("authorized"):
                 queue.control(db, row["id"], "pause", "not-authorized")
                 return None
+        if self.held > time.monotonic():
+            return self.held - time.monotonic()  # The person is working in the window.
         if opts["follow"] and not self.once:
             self.follow()
         with self.service.connection() as db:
@@ -267,9 +444,11 @@ class Runner:
                     # Everything known is handled. The campaign stays open for new jobs.
                     wanted = "help" if any(states.get(s) for s in queue.HELP) else "watching"
                     if row["reason"] != wanted:
+                        self.tidy(db, row)
                         db.execute("UPDATE apply_campaign SET reason=? WHERE id=?", (wanted, row["id"]))
                     return None if self.once else max(1, self.next_search(row["id"], db) - time.time())
                 if not any(states.get(s) for s in queue.HELP):
+                    self.tidy(db, row)
                     db.execute("UPDATE apply_campaign SET status='finished',reason='',finished=? WHERE id=?", (store.now(), row["id"]))
                 elif row["reason"] != "help":
                     db.execute("UPDATE apply_campaign SET reason='help' WHERE id=?", (row["id"],))
@@ -288,12 +467,29 @@ class Runner:
                 return last + opts["interval"][2] - time.time()
             if row["reason"]:
                 db.execute("UPDATE apply_campaign SET reason='' WHERE id=?", (row["id"],))
+            if self.gated(db, task):
+                # Same portal, same account: it would only stop at the same sign-in.
+                queue.move(db, task["id"], "auth", "login")
+                return 0
             if not queue.claim(db, task["id"], "runner"):
                 return 0
             queue.started(db, task)
             queue.put_domain(db, queue.domain(db, "all") | dict(last=time.time()))
         self.process(task, row)
         return self.offline
+
+    def tidy(self, db, row):
+        """End of a round: the resumes written for it follow the choice of the person."""
+        self.freed += tidy.clean(self.service, db, row["options"].get("cleanup", "light"), row["id"])["bytes"]
+
+    def gated(self, db, task):
+        site = logins.SHARED.get(task["platform"])
+        if not site or task["id"] in self.parked:
+            return False
+        waiting = db.execute(
+            "SELECT 1 FROM apply_task WHERE campaign=? AND platform=? AND state='auth' AND reason IN ('login','login-refused') LIMIT 1", (task["campaign"], task["platform"])
+        ).fetchone()
+        return bool(waiting) and not logins.find(self.service, db, "https://" + site)
 
     def next_search(self, ident, db):
         last = self.service.get(db, "applyFollow", {})
@@ -352,7 +548,11 @@ class Runner:
                     self.service.put(db, "applyAssist", {})
                     return 0
         try:
-            if task:
+            if task and not self.once:
+                # The page stays open and the queue goes on: watch() sees the result.
+                self.helped.add(task["id"])
+                self.process(task, row, show=True)
+            elif task:
                 self.process(task, row, assist=row["options"]["assist"] * 60 or 600)
             else:
                 self.portal(wanted["url"])
@@ -368,7 +568,7 @@ class Runner:
                 return None
         try:
             health.run(
-                self.service, lambda: self.browser.start(False), self.halt.is_set,
+                self.service, lambda: self.browser.start(None if self.browser.context else False), self.halt.is_set,
                 lambda: setattr(self, "active", time.monotonic()),
             )
         finally:
@@ -392,10 +592,14 @@ class Runner:
             with self.service.connection() as db:
                 if not self.service.get(db, "applyAssist", {}):
                     break
+        self.browser.remember()
+        with self.service.connection() as db:
+            # Every application that waited for this portal gets another turn.
+            queue.entered(db, logins.host_of(url))
 
     # -------------------------------------------------------------- a task
 
-    def process(self, task, row, assist=0):
+    def process(self, task, row, assist=0, show=False):
         start = time.monotonic()
         attempt = None
         self.offline = 0
@@ -409,10 +613,17 @@ class Runner:
                 evidence = self.official(task, responder, hooks)
                 state = "confirmed"
                 if evidence is None:
-                    show = opts["visible"] or bool(assist)
+                    show = show or opts["visible"] or bool(assist)
                     self.browser.start(show if self.visible is None else self.visible)
-                    attempt = Attempt(self.browser.page(), task, responder, hooks, assist=assist, private=self.private(responder))
-                    evidence = attempt.run()
+                    held = self.leave(task["id"], close=False)
+                    if held and not held.attempt.page.is_closed():
+                        attempt = held.attempt
+                        if show:
+                            attempt.page.bring_to_front()
+                        evidence = attempt.again(responder, hooks)
+                    else:
+                        attempt = Attempt(self.browser.page(), task, responder, hooks, assist=assist, private=self.private(responder))
+                        evidence = attempt.run()
                     if opts["screenshots"]:
                         evidence["screenshot"] = self.screenshot(attempt.page, task)
             with self.service.connection() as db:
@@ -420,6 +631,10 @@ class Runner:
                 queue.move(db, task["id"], state, evidence=store.dump(evidence), seconds=time.monotonic() - start, next_at=0)
                 queue.checkpoint(db, task["id"], question="", rule="", help="")
                 queue.outcome(db, task, True)
+                if attempt:
+                    queue.signed(db, task)
+            if attempt:
+                self.browser.remember()
         except Paused:
             self.finish(task, start, "uncertain" if attempt and attempt.sent else "waiting", "paused", attempts=max(0, task["attempts"]))
         except documents.Unavailable as err:
@@ -428,7 +643,13 @@ class Runner:
             self.finish(task, start, "waiting", "browser", attempts=task["attempts"])
             raise
         except browser.Stop as stop:
-            self.stopped(task, start, stop, opts, attempt)
+            state = self.stopped(task, start, stop, opts, attempt)
+            if attempt:
+                self.browser.remember()
+                if attempt.ready:
+                    with self.service.connection() as db:
+                        queue.signed(db, task)
+                self.park(task, row, attempt, state, stop.reason)
         except Exception as err:
             if attempt and attempt.sent:
                 self.finish(task, start, "uncertain", "interrupted-after-submit")
@@ -471,6 +692,7 @@ class Runner:
             if stop.more.get("message"):
                 queue.checkpoint(db, task["id"], message=stop.more["message"][:300])
             queue.move(db, task["id"], state, reason, seconds=time.monotonic() - start, **columns)
+        return state
 
     def posting(self, task):
         """The current posting. Partial index entries are completed first."""
@@ -592,6 +814,21 @@ def record(db, job, version, state):
         (job["id"],),
     )
     outcomes.record(db, job, "Candidatura", store.now(), accepted=version or None)
+
+
+def confirm(service, db, ident, note, found):
+    """An application the person finished: same result and history as the engine's."""
+    task = queue.load(db, ident)
+    queue.move(
+        db, ident, "smtp" if task["channel"] == "email" else "confirmed", note, submitted_at=task["submitted_at"] or store.now(),
+        evidence=store.dump(task["evidence"] | found), next_at=0,
+    )
+    queue.checkpoint(db, ident, question="", rule="", help="")
+    queue.answered(db, ident)
+    job = db.execute("SELECT body FROM jobs WHERE id=?", (task["job"],)).fetchone()
+    if job:
+        record(db, json.loads(job[0]), task["version"], "smtp" if task["channel"] == "email" else "confirmed")
+    return queue.load(db, ident)
 
 
 class Bank:

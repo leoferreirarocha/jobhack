@@ -1,6 +1,6 @@
 """The one version of the app, its extension and its installer."""
 
-VERSION = "0.23.0"
+VERSION = "0.24.0"
 
 
 def parts(text):

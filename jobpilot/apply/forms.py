@@ -25,6 +25,11 @@ SCAN = r"""
   const plain = el => {
     if (!el) return "";
     const copy = el.cloneNode(true);
+    if (shown(el)) {
+      // Messages and lists that are not on the screen are not part of the name.
+      const real = el.querySelectorAll("*"), twin = copy.querySelectorAll("*");
+      for (let i = real.length - 1; i >= 0; i--) if (getComputedStyle(real[i]).display === "none") twin[i].remove();
+    }
     copy.querySelectorAll("input,select,textarea,script,style,option,[role=listbox],[role=alert],svg").forEach(x => x.remove());
     return clean(copy.textContent);
   };
@@ -81,21 +86,44 @@ SCAN = r"""
     || /[*✱]|\((?:required|obrigat[oó]ri[oa])\)/i.test(text)
     || els.some(e => { const b = e.closest("fieldset,[role=radiogroup],[role=group]"); return b && (b.getAttribute("aria-required") === "true" || /[*✱]/.test(plain(b.querySelector("legend")))); });
   const trap = el => /honeypot|hp_|leave.?(?:this.?)?(?:blank|empty)|do.?not.?fill/i.test((el.name || "") + " " + (el.id || "") + " " + own(el));
-  const fields = [], taken = new Set();
+  const fields = [], taken = new Set(), nodes = new Map();
   let password = false, code = false;
+  // A box to sign in is not part of the application, even on the same page.
+  const boxes = [...document.querySelectorAll("input[type=password]")].filter(shown).map(p => {
+    let box = p.form;
+    if (!box) for (box = p.parentElement; box && box !== document.body && !box.querySelector("button,input[type=submit],[role=button]"); box = box.parentElement);
+    if (!box) return null;
+    const rest = [...box.querySelectorAll("input,select,textarea")].filter(x => shown(x) && !["hidden", "password", "submit", "button", "checkbox"].includes(x.type));
+    return box.querySelector("input[type=file]") || rest.length > 3 ? null : box;
+  }).filter(Boolean);
+  const outside = el => !boxes.some(b => b.contains(el));
+  const wrong = el => {
+    if (el.getAttribute("aria-invalid") === "true") return true;
+    const block = el.closest("[data-qa],[data-ui],.field,.form-group,.application-question,li,fieldset") || el.parentElement;
+    const said = block && [...block.querySelectorAll("[role=alert],.error,.error-message,[class*=errorMessage],[class*=error-message],[class*=fieldError],[class*=helper-text--error]")].find(x => shown(x) && clean(x.innerText));
+    return !!said && block.querySelectorAll("input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea").length < 2;
+  };
   const all = [...root.querySelectorAll("input,textarea,select,[role=combobox],[role=radiogroup],[contenteditable=true],button[aria-haspopup=listbox]")];
-  const add = (el, data) => fields.push(Object.assign({ref: mark(el), name: el.name || el.getAttribute("data-name") || "", id: el.id || "", autocomplete: el.autocomplete || "", placeholder: el.placeholder || "", description: described(el)}, data));
+  const add = (el, data) => nodes.set(fields[fields.push(Object.assign({ref: mark(el), name: el.name || el.getAttribute("data-name") || "", id: el.id || "", autocomplete: el.autocomplete || "", placeholder: el.placeholder || "", description: described(el), wrong: wrong(el)}, data)) - 1], el);
   for (const el of all) {
     if (taken.has(el)) continue;
     const type = (el.type || "").toLowerCase(), tag = el.tagName;
-    if (type === "password" && shown(el)) { password = true; continue; }
+    if (!outside(el)) { password = true; continue; }
+    if (type === "password") {
+      if (shown(el)) add(el, {type: "password", label: label(el), required: true, value: ""});
+      continue;
+    }
     if (el.autocomplete === "one-time-code" && shown(el)) { code = true; continue; }
     if (["hidden", "submit", "button", "reset", "image", "search"].includes(type) && tag === "INPUT") continue;
     if (el.disabled || el.closest("[inert],[aria-hidden=true]") && type !== "file") continue;
     if (trap(el)) continue;
     if (type === "file") {
-      const text = label(el) || clean(el.closest("div,section,fieldset")?.innerText).slice(0, 200);
-      add(el, {type: "file", label: text, required: needs([el], text), accept: el.accept || "", multiple: el.multiple, value: [...el.files].map(f => f.name).join("|")});
+      // "Attach" is the name of the button. What to attach is the title of its block.
+      const block = el.closest("[role=group],fieldset"), title = refs(block?.getAttribute("aria-labelledby")) || plain(block?.querySelector("legend")) || clean(block?.getAttribute("aria-label"));
+      let text = label(el);
+      if (!text || /^(attach|upload|browse|choose|select|add|drop|drag|anexar|enviar|escolher|selecionar|adicionar|procurar|arraste)(\s+(a|the|your|files?|here|or|and|to|drop|browse|it|um|o|os|seus?|arquivos?|aqui|ou|e))*\W*$/i.test(text))
+        text = title || before(el.closest("label") || el) || text || clean(el.closest("div,section,fieldset")?.innerText).slice(0, 200);
+      add(el, {type: "file", label: text, required: needs([el], text) || block?.getAttribute("aria-required") === "true", accept: el.accept || "", multiple: el.multiple, value: [...el.files].map(f => f.name).join("|")});
       continue;
     }
     if (type === "radio" || type === "checkbox") {
@@ -112,7 +140,10 @@ SCAN = r"""
       if (!set.some(visible)) continue;
       const text = x => own(x) || clean(x.nextElementSibling?.textContent) || clean(x.nextSibling?.textContent) || x.value;
       if (set.length === 1 && type === "checkbox") {
-        add(el, {type: "checkbox", label: text(el), required: needs([el], text(el)), value: el.checked});
+        // "De acordo" says nothing without the sentence it agrees with.
+        const box = el.closest("fieldset,[role=group]"), title = box && box.querySelectorAll("input:not([type=hidden]),select,textarea").length === 1 ? plain(box.querySelector("legend")) || refs(box.getAttribute("aria-labelledby")) : "";
+        const said = text(el), whole = title && said.split(" ").length < 4 && !title.includes(said) ? title + " " + said : said;
+        add(el, {type: "checkbox", label: whole, required: needs([el], whole) || /[*✱]\s*$/.test(title), value: el.checked});
         continue;
       }
       const g = group(set);
@@ -134,8 +165,15 @@ SCAN = r"""
       continue;
     }
     const pop = el.getAttribute("role") === "combobox" || el.getAttribute("aria-haspopup") === "listbox" || el.getAttribute("aria-autocomplete") === "list";
+    // A place that only counts when it is chosen from the list drawn below the field.
+    const near = !pop && tag === "INPUT" && /^(text|search|)$/.test(type || "") && !!el.parentElement?.querySelector(":scope > :is([class*=dropdown],[class*=autocomplete],[class*=suggest],[class*=typeahead])");
+    if (near) {
+      add(el, {type: "combobox", label: text, required: needs([el], text), options: [], value: el.value, input: true, free: true});
+      continue;
+    }
     if (pop) {
-      const box = el.closest("[class*=control],[class*=select],[class*=Select]") || el.parentElement;
+      // The field itself is often called "select__input", so the search starts above it.
+      const box = el.parentElement?.closest("[class*=control]") || el.parentElement?.closest("[class*=select],[class*=Select]") || el.parentElement;
       const chosen = tag === "INPUT" ? (el.value || clean(box?.querySelector("[class*=singleValue],[class*=single-value],[class*=selected]")?.textContent)) : clean(el.textContent);
       add(el, {type: "combobox", label: text, required: needs([el], text), options: [], value: /^(select|choose|selecione|escolha)/i.test(chosen) ? "" : chosen, input: tag === "INPUT"});
       continue;
@@ -161,11 +199,13 @@ SCAN = r"""
     const names = items.map(x => clean(x.textContent));
     if (!/^(yes|sim)$/i.test(names[0]) || !/^(no|n[aã]o)$/i.test(names[1])) continue;
     const text = before(box);
-    fields.push({ref: mark(box), name: "", id: "", label: text, type: "buttons", options: names, refs: items.map(mark), required: /[*✱]/.test(text) || !!box.closest("[class*=required]"), value: items.filter(x => x.getAttribute("aria-pressed") === "true" || /(?:^|[\s_-])(?:active|selected)/i.test(x.className)).map(x => clean(x.textContent)), description: ""});
+    nodes.set(fields[fields.length] = {ref: mark(box), wrong: wrong(box), name: "", id: "", label: text, type: "buttons", options: names, refs: items.map(mark), required: /[*✱]/.test(text) || !!box.closest("[class*=required]"), value: items.filter(x => x.getAttribute("aria-pressed") === "true" || /(?:^|[\s_-])(?:active|selected)/i.test(x.className)).map(x => clean(x.textContent)), description: ""}, box);
   }
+  // Order of the page: a question may continue the one before it.
+  fields.sort((a, b) => nodes.get(a).compareDocumentPosition(nodes.get(b)) & 4 ? -1 : 1);
   const buttons = [...document.querySelectorAll("button,input[type=submit],a,[role=button]")]
     .filter(x => shown(x) && !x.disabled && x.getAttribute("aria-disabled") !== "true")
-    .map(x => ({ref: mark(x), text: clean(x.value && x.tagName === "INPUT" ? x.value : x.innerText || x.getAttribute("aria-label")).slice(0, 80), submit: x.type === "submit" && !!x.form, link: x.tagName === "A" ? x.href : "", inside: !!x.closest("form")}))
+    .map(x => ({ref: mark(x), text: clean(x.value && x.tagName === "INPUT" ? x.value : x.innerText || x.getAttribute("aria-label")).slice(0, 80), submit: x.type === "submit" && !!x.form, link: x.tagName === "A" ? x.href : "", inside: !!x.closest("form"), login: !outside(x)}))
     .filter(x => x.text);
   const errors = [...root.querySelectorAll("[role=alert],[aria-invalid=true],.error,.error-message,[class*=errorMessage],[class*=error-message],[class*=fieldError]")]
     .filter(shown).map(x => x.matches("input,select,textarea") ? label(x) : clean(x.innerText)).filter(Boolean).slice(0, 12).map(s => s.slice(0, 200));
@@ -175,14 +215,17 @@ SCAN = r"""
 
 NEXT = re.compile(r"^(?:next(?: step)?|continue|save (?:and|&) continue|proxim[oa](?: etapa| passo)?|continuar|avancar|salvar e (?:continuar|avancar)|seguinte|prosseguir|review|revisar)\b")
 SUBMIT = re.compile(r"^(?:submit(?: (?:my |your )?(?:application|form))?|send(?: (?:my )?application)?|apply(?: now)?|finish(?: application)?|complete application|enviar(?: (?:minha |a )?(?:candidatura|inscricao|curriculo|formulario))?|finalizar(?: (?:minha )?(?:candidatura|inscricao))?|concluir(?: (?:candidatura|inscricao))?|candidatar(?:.se)?|confirmar candidatura|quero me candidatar)$")
-ENTRY = re.compile(r"^(?:apply(?: (?:now|here|online|for (?:this|the) (?:job|position|role)|to (?:this )?(?:job|position)))?|start (?:my |your )?application|i'?m interested|candidat(?:ar|e)(?:.se)?(?: (?:agora|a vaga|para (?:a|esta) vaga|para vaga))?|quero (?:me candidatar|participar|essa vaga)|inscrev(?:a.se|er.se)|iniciar candidatura|continuar candidatura|aplicar)$")
+ENTRY = re.compile(r"^(?:apply(?: (?:now|here|online|for (?:this|the) (?:job|position|role)|to (?:this )?(?:job|position)))?|start (?:my |your )?application|i'?m interested|candidat(?:ar|e)(?:.se)?(?: (?:agora|a vaga|para (?:a|esta) vaga|para vaga))?|quero (?:me candidatar|participar|essa vaga)|inscrev(?:a.se|er.se)|iniciar candidatura|continuar candidatura|aplicar|(?:apply|candidat(?:ar|e)(?:.se)?|aplicar) (?:with|using|com|usando) (?:my |your |meu |seu )?(?:e.?mail|resume|cv|curriculo))$")
+# Ways in without an account. They win over any "Sign in".
+GUEST = re.compile(r"^(?:apply manually|fill (?:it )?(?:in |out )?manually|manual application|(?:apply|continue|proceed) (?:as (?:a )?guest|without (?:an? |creating an? )?(?:account|registration|signing in|sign.?in|login|linkedin))|guest|skip(?: (?:this(?: step)?|sign.?in|log.?in|for now))?|no,? thanks|not now|candidat(?:ar|e)(?:.se)? (?:manualmente|sem (?:conta|cadastro|login|linkedin))|preencher manualmente|(?:continuar|prosseguir|seguir) (?:como convidad\w+|sem (?:conta|cadastro|login|linkedin|entrar))|pular(?: (?:esta )?(?:etapa|login))?|agora nao)$")
 NEVER = re.compile(r"linkedin|indeed|google|facebook|seek|xing|withdraw|desistir|cancel|save (?:job|for later)|salvar vaga|share|compartilh|autofill|import|dropbox|upload|anexar|attach|alert")
 
 
 class FieldError(Exception):
-    def __init__(self, reason, label=""):
+    def __init__(self, reason, label="", rows=()):
         super().__init__(reason)
         self.reason, self.label = reason, label
+        self.rows = tuple(rows)  # What the menu offered instead.
 
 
 def scan(frame, scope=""):
@@ -193,7 +236,7 @@ def frames(page):
     """The page and same-purpose frames that may hold the form (embedded boards)."""
     out = [page.main_frame]
     for frame in page.frames[1:]:
-        if re.search(r"recaptcha|hcaptcha|turnstile|challenges\.cloudflare|analytics|doubleclick|youtube|intercom|facebook", frame.url):
+        if re.search(r"recaptcha|hcaptcha|turnstile|challenges\.cloudflare|analytics|doubleclick|youtube|intercom|facebook|linkedin\.com|accounts\.google|appleid\.apple|indeed\.com", frame.url):
             continue
         out.append(frame)
     return out[:8]
@@ -201,22 +244,24 @@ def frames(page):
 
 def read(page, scope=""):
     """Frame with the most application fields, and what it contains."""
-    best = None
+    best, asked = None, False
     for frame in frames(page):
         try:
             data = scan(frame, scope)
         except Exception:
             continue
+        asked = asked or data["password"]
         size = len([f for f in data["fields"] if f["label"] or f["name"]])
         if best is None or size > best[0]:
             best = (size, frame, data)
     if best is None:
         return page.main_frame, dict(fields=[], buttons=[], errors=[], password=False, code=False)
+    best[2]["password"] = asked
     return best[1], best[2]
 
 
 def button(data, rule, *, inside=False):
-    rows = [b for b in data["buttons"] if rule.search(fold(b["text"]).strip(" .!»>→")) and not NEVER.search(fold(b["text"]))]
+    rows = [b for b in data["buttons"] if rule.search(fold(b["text"]).strip(" .!»>→")) and (rule is GUEST or not b.get("login") and not NEVER.search(fold(b["text"])))]
     if inside:
         rows = [b for b in rows if b["inside"]] or rows
     # A real submit control wins over a link with the same wording.
@@ -242,9 +287,14 @@ def expand(frame, field, limit=60):
 
 OPTIONS = r"""
 (el) => {
+  const clean = x => (x.innerText || x.textContent || "").replace(/\s+/g, " ").trim();
   const id = el.getAttribute("aria-controls") || el.getAttribute("aria-owns");
   const box = id && document.getElementById(id);
   const rows = [...(box || document).querySelectorAll("[role=option]")].filter(x => x.getClientRects().length && x.getAttribute("aria-disabled") !== "true");
+  if (!rows.length && !id) {
+    const near = [...(el.parentElement?.children || [])].find(x => x !== el && x.matches("[class*=dropdown],[class*=autocomplete],[class*=suggest],[class*=typeahead]") && x.getClientRects().length);
+    if (near) rows.push(...[...near.querySelectorAll("li,div,button,a")].filter(x => !x.children.length && x.getClientRects().length && clean(x)));
+  }
   return rows.map(x => {
     if (!x.dataset.jh) { window.__jh = (window.__jh || 0) + 1; x.dataset.jh = String(window.__jh); }
     return [x.dataset.jh, (x.innerText || x.textContent).replace(/\s+/g, " ").trim()];
@@ -254,7 +304,7 @@ OPTIONS = r"""
 
 
 def rows_of(target):
-    return [r for r in target.evaluate(OPTIONS) if r[1] and not re.match(r"(?:no options|no results|nenhum|loading|carregando|searching)", fold(r[1]))]
+    return [r for r in target.evaluate(OPTIONS) if r[1] and not re.match(r"(?:no options|no results|no locations?|no matches|nenhum|loading|carregando|searching)", fold(r[1]))]
 
 
 def visible_options(frame, target, wait):
@@ -309,6 +359,9 @@ def fill(frame, field, answer):
         for i, ref in enumerate(field["refs"]):
             if (i in chosen or kind == "checkboxes") and state_of(at(frame, ref)) != (i in chosen):
                 raise FieldError("not-kept", label)
+        return
+    if kind == "password":
+        target.fill(str(answer.value), timeout=4000)
         return
     if kind == "checkbox":
         if target.is_checked() != bool(answer.value):
@@ -373,8 +426,27 @@ def press(item):
 
 def choose(frame, field, answer):
     """Custom menu or autocomplete: open, search, click the equivalent option, verify."""
-    page, target = frame.page, at(frame, field["ref"])
-    wanted = answer.value[0] if isinstance(answer.value, list) else str(answer.value)
+    target = at(frame, field["ref"])
+    wanted = [str(v) for v in answer.value] if isinstance(answer.value, list) else [str(answer.value)]
+    if len(wanted) > 1 and not target.evaluate(MANY):
+        wanted = wanted[:1]
+    answer.text = "; ".join(pick(frame, field, target, each) for each in wanted)
+
+
+MANY = """el => { const box = el.parentElement?.closest("[class*=control],[class*=select],[class*=Select]");
+  return el.getAttribute("aria-multiselectable") === "true" || !!box && /multi/i.test(box.outerHTML.replace(/ value="[^"]*"/g, "")); }"""
+# What the menu shows as chosen. It is next to the field, not inside it.
+SHOWN = """el => { const up = el.parentElement;
+  const box = up?.closest("[class*=control]") || up?.closest("[class*=select],[class*=Select],[class*=field]") || up;
+  return (el.value || "") + " " + (box ? box.innerText : "") + " " + el.innerText; }"""
+
+
+VALUE = """el => { const box = el.parentElement?.closest("[class*=control]");
+  return (box?.querySelector("[class*=singleValue],[class*=single-value]")?.innerText || "").trim(); }"""
+
+
+def pick(frame, field, target, wanted):
+    page = frame.page
     target.click(timeout=4000)
     rows = visible_options(frame, target, 500)
     index = options.pick_text(wanted, rows) if rows else None
@@ -388,20 +460,29 @@ def choose(frame, field, answer):
             if index is not None and rows != before:
                 break
             page.wait_for_timeout(120)
+    if index is None and field.get("free") and not rows:
+        # The list did not answer. What was typed may be enough: the page says if it is not.
+        target.press("Tab")
+        if same(re.split(r"[,(]", wanted)[0][:60], target.input_value()):
+            return target.input_value()
     if index is None:
         target.press("Escape")
-        raise FieldError("no-option", field["label"])
+        raise FieldError("no-option", field["label"], rows)
     chosen = rows[index]
     if not take(frame, target, chosen):
         raise FieldError("no-option", field["label"])
     page.wait_for_timeout(80)
-    shown = target.evaluate(
-        """el => { const box = el.closest("[class*=control],[class*=select],[class*=Select],[class*=field]") || el.parentElement;
-        return (el.value || "") + " " + (box ? box.innerText : el.innerText); }"""
-    )
-    if fold(chosen)[:40] not in fold(shown):
-        raise FieldError("not-kept", field["label"])
-    answer.text = chosen
+    shown = ""
+    for _ in range(10):
+        shown = fold(target.evaluate(SHOWN))
+        if fold(chosen)[:40] in shown:
+            return chosen
+        # Some menus show a short form of the option: "+55" for "Brazil +55".
+        short = fold(target.evaluate(VALUE)).strip()
+        if len(short) > 1 and short in fold(chosen):
+            return chosen
+        page.wait_for_timeout(80)
+    raise FieldError("not-kept", field["label"])
 
 
 def take(frame, target, chosen):
@@ -429,6 +510,8 @@ def nearest(wanted, rows):
         return index
     words = lambda text: set(re.findall(r"\w{2,}", fold(text)))
     head, whole = words(wanted.split(",")[0]), words(wanted)
+    if whole & {"brazil", "brasil"}:
+        whole |= {"brazil", "brasil", "bra", "br"}
     # The city itself has to match. State and country only break ties.
     scored = [(len(whole & words(r)), -len(r), i) for i, r in enumerate(rows) if head and head <= words(r.split(",")[0])]
     return max(scored)[2] if scored else None
@@ -454,7 +537,9 @@ def upload(frame, field, document, *, wait=15000):
         refused = re.search(r"(?:file (?:is )?too large|exceeds the (?:maximum|limit)|invalid file|unsupported file|arquivo (?:muito grande|invalido)|formato nao (?:suportado|permitido)|upload failed|falha (?:no|ao) (?:upload|envi))", fold(text))
         if refused:
             raise FieldError("upload-refused", field["label"])
-        if not busy and (named or held):
+        # Some pages keep an animation that has nothing to do with the file.
+        settled = named and held and time.monotonic() > end - wait / 2000
+        if settled or not busy and (named or held):
             return "page" if named else "field"
         page.wait_for_timeout(150)
     raise FieldError("upload-unconfirmed", field["label"])

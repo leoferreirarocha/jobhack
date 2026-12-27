@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from ..matching import fold
+from . import store
 
 CHANNELS = ("chrome", "msedge")
 ANALYTICS = re.compile(r"google-analytics|googletagmanager|analytics|doubleclick|segment\.(?:io|com)|sentry|datadog|newrelic|nr-data|hotjar|fullstory|mixpanel|amplitude|facebook|linkedin\.com/(?:px|li)|recaptcha|hcaptcha|cloudflare|bugsnag|clarity\.ms|intercom|telemetry|/(?:track|beacon|collect|events?|metrics|logs?)(?:[/?]|$)", re.I)
@@ -90,6 +91,17 @@ def text_of(page):
 
 def challenge(page):
     """Kind of check a person has to solve, or "". Invisible badges do not count."""
+    return "captcha" if widget(page) else wall(page)
+
+
+SEEN = """el => { for (let n = el; n; n = n.parentElement) { const s = getComputedStyle(n);
+  if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) return false; }
+  const r = el.getBoundingClientRect(); return r.width > 100 && r.height > 50 && r.bottom + scrollY > 0 && r.right + scrollX > 0; }"""
+
+
+def widget(page):
+    """A CAPTCHA on the page that is still to be solved. On an application form it is
+    needed only at the end, so it does not stop the reading."""
     for frame in page.frames[1:]:
         url = frame.url
         if not re.search(r"recaptcha/(?:api2|enterprise)/(?:anchor|bframe)|hcaptcha\.com|challenges\.cloudflare\.com|captcha", url):
@@ -97,14 +109,19 @@ def challenge(page):
         if "size=invisible" in url and "bframe" not in url:
             continue
         try:
-            box = frame.frame_element().bounding_box()
+            seen = frame.frame_element().evaluate(SEEN)
             solved = page.evaluate(
                 "()=>[...document.querySelectorAll('[name=g-recaptcha-response],[name=h-captcha-response],[name=cf-turnstile-response]')].some(x=>x.value)"
             )
         except Exception:
             continue
-        if box and box["width"] > 100 and box["height"] > 50 and box["y"] > -1000 and not solved:
-            return "captcha"
+        if seen and not solved:
+            return True
+    return False
+
+
+def wall(page):
+    """A page that is itself a check, whatever it leads to."""
     text = fold(text_of(page)[:6000])
     if WALL.search(text) and len(text) < 2500:
         return "captcha"
@@ -128,10 +145,15 @@ def redact(text, private=()):
 
 
 class Browser:
-    """One context, one working page. Every other tab is closed between tasks."""
+    """One context, one working page. Other tabs are closed between tasks, except the
+    ones that wait for the person."""
 
     def __init__(self, folder, visible=True, hook=None):
         self.folder = Path(folder) / "browser"
+        # Chrome forgets the sessions without a date when it closes. Many portals use
+        # one, so without this copy the person would have to sign in every time.
+        self.session = Path(folder) / "browser-session"
+        self.kept = set()
         self.visible = visible
         self.hook = hook
         self.play = None
@@ -171,15 +193,38 @@ class Browser:
                     raise Missing("browser-in-use") from None
         if not self.context:
             raise Missing("browser-missing")
+        self.recall()
         self.context.set_default_timeout(12000)
         self.context.set_default_navigation_timeout(45000)
         if self.hook:
             self.hook(self.context)
         return self
 
+    def remember(self):
+        """Keep the sessions that would end with the window, sealed for this account."""
+        try:
+            rows = [c for c in self.context.cookies() if c.get("expires", -1) == -1]
+            text = store.seal(rows)
+            if not self.session.exists() or rows:
+                part = self.session.with_suffix(".tmp")
+                part.write_text(text, "utf8")
+                part.replace(self.session)
+        except Exception:
+            pass  # The window is closing. The previous copy stays.
+
+    def recall(self):
+        try:
+            rows = store.unseal(self.session.read_text("utf8"))
+            have = {(c["name"], c["domain"], c["path"]) for c in self.context.cookies()}
+            self.context.add_cookies([c for c in rows if (c["name"], c["domain"], c["path"]) not in have])
+        except (OSError, ValueError):
+            pass
+        except Exception:
+            self.session.unlink(missing_ok=True)
+
     def page(self):
         """A fresh page. Older tabs are closed first so they cannot accumulate."""
-        old = list(self.context.pages)
+        old = [p for p in self.context.pages if p not in self.kept]
         page = self.context.new_page()
         for other in old:
             try:
@@ -196,7 +241,9 @@ class Browser:
             return False
 
     def close(self):
+        self.kept.clear()
         if self.context:
+            self.remember()
             try:
                 self.context.close()
             except Exception:

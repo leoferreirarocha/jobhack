@@ -175,7 +175,8 @@ class Watch(unittest.TestCase):
     def test_summary(self):
         with self.service.connection() as db:
             job = json.loads(db.execute("SELECT body FROM jobs WHERE id=?", (self.ids["QA Analyst"],)).fetchone()[0])
-            outcomes.record(db, job, "Entrevista", datetime.now().isoformat(timespec="seconds"))
+            job_at = datetime.now().isoformat(timespec="seconds")
+            outcomes.record(db, job, "Entrevista", job_at)
             self.service.put(db, health.KEY, dict(portals=dict(lever=dict(state="changed"), ashby=dict(state="ok"))))
             found = daily.summary(self.service, db)
         self.assertEqual(found, dict(sent=0, pending=0, interviews=1, changed=["Lever"]))
@@ -190,6 +191,8 @@ class Watch(unittest.TestCase):
             self.assertTrue(daily.run(self.service)["shown"])
             self.assertEqual(shown.call_count, 1)
         with self.service.connection() as db:
+            # The clock may have moved on since the interview was recorded.
+            self.service.put(db, daily.KEY, dict(on=True, time="18:30", last=job_at))
             self.assertEqual(daily.summary(self.service, db)["interviews"], 1)
 
 

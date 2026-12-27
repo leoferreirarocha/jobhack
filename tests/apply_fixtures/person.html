@@ -1,0 +1,28 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>.off{display:none}</style></head><body>
+<header><form id="login"><label>E-mail<input type="email" name="user"></label><label>Senha<input type="password" name="pass"></label><button>Entrar</button></form>
+<button type="button">Candidatar-se com LinkedIn</button></header>
+<h1>Especialista de Produto</h1>
+<form id="f">
+<div class="field"><label for="n">Nome completo *</label><input id="n" name="n" required></div>
+<div class="field"><label for="e">E-mail *</label><input id="e" name="e" type="email" required></div>
+<div class="field"><label for="cv">Currículo *</label><input id="cv" name="cv" type="file" required></div>
+<div class="field"><label for="g">GitHub</label><input id="g" name="g"><p class="error off" id="ge">Campo obrigatório</p></div>
+<div class="job"><p>Ocupações anteriores</p><div class="field"><label for="co">Nome da empresa *</label><input id="co" name="co" required></div><div class="field"><label for="ti">Cargo *</label><input id="ti" name="ti" required></div>
+<div class="field"><label for="sm">Mês da data de início *</label><select id="sm" name="sm" required><option value="">Selecione</option><option>Janeiro</option><option>Fevereiro</option><option>Março</option><option>Abril</option><option>Maio</option><option>Junho</option><option>Julho</option><option>Agosto</option><option>Setembro</option><option>Outubro</option><option>Novembro</option><option>Dezembro</option></select></div>
+<div class="field"><label for="sy">Ano da data de início *</label><input id="sy" name="sy" required></div><div class="field" id="endbox"><label for="ey">Ano da data de término *</label><input id="ey" name="ey" required></div>
+<div class="field"><input type="checkbox" id="cur" name="cur" value="1" onchange="this.checked?document.getElementById('endbox').remove():0"><label for="cur">Função atual</label></div></div>
+<div class="field"><label for="d">Você possui alguma deficiência? *</label><select id="d" name="d" required><option value="">Selecione</option><option>Sim</option><option>Não</option><option>Prefiro não informar</option></select></div>
+<div class="field off" id="b1"><label for="t">Se sim, qual? *</label><select id="t" name="t"><option value="">Selecione</option><option>Física</option><option>Auditiva</option><option>Visual</option><option>Outra</option></select></div>
+<div class="field off" id="b2"><label for="a">Você precisa de alguma acomodação especial? *</label><select id="a" name="a"><option value="">Selecione</option><option>Sim</option><option>Não</option></select></div>
+<div class="field off" id="b3"><label for="u">Qual seu número de matrícula no conselho de classe? *</label><input id="u" name="u"></div>
+<button>Enviar candidatura</button></form>
+<iframe src="https://newassets.hcaptcha.com/captcha/v1/x.html#frame=checkbox&size=invisible" style="width:300px;height:80px;opacity:0"></iframe>
+<script>/*FLAGS*/
+const F=window.FLAGS||{},$=i=>document.getElementById(i);
+$("login").onsubmit=e=>e.preventDefault();
+if(F.unknown){$("b3").classList.remove("off");$("u").required=true}
+$("d").onchange=()=>{const y=$("d").value==="Sim";for(const [b,s] of [["b1","t"],["b2","a"]]){$(b).classList.toggle("off",!y);$(s).required=y}};
+$("f").onsubmit=async e=>{e.preventDefault();
+if(F.github&&!$("g").value){$("ge").classList.remove("off");$("g").setAttribute("aria-invalid","true");return}
+const r=await fetch("/send",{method:"POST",body:new FormData(e.target)});if(r.ok)document.body.innerHTML="<h1>Recebemos sua candidatura</h1><p>Protocolo: HR-7001</p>"};
+</script></body></html>

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 
 from ..knowledge import NEGATIVE
-from ..matching import fold, has, skills
+from ..matching import LOOKUP, fold, has, skills
 from . import families, tenure
 from .profile import interval
 
@@ -20,7 +20,29 @@ GROUPS = {
     "qa": r"software testing|quality assurance|\bqa\b",
     "support": r"technical support|customer support|suporte(?: tecnico)?",
     "marketing": r"(?:digital )?marketing(?: digital)?",
+    "product": r"product (?:management|ownership|development|area|roles?)|gestao de produtos?(?: digitais)?|(?:digital )?products?|produtos?(?: digitais)?|(?:area|time) de produtos?",
+    "agile": r"(?:agile|metodologias? ageis|metodos ageis|agilidade|agile (?:methodolog\w+|methods?|frameworks?|environments?|teams?|practices)|frameworks? ageis|times? ageis)",
 }
+METHODS = {"Scrum", "Kanban", "Agile", "SAFe", "Lean", "Jira"}
+# Words of the same meaning, so a resume in one language supports a form in the other.
+SAME = {}
+for _row in """product produto produtos products|management gestao gerenciamento gerenciar managing manage managed gestor manager|discovery descoberta|metrics metricas metric metrica kpis indicadores
+roadmap roadmaps|requirements requisitos|stories historias|user usuario usuarios users|research pesquisa pesquisas|interviews entrevistas interview entrevista|customer customers cliente clientes client clients
+success sucesso|sales vendas|support suporte atendimento|project projects projeto projetos|team teams equipe equipes time times|leadership lideranca|development desenvolvimento desenvolver developed desenvolvi
+analysis analise analises analytics analytical|data dados|digital digitais|quality qualidade|process processes processo processos|improvement melhoria melhorias|financial financeiro financeira finance financas
+payments pagamentos payment pagamento|bank banking banco bancos bancario|health saude healthcare|education educacao|games jogos game jogo|design designer|integration integracao integracoes integrations integrated
+automation automacao|strategy estrategia strategic estrategico|planning planejamento|documentation documentacao|reports relatorios report relatorio|dashboards dashboard paineis|writing redacao escrita
+training treinamento treinamentos|business negocios negocio|features funcionalidades funcionalidade feature|launch lancamento lancamentos launched|testing testes teste test tests|budget orcamento
+marketing|content conteudo|social|media midia|hr rh|recruiting recrutamento|logistics logistica|retail varejo|commerce comercio|web|mobile|platform plataforma plataformas platforms|cloud nuvem""".replace("\n", "|").split("|"):
+    _words = _row.split()
+    SAME.update({w: _words[0] for w in _words})
+COMMON = set("a an the of in on with and or to for as at by de da do das dos em no na nos nas com e ou para por como area areas field role using similar other tools".split())
+
+
+def terms_of(text):
+    return {SAME.get(w, w) for w in re.findall(r"[\w+#]{2,}", text)} - COMMON
+
+
 CODE = {"Python", "Java", "JavaScript", "TypeScript", "C#", "C++", ".NET", "PHP", "Ruby", "Golang", "Rust", "Swift", "Kotlin", "GDScript", "Lua", "Software development", "Game development"}
 
 
@@ -88,11 +110,22 @@ class Evidence:
         ]
         self.body = fold(" \n ".join(plain))
         self.known = skills(self.body, extra)
+        self.vocabulary = set(LOOKUP.values())
 
     def mentions(self, text, name):
         if name in families.FAMILIES:
             return bool(families.COMPILED[name][0].search(text) or skills(text) & set(families.FAMILIES[name][4].split(",")))
         return name in skills(text, self.extra) or has(text, name)
+
+    def close(self, name, text):
+        """A free expression such as "product discovery": every word of it in one line,
+        in either language. Vocabulary terms are exact and never read this way."""
+        if name in self.vocabulary:
+            return False
+        wanted = terms_of(fold(name))
+        if len(wanted) < 2 or len(wanted) > 4:
+            return False
+        return any(wanted <= terms_of(line) for line in re.split(r"\n|(?<=[.;])\s", text))
 
     def lookup(self, name):
         """Canonical skill, area of work or literal term."""
@@ -104,6 +137,8 @@ class Evidence:
         return next(iter(found)) if len(found) == 1 else name
 
     def group(self, key, text, row):
+        if key == "agile":
+            return bool(skills(text) & METHODS or re.search(r"\b(?:agile|ageis|agil|sprints?|squads?)\b", text))
         if key == "programming":
             return bool(skills(text) & CODE)
         head = fold(str(row.get("title") or row.get("name") or ""))
@@ -119,7 +154,7 @@ class Evidence:
         for kind, row, text in self.texts:
             if NEGATIVE.search(text) and not grouped:
                 text = " \n ".join(t for t in text.split(" \n ") if not NEGATIVE.search(t))
-            if not (self.group(name, text, row) if grouped else self.mentions(text, name)):
+            if not (self.group(name, text, row) if grouped else self.mentions(text, name) or self.close(name, text)):
                 continue
             record.listed = True
             record.used = record.used or kind != "study"
@@ -144,7 +179,10 @@ class Evidence:
                 if row.get(source):
                     record.declared[target] = float(row[source])
             record.sources.append(dict(kind="skill", name=row["name"], id=row["id"], origin=row["origin"], dated=False))
-        if not record.listed and not grouped and (name in self.known or has(self.body, name)):
+        if not record.listed and name == "agile" and self.known & METHODS:
+            record.listed = True
+            record.sources.append(dict(kind="resume", name="resume", id="", origin="resume", dated=False))
+        if not record.listed and not grouped and (name in self.known or has(self.body, name) or any(self.close(name, line) for line in self.body.split(" \n "))):
             record.listed = True
             record.sources.append(dict(kind="resume", name="resume", id="", origin="resume", dated=False))
         self.cache[name] = record

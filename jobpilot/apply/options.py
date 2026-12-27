@@ -21,18 +21,53 @@ EQUIVALENT = {
     "immediate": r"immediat\w*|imediat\w*|right away|asap|now|agora|0 ?(?:days|dias)",
     "native": r"nativ\w*|mother tongue|materna|bilingu\w*",
     "fluent": r"fluen\w*|c1|c2|full professional|proficien\w*|proficient",
-    "advanced": r"avancad\w*|advanced|b2|professional working|upper.intermediate",
+    "advanced": r"avan[cz]ad\w*|advanced|b2|professional working|upper.intermediate",
     "intermediate": r"intermedi\w*|b1|limited working|conversation\w*|moderate|medio|good",
-    "basic": r"basic\w*|beginner|iniciante|a1|a2|elementary|novice|fundamental|nocoes",
-    "none": r"none|nenhum\w*|no (?:experience|knowledge)|nao (?:tenho|possuo|falo)|sem (?:experiencia|conhecimento)|never",
+    "basic": r"basic\w*|a1 ?- ?a2|beginner|iniciante|a1|a2|elementary|novice|fundamental|nocoes",
+    "none": r"not familiar\w*|no proficiency|(?:do not|don'?t) speak|ninguna?|none|nenhum\w*|no (?:experience|knowledge)|nao (?:tenho|possuo|falo)|sem (?:experiencia|conhecimento)|never",
     "specialist": r"expert|especialista|specialist|master|senior",
-    "decline": r"(?:prefer|choose|wish|want|rather|desire) not|do not (?:wish|want)|don'?t (?:wish|want)|decline|prefiro nao|nao (?:desejo|quero|gostaria)|not to (?:say|answer|disclose|identify)",
+    "physical": r"fisic\w+|motora|physical|mobility|mobilidade|orthop\w+",
+    "hearing": r"auditiv\w+|surd\w+|hearing|deaf\w*",
+    "visual": r"visual|cegueira|cego|baixa visao|vision|blind\w*|sight",
+    "intellectual": r"intelectual|intellectual|cognitiv\w+|learning disabilit\w+",
+    "psychosocial": r"psicossocial|psychosocial|mental|psychiatric|psiquiatric\w+",
+    "autism": r"autis\w+|tea|asd|espectro autista",
+    "neurodivergence": r"neurodiver\w+|adhd|tdah|dislexi\w+|dyslexi\w+",
+    "chronic": r"chronic|cronic\w+|long.term (?:illness|condition)",
+    "multiple": r"multipl\w+",
+    "rehabilitated": r"reabilitad\w+|rehabilitat\w+",
+    "other": r"other|outr[oa]s?",
+    "employed": r"employed|empregad\w+|trabalhando|working",
+    "unemployed": r"unemployed|desempregad\w+|not (?:currently )?(?:employed|working)|sem trabalho|disponivel no mercado",
+    "junior": r"junior|jr|entry.level|early.career|iniciante",
+    "mid": r"mid(?:.?level)?|pleno|intermediate|intermediari\w+",
+    "senior": r"senior|sr|experienced",
+    "decline": r"(?:prefer|choose|wish|want|rather|desire) not|not to (?:self.?)?(?:identify|declare)|self.identify not|do not (?:wish|want)|don'?t (?:wish|want)|decline\w*(?: to)?(?: (?:self.?identify|answer|state|respond))?|prefiro nao|nao (?:desejo|quero|gostaria)|not to (?:say|answer|disclose|identify)",
 }
 ORDER = {
     "education": ("high_school", "technical", "bachelor_ongoing", "bachelor", "postgraduate", "master", "doctorate"),
     "level": ("none", "basic", "intermediate", "advanced", "fluent", "native"),
+    "seniority": ("junior", "mid", "senior"),
     "skill": ("none", "basic", "intermediate", "advanced", "specialist"),
 }
+# Same meaning in both languages. Only for what the person stated about themselves.
+ALIASES = tuple(re.compile(r"(?<!\w)(?:" + rule + r")(?!\w)") for rule in (
+    r"mulher(?:es)? cis\w*|cis\w* (?:woman|female)", r"homem cis\w*|cis\w* (?:man|male)",
+    r"mulher(?:es)? trans\w*|trans\w* (?:woman|female)|travesti", r"hom(?:em|ens) trans\w*|trans\w* (?:man|male)",
+    r"female|woman|women|feminin\w+|mulher(?:es)?", r"male|man|men|masculin\w+|homem|homens",
+    r"non.?binary|nao.?binari\w+|genderqueer",
+    r"white|caucasian|branc[oa]", r"black(?: or african american)?|african american|pret[oa]|negr[oa]", r"pard[oa]|brown|mixed race",
+    r"asian|amarel[oa]|asiatic[oa]", r"indigenous|indigena|native american|american indian",
+    r"heterosse?xual|straight|heterosexual", r"homosse?xual|homosexual", r"gay", r"lesbic\w*|lesbian", r"bisse?xual|bisexual", r"pansexual", r"asse?xual|asexual",
+    r"she/her\w*|ela/dela\w*|ela", r"he/him\w*|ele/dele\w*|ele", r"they/them\w*|elu/delu\w*|elu",
+    r"brazilian|brasileir[oa]",
+    r"computer science|ciencias? da computacao|computacao", r"information systems|sistemas? de informac\w+", r"software engineering|engenharia de software",
+    r"business(?: administration| management)?|administracao(?: de empresas)?", r"economics|economia|ciencias economicas", r"law|direito", r"psychology|psicologia",
+    r"accounting|ciencias contabeis|contabilidade", r"advertising|publicidade(?: e propaganda)?", r"journalism|jornalismo", r"mathematics|matematica", r"statistics|estatistica",
+    r"production engineering|industrial engineering|engenharia de producao", r"electrical engineering|engenharia eletrica", r"mechanical engineering|engenharia mecanica", r"civil engineering|engenharia civil",
+    r"game design|digital games|jogos digitais", r"architecture|arquitetura(?: e urbanismo)?",
+    r"latin america|latam|america latina|south america|america do sul",
+))
 PLACEHOLDER = re.compile(r"^(?:|-+|select.*|choose.*|please select.*|selecione.*|escolha.*|\.\.\.|--.*--)$")
 
 
@@ -69,7 +104,7 @@ def bounds(text):
 
     if re.search(r"\b(?:none|no experience|nenhum\w*|sem experiencia|nao (?:tenho|possuo))\b", text):
         return 0.0, 0.0
-    hit = re.search(r"(?:less than|under|below|menos de|abaixo de|ate|up to|<)\s*=?\s*" + big, text)
+    hit = re.search(r"(?:less than|fewer than|under|below|menos de|abaixo de|ate|up to|<)\s*=?\s*" + big, text)
     if hit:
         top = amount(hit[1], hit[2])
         return 0.0, top if re.match(r"ate|up to", hit[0]) else top - 1e-6
@@ -105,6 +140,14 @@ def pick_number(value, options):
     return None
 
 
+def nearest(value, options):
+    """The closest interval, for an amount outside every one offered."""
+    ranges = [(i, r) for i in real(options) if (r := bounds(options[i]))]
+    if not ranges:
+        return None
+    return min(ranges, key=lambda x: max(x[1][0] - value, value - x[1][1], 0))[0]
+
+
 def pick_text(value, options):
     """Exact, then contained, then equivalent wording. None instead of a guess."""
     wanted = fold(str(value)).strip(" .")
@@ -123,7 +166,14 @@ def pick_text(value, options):
     if len(whole) == 1:
         return whole[0]
     whole = [i for i, t in rows if len(t) > 2 and re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", wanted)]
-    return whole[0] if len(whole) == 1 else None
+    if len(whole) == 1:
+        return whole[0]
+    for rule in ALIASES:
+        if rule.search(wanted):
+            hits = [i for i, t in rows if rule.search(t)]
+            if len(hits) == 1:
+                return hits[0]
+    return None
 
 
 def pick_key(value, options, scale=""):
@@ -146,10 +196,61 @@ def pick_key(value, options, scale=""):
     return None
 
 
+NEGATED = re.compile(r"\b(?:haven'?t|hasn'?t|opposed|not|nao|never|nunca|none|nenhum\w*|no|don'?t|without|sem)\b")
+
+
 def pick_yes_no(value, options):
     wanted = "yes" if value else "no"
+    options = [re.sub(r"\s+", " ", o) for o in options]
     hits = [i for i in real(options) if yes_no(options[i]) == wanted]
-    return hits[0] if hits else None
+    if len(hits) > 1 and not value:
+        # "No, only theoretical" is a partial yes.
+        hits = [i for i in hits if not re.search(r"\b(?:theor\w+|teorit\w+|theoritical|teoric\w+|basic\w*|some|algum\w*)\b", fold(options[i]))] or hits
+    if hits:
+        return hits[0]
+    said = [i for i in real(options) if re.match(r"(?:yes|sim|no|nao)\b", fold(options[i]).strip())]
+    hits = [i for i in said if re.match(r"(?:yes|sim)\b", fold(options[i]).strip()) and value or re.match(r"(?:no|nao)\b", fold(options[i]).strip()) and not value]
+    if len(said) > 1 and hits:  # A long sentence that starts with the answer.
+        return hits[0]
+    # "I am not a veteran" and "I identify as one": polar without the word yes or no.
+    rows = [i for i in real(options) if not match("decline", options[i]) and not PASS.search(fold(options[i]))]
+    if durations(options):
+        return None
+    if len(rows) > 2 and not value:
+        # "I have never worked here" among several ways of having worked.
+        denied = [i for i in rows if not re.search(r"\b(?:theor\w+|teoric\w+|basic\w*|some|algum\w*)\b", fold(options[i])) and re.match(r"(?:\W*\w+){0,3}?\W*\b(?:not|never|nao|nunca|no|nothing|nada)\b", fold(options[i]))]
+        return denied[0] if denied and len(denied) < len(rows) - 1 or len(denied) == 1 else None
+    if len(rows) != 2:
+        return None
+    against = [i for i in rows if NEGATED.search(fold(options[i]))]
+    if len(against) != 1:
+        return None
+    return next(i for i in rows if (i in against) != value)
+
+
+# "Not applicable", "none of the above", "other".
+PASS = re.compile(r"^(?:i have )?(?:nothing to declare|nada a declarar|nao (?:possuo|tenho) (?:nenhum\w*|certificac\w+)[\w ]{0,30}|n/?a|n\.a\.?|not applicable|nao se aplica|none(?: of the above)?|nenhum\w*(?: (?:das|dos) (?:anteriores|acima|opcoes))?|nao (?:possuo|tenho)(?: deficiencia)?)\W*$")
+
+
+def not_applicable(options):
+    return next((i for i in real(options) if PASS.search(fold(options[i]).strip())), None)
+
+
+def other(options):
+    return next((i for i in real(options) if re.match(r"(?:other|outr[oa]s?|every(?:where| other)|elsewhere|somewhere else|outside|rest of|fora d[oe]|not listed)\b", fold(options[i]).strip())), None)
+
+
+def ordinal(share, options):
+    """Position on choices ordered from none to a lot, or the reverse, whatever their
+    wording: "Never used it", "Used it in a project", "Use it every day"."""
+    rows = [i for i in real(options) if not match("decline", options[i])]
+    if len(rows) < 3:
+        return None
+    low = [bool(NEGATED.search(fold(options[i])) or match("none", options[i])) for i in (rows[0], rows[-1])]
+    if low[0] == low[1]:
+        return None
+    rows = rows if low[0] else rows[::-1]
+    return rows[0] if share <= 0 else rows[max(1, min(len(rows) - 1, round(share * (len(rows) - 1))))]
 
 
 def decline(options):
@@ -162,9 +263,10 @@ def pick_level(number_value, options):
         return None
     rows = real(options)
     digits = [(i, int(m[0])) for i in rows if (m := re.match(r"\d{1,2}\b", options[i].strip()))]
-    if len(digits) == len(rows) and len(rows) > 2:
+    if len(digits) > 2 and len(digits) >= len(rows) - 1:
         low, high = min(d for _, d in digits), max(d for _, d in digits)
         target = low + (high - low) * number_value / 4
         return min(digits, key=lambda d: abs(d[1] - target))[0]
     names = ("none", "basic", "intermediate", "advanced", "specialist")
-    return pick_key(names[int(number_value)], options, "skill")
+    index = pick_key(names[int(number_value)], options, "skill")
+    return ordinal(number_value / 4, options) if index is None else index

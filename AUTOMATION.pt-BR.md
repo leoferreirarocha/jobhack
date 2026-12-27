@@ -6,7 +6,10 @@ Avaliação técnica do código anterior, decisões tomadas, uso, limites e o qu
 
 | Item | Situação |
 | --- | --- |
-| Formulários do Greenhouse, Lever, Ashby, Workable, Gupy e um site próprio | Testados com páginas fictícias locais. **Nenhum portal real foi acessado.** |
+| Formulários do Greenhouse, Lever, Ashby, Workable, Gupy e um site próprio | Envio testado com páginas fictícias locais. **Nenhuma candidatura real foi enviada.** |
+| Preenchimento em formulários reais | Conferido em vagas públicas do Greenhouse, Lever, Ashby e Workable, com perfil fictício. Toda gravação era respondida localmente e o motor parava antes do envio |
+| Interpretação das perguntas | Medida em 133 vagas públicas do Greenhouse, de 45 empresas: 103 formulários completos sem ajuda, com um perfil fictício quase completo e modo Autônomo. Nos outros faltavam dados que só a pessoa tem ou a vaga só aceitava moradores de outro país |
+| Login no Gupy | Página real reconhecida. Entrar com uma conta foi testado só na cópia local. O Gupy pode pedir uma verificação de robô, que é sua |
 | Anexo do currículo pela extensão | Testado no Chromium com formulário fictício |
 | Campanha de 4.200 vagas, com queda no meio | Testada com portal simulado: nenhuma candidatura repetida |
 | Windows: executável, DPAPI, agenda, início com o Windows, instalador e atualização | Testados num Windows limpo do GitHub: testes do motor, agenda, aviso diário, instalação, abertura, troca de versão com o aplicativo aberto e remoção, com os dados preservados. Falta baixar uma atualização publicada de verdade, porque ainda não há release com o instalador |
@@ -16,7 +19,7 @@ Avaliação técnica do código anterior, decisões tomadas, uso, limites e o qu
 | APIs oficiais (Greenhouse, Ashby, Workable) | Testadas com servidor simulado. Exigem chave emitida pela empresa |
 | Piloto com candidaturas reais | **Pendente.** Depende da sua autorização, uma a uma |
 
-Os seletores de cada portal foram escritos a partir da estrutura pública conhecida e podem precisar de ajuste no primeiro uso real. Quando o formulário não é reconhecido, a vaga fica bloqueada e nada é enviado. Depois de três falhas seguidas, só aquele portal é pausado.
+Os portais mudam sem aviso. Quando o formulário não é reconhecido, a vaga fica bloqueada e nada é enviado. Depois de três falhas seguidas, só aquele portal é pausado.
 
 ## Avaliação do código anterior
 
@@ -47,6 +50,9 @@ O motor fica em `jobpilot/apply/`. Ele usa os módulos existentes e não altera 
 | `policy` | Autonomia, categorias, exceções, autorização e registro de alterações |
 | `answers`, `composer`, `salary`, `bank` | Resposta com regra, origem e fatos usados. Textos por cargo e empresa. Banco aprovado |
 | `queue` | Campanhas, estados, intervalos por site e plataforma, novas tentativas, duplicidade, estimativa |
+| `logins` | Conta por portal, reconhecimento da página de login e entrada só no endereço daquele portal |
+| `countries` | Países, cidades, estados e nacionalidades como os formulários escrevem |
+| `tidy` | Limpeza dos currículos feitos em massa |
 | `documents`, `mail` | PDF conferido antes do anexo, canal de e-mail |
 | `forms`, `browser`, `adapters`, `attempt` | Leitura e preenchimento, perfil próprio do navegador, regras de cada portal, uma candidatura |
 | `api` | APIs oficiais, só com credencial |
@@ -61,24 +67,38 @@ Um portal novo é uma linha em `ADAPTERS`. Uma pergunta nova é uma regra em `qu
 3. "Aceito pelo SMTP" não é entrega.
 4. Texto de páginas externas é lido apenas como pergunta ou opção. Nunca muda regra, permissão ou perfil.
 5. Categoria E (declarações legais e pessoais) nunca é deduzida. Só usa o que você salvou.
-6. CAPTCHA, MFA, senha e verificação de identidade param a tarefa e pedem a sua ação. As outras continuam.
+6. CAPTCHA, MFA e verificação de identidade param a tarefa e pedem a sua ação. As outras continuam. A senha só é digitada pelo motor quando você a salvou, e só na página de login daquele portal.
 7. Só um processo executa a fila (`automation.lock`).
 
 ## Como usar
 
 1. Em **Currículo**, salve o currículo principal.
-2. Em **Perfil** (Application Profile Setup), confira o que foi importado. Preencha ao menos nome, e-mail, remuneração, disponibilidade e declarações legais. Marque **Não sei** ou **Não se aplica** quando for o caso.
+2. Em **Perfil** (Application Profile Setup), confira o que foi importado. Preencha ao menos nome, e-mail, remuneração, disponibilidade e declarações legais. Se você tem uma deficiência, informe o tipo, qual categoria marcar quando o formulário não oferecer o seu tipo e se precisa de adaptação: os formulários perguntam nessa ordem. Marque **Não sei** ou **Não se aplica** quando for o caso.
 3. Em **Perfil → Regras de resposta**, escolha o modo e autorize. Leia a parte sobre tempo mínimo de experiência.
 4. Em **Perfil → Testar uma pergunta**, confira algumas respostas.
-5. Em **Candidaturas → Entrar num portal**, faça login onde for preciso, como no Gupy.
-6. Inicie com a opção **Piloto** marcada. O JobHack preenche até 50 formulários, alternando os portais, e para antes de cada envio. Abra a vaga em **Candidaturas → Pendências**, confira as respostas e autorize.
-7. Com o piloto conferido nos próprios portais, inicie uma campanha maior.
+5. Em **Candidaturas → Contas dos portais**, salve a conta dos portais que exigem uma, como o Gupy.
+6. Inicie uma campanha pequena e escolha o que acontece antes do envio. **Enviar sozinho** é o padrão nos modos Equilibrado e Autônomo. **Piloto** preenche até 50 formulários, alternando os portais, e espera a sua autorização em **Candidaturas → Pendências**, uma a uma ou todas de uma vez.
+7. Com os primeiros resultados conferidos nos próprios portais, inicie uma campanha maior.
 
 Num perfil novo, o **primeiro uso guiado** percorre currículo, perfil, regras e piloto em sequência. Dá para sair e voltar em **Candidaturas → Passo a passo**.
 
 ### Pendências
 
 Tudo que espera por você fica numa lista só, do mais urgente ao menos urgente: entrevistas a confirmar, logins e verificações, candidaturas a autorizar, resultados incertos e perguntas.
+
+A página de uma vaga pendente fica aberta. Se você completar o que faltava, o JobHack continua dali. Se você enviar, ele reconhece a confirmação e registra como enviada. O que você digitar vira resposta para as próximas. Fora da janela do JobHack, use **Já enviei**.
+
+### Contas dos portais
+
+- O JobHack usa uma janela própria do Chrome ou do Edge. Desde a versão 136, o Chrome não deixa nenhum programa controlar o perfil principal da pessoa. Por isso a janela não tem a sua conta do Google nem as suas extensões.
+- O login feito nela é guardado, inclusive os que o navegador esqueceria ao fechar.
+- Com a conta salva, ele entra de novo sozinho quando a sessão acaba. Senha recusada não é repetida.
+- Um botão opcional, como "Candidatar-se com o LinkedIn", não conta como login.
+- **Abrir vaga** usa o seu navegador de sempre, com a sua conta e o JobHack Fill.
+
+### Limpeza dos currículos
+
+No fim de uma rodada, os PDFs feitos para ela são apagados e o texto fica, então qualquer um pode ser refeito. A campanha também pode **apagar tudo** ou **manter os arquivos**. **Liberar espaço** faz o mesmo na hora. O comprovante, as respostas e o registro do envio ficam.
 
 ### Teste dos portais
 
@@ -128,6 +148,20 @@ Antes do envio, o motor compara as respostas com o texto do PDF que será anexad
 - Depois de reiniciar, ela continua quando o JobHack abre. **Abrir com o Windows** faz isso no login, sem abrir a janela.
 - Uma busca recorrente em **Agenda e e-mail** também continua a campanha pelo Task Scheduler.
 
+### Quanto o JobHack responde sozinho
+
+| Situação | Conservador | Equilibrado | Autônomo |
+| --- | --- | --- | --- |
+| Fato do perfil ou do currículo, com outras palavras ou opções | Responde | Responde | Responde |
+| Continuação, como "se sim, qual?" | Responde se o perfil disser | Igual | Igual |
+| Pergunta aberta nova | Espera | Espera | Escreve com a sua experiência mais próxima |
+| Preferência não informada | Espera | Espera | Aceita o que a vaga pede, menos mudança de endereço |
+| Conhecimento sem registro no perfil | Espera | "Não" ou o nível mais baixo | Igual, menos o tempo mínimo pedido, que segue a regra acima |
+| Pergunta demográfica sem resposta | Espera | Espera | "Prefiro não responder", quando existe |
+| Declaração legal ou pessoal | Só o que você salvou | Igual | Igual |
+
+O comprovante marca o que foi estimado.
+
 ## JobHack Fill
 
 A extensão continua sem botão de envio e sem acesso permanente a sites. Novidades:
@@ -139,8 +173,8 @@ A extensão continua sem botão de envio e sem acesso permanente a sites. Novida
 
 ## Dados e privacidade
 
-- Tudo fica em `%LOCALAPPDATA%\JobHackPreview021`. O login dos portais fica na pasta `browser`, que só o JobHack usa.
-- Declarações legais e pessoais, chaves de API e senha do e-mail são protegidas pela sua conta do Windows.
+- Tudo fica em `%LOCALAPPDATA%\JobHackPreview021`. O login dos portais fica na pasta `browser`, que só o JobHack usa, e uma cópia protegida da sessão.
+- Declarações legais e pessoais, chaves de API, sessões e senhas do e-mail e dos portais são protegidas pela sua conta do Windows.
 - O registro guarda o tipo da falha, nunca o conteúdo digitado. Capturas de tela são opcionais e mascaram os campos.
 - O backup leva perfil, respostas aprovadas e regras. Não leva declarações protegidas, sessões, senhas nem autorizações. Depois de restaurar, autorize as regras de novo.
 - **Apagar dados locais** remove também perfil, banco, campanhas, arquivos e o navegador do JobHack.

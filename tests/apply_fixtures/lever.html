@@ -4,6 +4,7 @@
 <li class="application-question"><label><div class="application-label">Full name<span>✱</span></div><input name="name" required></label></li>
 <li class="application-question"><label><div class="application-label">Email<span>✱</span></div><input name="email" type="email" required></label></li>
 <li class="application-question"><label><div class="application-label">Phone</div><input name="phone"></label></li>
+<li class="application-question"><label><div class="application-label">Current location <span>✱</span></div><div class="application-field"><input class="location-input" id="location-input" name="location" required><input type="hidden" name="selectedLocation" id="selected"><div class="dropdown-container" style="display:none"><div class="dropdown-results"></div><div class="dropdown-no-results" style="display:none">No location found. Try entering a different location</div></div></div></label></li>
 <li class="application-question"><label><div class="application-label">Current company</div><input name="org"></label></li>
 <li class="application-question"><label><div class="application-label">LinkedIn URL</div><input name="urls[LinkedIn]"></label></li>
 <li class="application-question"><div class="application-label">Do you have at least two years of experience with C#?<span>✱</span></div><div class="application-field"><ul><li><label><input type="radio" name="cards[1][field0]" value="Yes" required><span>Yes</span></label></li><li><label><input type="radio" name="cards[1][field0]" value="No"><span>No</span></label></li></ul></div></li>
@@ -14,5 +15,10 @@
 document.getElementById("resume-upload-input").onchange=e=>{document.querySelector(".filename").textContent=e.target.files[0].name;
  // The portal reads the resume and overwrites the form a moment later.
  setTimeout(()=>{document.querySelector("[name=name]").value="PARSED WRONG NAME"},300)};
+// Like the real portal: what is typed is erased unless a place of the list was chosen.
+const place=document.getElementById("location-input"),list=document.querySelector(".dropdown-container");
+place.oninput=()=>{document.getElementById("selected").value="";setTimeout(()=>{list.style.display="block";list.firstElementChild.innerHTML=/paulo/i.test(place.value)?'<div class="dropdown-location">S. Paulo, Penela, PRT</div><div class="dropdown-location">São Paulo, BRA</div>':"";
+ for(const x of list.firstElementChild.children)x.onmousedown=()=>{place.value=x.textContent;document.getElementById("selected").value=x.textContent;list.style.display="none"}},250)};
+place.onblur=()=>setTimeout(()=>{if(!document.getElementById("selected").value)place.value="";list.style.display="none"},100);
 document.getElementById("application-form").onsubmit=async e=>{e.preventDefault();const r=await fetch(location.pathname,{method:"POST",body:new FormData(e.target)});if(r.ok)location.href=location.pathname.replace("/apply","/thanks")};
 </script></body></html>

@@ -1,12 +1,12 @@
 // First use in one sequence: resume, profile, rules and pilot. Every step uses the same
 // data as the full screens, so it can be left at any point and continued there.
 const GUIDE = { step: "" };
-const guideFields = ["fullName", "email", "phone", "city", "country", "linkedin", "workAuthorization", "sponsorship", "consentPrivacy", "consentTruth", "salary", "startMode"];
+const guideFields = ["fullName", "email", "phone", "city", "country", "linkedin", "workAuthorization", "sponsorship", "consentPrivacy", "consentTruth", "adult", "nationality", "workedHere", "relatives", "conflictInterest", "publicOfficial", "nonCompete", "disability", "disabilityType", "disabilityNearest", "disabilityDescription", "accommodationNeeded", "disabilityDetail", "race", "gender", "demographics", "certifications", "salary", "currentSalary", "startMode", "noticeDays"];
 const guideSteps = () => [
   ["resume", t("Resume")],
   ["profile", L("Profile", "Perfil")],
   ["rules", L("Rules", "Regras")],
-  ["pilot", L("Pilot", "Piloto")],
+  ["pilot", L("First round", "Primeira rodada")],
 ];
 const guideDone = () => {
   const r = SETUP.data?.ready || {};
@@ -55,13 +55,15 @@ function guideRules() {
   return rulesPane();
 }
 function guidePilot() {
-  const p = state.profile;
-  return `<form id="guidePilot" class="panel stack"><h2>${L("Try it with a small pilot", "Experimente com um piloto pequeno")}</h2><p>${L("JobHack fills in the forms, one at a time, and stops before each one is sent. You read the answers and authorize each application.", "O JobHack preenche os formulários, um por vez, e para antes de cada envio. Você lê as respostas e autoriza cada candidatura.")}</p>
+  const p = state.profile,
+    conservative = SETUP.data.policy.mode === "conservative";
+  return `<form id="guidePilot" class="panel stack"><h2>${L("Start with a small round", "Comece com uma rodada pequena")}</h2><p>${L("JobHack fills in the forms, one at a time, in its own window. What needs you appears in Pending, and the other applications go on.", "O JobHack preenche os formulários, um por vez, na janela dele. O que precisar de você aparece em Pendências, e as outras candidaturas seguem.")}</p>
  <div class="grid">${input(t("Job titles"), "roles", p.roles, t("Job titles or keywords, comma-separated"))}${input(t("Location"), "place", p.place, t("City or country"))}
- ${input(L("Applications in the pilot (1 to 50)", "Candidaturas no piloto (1 a 50)"), "size", 10, "", "number", 'min="1" max="50" required')}</div>
+ ${input(L("Applications in this round (1 to 50)", "Candidaturas nesta rodada (1 a 50)"), "size", 10, "", "number", 'min="1" max="50" required')}</div>
  <p id="guideCount" class="acCount" role="status"></p>
+ <fieldset><legend>${L("Before sending", "Antes de enviar")}</legend><label class="check"><input type="radio" name="review" value="" ${conservative ? "" : "checked"}>${L("Send by itself when the form is complete", "Enviar sozinho quando o formulário estiver completo")}</label><label class="check"><input type="radio" name="review" value="pilot" ${conservative ? "checked" : ""}>${L("Pilot: fill in and wait until I authorize each one", "Piloto: preencher e esperar eu autorizar cada uma")}</label></fieldset>
  ${check("confirm", L("I authorize JobHack to submit these applications with my profile and my answer rules.", "Autorizo o JobHack a enviar estas candidaturas com meu perfil e minhas regras de resposta."), false)}
- <div class="actions"><button class="primary">${icon("send")}${L("Start the pilot", "Iniciar o piloto")}</button></div></form>`;
+ <div class="actions"><button class="primary">${icon("send")}${L("Start", "Iniciar")}</button></div></form>`;
 }
 let guideTurn = 0;
 async function guideCount() {
@@ -93,12 +95,12 @@ async function guideSubmit(form) {
   } else {
     if (!f.has("confirm")) return toast(L("Mark the authorization to submit.", "Marque a autorização de envio."));
     await guideSearch(form);
-    await api("applyStart", { options: { portals: true, pilot: Number(f.get("size")) }, confirm: true });
+    await api("applyStart", { options: { portals: true, [f.get("review") ? "pilot" : "limit"]: Number(f.get("size")) }, confirm: true });
     await saveSettings({ guide: false });
     CENTER.form = null;
     CENTER.camp = 0;
     navigate("auto");
-    return toast(L("Pilot started. Each application waits for you in Pending.", "Piloto iniciado. Cada candidatura aguarda você em Pendências."));
+    return toast(f.get("review") ? L("Pilot started. Each application waits for you in Pending.", "Piloto iniciado. Cada candidatura aguarda você em Pendências.") : L("Started. What needs you appears in Pending.", "Iniciado. O que precisar de você aparece em Pendências."));
   }
   drawGuide();
   window.scrollTo(0, 0);

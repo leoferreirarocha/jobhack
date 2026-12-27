@@ -4,7 +4,7 @@ JobHack runs on your Windows PC. There is no JobHack account, server, telemetry 
 
 ## What stays on your PC
 
-Resumes, PDFs, jobs, answers, history and the browser sessions used for applications are stored in `%LOCALAPPDATA%\JobHackPreview021`. Email passwords, API keys and legal or personal statements are encrypted with your Windows account.
+Resumes, PDFs, jobs, answers, history and the browser sessions used for applications are stored in `%LOCALAPPDATA%\JobHackPreview021`. Email and portal passwords, saved portal sessions, API keys and legal or personal statements are encrypted with your Windows account. A portal password is typed only on the sign-in page of that portal.
 
 ## What JobHack requests by itself
 
@@ -18,6 +18,7 @@ Resumes, PDFs, jobs, answers, history and the browser sessions used for applicat
 | Action | Who receives it |
 | --- | --- |
 | Applications in a campaign you authorized | The employer and the portal of each job: your answers and resume |
+| Signing in to a portal whose account you saved | That portal: your email and password |
 | Resumes and messages by email | Your email provider and the recipient |
 | Reading answers in your email | Your email provider receives the sign-in. Messages are read on your PC |
 | Answers filled by the JobHack Fill extension | The page you filled in |

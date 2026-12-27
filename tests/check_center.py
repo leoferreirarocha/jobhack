@@ -103,10 +103,11 @@ def main():
             # A campaign cannot start before the answer rules are authorized.
             page.click("#nav [data-id=auto]")
             page.wait_for_selector("#campaign")
+            page.check("#campaign [name=review][value=pilot]")
             page.fill("#campaign [name=pilotSize]", "5")
             page.press("#campaign [name=pilotSize]", "Tab")
             page.wait_for_selector("#acCount:has-text('5 de 6 vagas')")
-            page.uncheck("#campaign [name=pilot]")
+            page.check("#campaign [name=review][value='']")
             page.check("#campaign [name=confirm]")
             shot("campaign-form")
             page.click("#campaign .primary")
@@ -130,7 +131,7 @@ def main():
             # The queue runs against the fictitious portals and the page follows it.
             page.click("#nav [data-id=auto]")
             page.wait_for_selector("#campaign")
-            page.uncheck("#campaign [name=pilot]")
+            page.check("#campaign [name=review][value='']")
             page.select_option("#campaign [name=speed]", "custom")
             page.select_option("#campaign [name=document]", "base")
             page.uncheck("#campaign [name=visible]", force=True) if page.locator("#campaign [name=visible]").is_visible() else page.evaluate("document.querySelector('#campaign [name=visible]').checked=false")

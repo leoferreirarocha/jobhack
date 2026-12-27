@@ -83,7 +83,10 @@ field(
 )
 field("education", "education", "list", "Institutions and courses", "Instituições e cursos")
 field("courses", "education", "lines", "Additional courses", "Cursos complementares")
-field("certifications", "education", "lines", "Certifications", "Certificações")
+field(
+    "certifications", "education", "lines", "Certifications", "Certificações",
+    hint=("One per line. Without any, choose \"Not applicable\": many forms ask and none is assumed.", "Uma por linha. Sem nenhuma, escolha \"Não se aplica\": muitos formulários perguntam e nenhuma é presumida."),
+)
 field("coursework", "education", "lines", "Relevant coursework", "Disciplinas relevantes")
 
 field("experiences", "experience", "list", "Positions", "Cargos e empresas")
@@ -182,6 +185,7 @@ for key, en, pt in (
         ),
     )
 for key, en, pt in (
+    ("ownVehicle", "Has a vehicle to use at work", "Tem veículo próprio para usar no trabalho"),
     ("driverLicense", "Holds a driver's license", "Possui carteira de habilitação"),
     ("adult", "Is 18 or older", "Tem 18 anos ou mais"),
     ("criminalRecord", "Has a criminal record", "Possui antecedentes criminais"),
@@ -189,6 +193,9 @@ for key, en, pt in (
     ("nonCompete", "Is bound by a non-compete agreement", "Está sujeito a acordo de não concorrência"),
     ("workedHere", "Has worked for the companies being applied to", "Já trabalhou nas empresas em que se candidata"),
     ("relatives", "Has relatives in the companies being applied to", "Tem parentes nas empresas em que se candidata"),
+    ("conflictInterest", "Has a conflict of interest with the companies being applied to", "Tem conflito de interesses com as empresas em que se candidata"),
+    ("publicOfficial", "Is, was or is related to a government official or politically exposed person", "É, foi ou tem parentesco com agente público ou pessoa politicamente exposta"),
+    ("neurodivergent", "Identifies as neurodivergent", "Se identifica como pessoa neurodivergente"),
     ("disability", "Has a disability", "É pessoa com deficiência"),
     ("veteran", "Is a military veteran", "É veterano militar"),
     ("consentPrivacy", "Accepts the privacy terms of each application", "Aceita os termos de privacidade de cada candidatura"),
@@ -196,13 +203,35 @@ for key, en, pt in (
     ("consentTerms", "Accepts the terms of use of each application", "Aceita os termos de uso de cada candidatura"),
 ):
     field(key, "legal", "yesno", en, pt, YESNO, private=True)
+field(
+    "disabilityType", "legal", "choice", "Type of disability", "Tipo de deficiência",
+    ("physical", "hearing", "visual", "intellectual", "psychosocial", "autism", "neurodivergence", "chronic", "multiple", "rehabilitated", "other"),
+    private=True,
+    hint=("Used only when a form asks which one.", "Usado só quando o formulário pergunta qual."),
+)
+field(
+    "disabilityNearest", "legal", "choice", "When a form does not offer your type, choose", "Quando o formulário não oferecer o seu tipo, marcar",
+    ("physical", "hearing", "visual", "intellectual", "psychosocial", "multiple", "rehabilitated", "decline"),
+    private=True,
+    hint=("Many forms list only the categories of the law. Without this, JobHack stops and asks you.", "Muitos formulários listam só as categorias da lei. Sem isto, o JobHack para e pergunta a você."),
+)
+field(
+    "disabilityDescription", "legal", "text", "Your disability, in your words", "Sua deficiência, com suas palavras", private=True,
+    hint=("For forms with a text field. It is sent exactly as written.", "Para formulários com campo de texto. É enviada exatamente como escrita."),
+)
+field("disabilityCode", "legal", "text", "ICD code of the medical report", "CID do laudo", private=True)
+field("disabilityReport", "legal", "yesno", "Has a medical report of the disability", "Possui laudo médico da deficiência", YESNO, private=True)
+field(
+    "accommodationNeeded", "legal", "yesno", "Needs accommodations in interviews or at work", "Precisa de adaptações nas entrevistas ou no trabalho", YESNO, private=True,
+)
+field("hispanic", "legal", "yesno", "Is Hispanic or Latino, as asked by US forms", "É hispânico ou latino, como perguntam formulários dos EUA", YESNO, private=True)
 for key, en, pt in (
     ("licenseClass", "Driver's license class", "Categoria da habilitação"),
     ("gender", "Gender", "Gênero"),
     ("pronouns", "Pronouns", "Pronomes"),
     ("race", "Race or ethnicity", "Raça ou etnia"),
     ("orientation", "Sexual orientation", "Orientação sexual"),
-    ("disabilityDetail", "Accommodations needed", "Adaptações necessárias"),
+    ("disabilityDetail", "Which accommodations, if you need any", "Quais adaptações, se precisar de alguma"),
 ):
     field(key, "legal", "text", en, pt, private=True)
 field(

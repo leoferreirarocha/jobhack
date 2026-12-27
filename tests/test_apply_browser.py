@@ -276,10 +276,13 @@ class Problems(Case):
         self.site.on("GET", r"^careers\.example\.org/jobs/again", 200, "<html><body><p>You have already applied to this job</p></body></html>")
         self.site.on("GET", r"^down\.example\.org", "abort", "connectionrefused")
         base = "https://careers.example.org/jobs/"
-        self.start(base + "gone", base + "closed", base + "again", "https://down.example.org/jobs/1")
+        self.site.on("GET", r"^acme\.gupy\.io/job/", 200, "<script>location.replace('https://acme.gupy.io/')</script>")
+        self.site.on("GET", r"^acme\.gupy\.io/$", 200, "<html><body><h1>Acme</h1><a href='/jobs/77'>Desenvolvedor Unity</a></body></html>")
+        self.start(base + "gone", base + "closed", base + "again", "https://down.example.org/jobs/1", "https://acme.gupy.io/job/abc")
         self.run_once()
         self.assertEqual([self.state(i) for i in (1, 2, 3)], [("ineligible", "closed"), ("ineligible", "closed"), ("duplicate", "already-applied")])
         self.assertEqual(self.state(4), ("retry", "unavailable"))
+        self.assertEqual(self.state(5), ("ineligible", "closed"))
         self.assertGreater(self.task(4)["next_at"], time.time())
 
     def test_rate_limit_pauses_the_domain(self):

@@ -12,6 +12,8 @@ from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidTag
 
+from . import archive
+
 MAGIC = b"JOBHACK\x01"
 LIMIT = 128 * 1024 * 1024
 EXPANDED = 256 * 1024 * 1024
@@ -137,6 +139,9 @@ def dump(db, workspace=False):
         }
         verify_workspace(state["workspace"])
     for row in state["versions"]:
+        if not row[-1]:
+            row[-1] = archive.redraw(db, row[0])
+            row[-2] = hashlib.sha256(row[-1]).hexdigest()
         row[-1] = base64.b64encode(row[-1]).decode("ascii")
     return state
 
