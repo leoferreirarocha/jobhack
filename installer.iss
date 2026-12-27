@@ -53,6 +53,7 @@ Source: "{#Dist}\JobHack.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Dist}\extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs
 Source: "THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "PRIVACY.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\JobHack"; Filename: "{app}\JobHack.exe"

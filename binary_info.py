@@ -13,6 +13,7 @@ TEXT = """VSVersionInfo(
       StringStruct("FileDescription", "JobHack"),
       StringStruct("FileVersion", "{version}"),
       StringStruct("InternalName", "JobHack"),
+      StringStruct("LegalCopyright", "GNU General Public License, version 3"),
       StringStruct("OriginalFilename", "JobHack.exe"),
       StringStruct("ProductName", "JobHack"),
       StringStruct("ProductVersion", "{version}"),

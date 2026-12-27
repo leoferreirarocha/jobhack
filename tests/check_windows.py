@@ -90,6 +90,7 @@ print("ok file details", flush=True)
 subprocess.run([str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=180)
 exe = APP / "JobHack.exe"
 assert exe.is_file() and (APP / "unins000.exe").is_file()
+assert (APP / "LICENSE.txt").is_file() and (APP / "PRIVACY.md").is_file()
 assert json.loads((APP / "extension" / "manifest.json").read_text())["name"] == "JobHack Fill"
 print("ok silent installation", flush=True)
 

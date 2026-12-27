@@ -231,6 +231,10 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Python .\.venv\Scripts\pyt
 
 The last command runs the tests and creates `dist\JobHack.exe` and `dist\extension`. With [Inno Setup](https://jrsoftware.org/isinfo.php) 6 installed it also creates `dist\JobHack-Setup.exe`. Quit JobHack before building over an older copy. Tests use fictional people and simulated portals and mail. None of them sends an application. See the [test guide](CHECKS.md).
 
+## License
+
+JobHack is free software under the [GNU General Public License, version 3](LICENSE). You can use, study, change and share it. If you distribute a modified version, it stays under the same license, with its source code available. It comes without warranty. Included components keep their own licenses, listed in the [third-party notices](THIRD_PARTY_NOTICES.txt).
+
 ## More documentation
 
 - [Automation engine, limits and verification (Portuguese)](AUTOMATION.pt-BR.md)

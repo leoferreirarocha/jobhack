@@ -102,7 +102,7 @@ jobs:
         run: |
           python3 -c "from jobpilot.version import VERSION; import sys; sys.exit(VERSION != '${GITHUB_REF_NAME#v}')"
       - name: Portable copy
-        run: cd dist && zip -qr JobHack-Windows-x64.zip JobHack.exe extension
+        run: cd dist && cp ../LICENSE LICENSE.txt && cp ../PRIVACY.md ../THIRD_PARTY_NOTICES.txt . && zip -qr JobHack-Windows-x64.zip JobHack.exe extension LICENSE.txt PRIVACY.md THIRD_PARTY_NOTICES.txt
       # Proof of which commit and workflow produced these files.
       - uses: actions/attest-build-provenance@v2
         with:
