@@ -127,7 +127,7 @@ class Person(Case):
             logins.save(self.service, db, dict(site="gupy.io", user="ana@example.org", password="right"))
             self.assertEqual(queue.entered(db, "gupy.io"), 2)
         self.run_once()
-        self.assertEqual([self.state(i) for i in (1, 2)], [("confirmed", "")] * 2, "\n".join(self.trouble))
+        self.assertEqual([self.state(i) for i in (1, 2)], [("confirmed", "")] * 2)
 
     def test_account_is_typed_only_on_its_own_site(self):
         self.account()
@@ -205,7 +205,7 @@ class Person(Case):
             return all(self.state(i)[0] == "confirmed" for i in (1, 2))
 
         self.live(act, 90)
-        self.assertEqual([self.state(i) for i in (1, 2)], [("confirmed", "")] * 2)
+        self.assertEqual([self.state(i) for i in (1, 2)], [("confirmed", "")] * 2, "\n".join(self.trouble))
 
     def test_answer_in_jobhack_continues_on_the_same_page(self):
         self.site.flags = dict(unknown=True)
