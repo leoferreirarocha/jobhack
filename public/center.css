@@ -164,6 +164,10 @@
   gap: 10px;
   padding: 5px 0;
 }
+.acReady li > button {
+  flex: none;
+  white-space: nowrap;
+}
 .acReady li > .glyph,
 .acReady li > i {
   color: var(--gold);
